@@ -11,7 +11,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * - GOOGLE_SERVICES_JSON: caminho do google-services.json do Firebase. No EAS, vem de uma variável do tipo arquivo;
  *   na máquina, o padrão é ./google-services.json (fora do Git).
  */
-const PROJETO_EAS: string | undefined = undefined;
+const PROJETO_EAS: string | undefined = '8aac628f-f076-4619-93e7-541a17f47702';
 
 const VARIANTES = {
   pessoal: { nome: 'PragFy', pacote: 'br.com.pragfy.pessoal' },
