@@ -10,6 +10,7 @@ import { api, errosDeValidacao, type Diagnostico, type OpcoesDiagnostico } from 
 import { chaves, useDiagnostico, useOpcoesDiagnostico } from '@/api/consultas';
 import { Aviso, Botao, Campo, Carregando, Chips, ListaOpcoes, Pergunta, Progresso, Tela, Titulo } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 import { lerReais, paraCampo } from '@/util/dinheiro';
 
 const escolha = z.string().min(1, 'Escolha uma opção.');
@@ -150,7 +151,7 @@ function Questionario({ opcoes, atual }: { opcoes: OpcoesDiagnostico; atual: Dia
             }}
           />
           {formState.errors[nome as keyof Form]?.message ? (
-            <Text style={{ color: cores.vermelho, fontSize: 13 }}>{formState.errors[nome as keyof Form]?.message}</Text>
+            <Text style={{ ...fonte(), color: cores.vermelho, fontSize: 13 }}>{formState.errors[nome as keyof Form]?.message}</Text>
           ) : null}
         </>
       )}
@@ -171,7 +172,7 @@ function Questionario({ opcoes, atual }: { opcoes: OpcoesDiagnostico; atual: Dia
               clearErrors(nome);
             }}
           />
-          {formState.errors[nome]?.message ? <Text style={{ color: cores.vermelho, fontSize: 13 }}>{formState.errors[nome]?.message}</Text> : null}
+          {formState.errors[nome]?.message ? <Text style={{ ...fonte(), color: cores.vermelho, fontSize: 13 }}>{formState.errors[nome]?.message}</Text> : null}
         </>
       )}
     />
@@ -206,7 +207,7 @@ function Questionario({ opcoes, atual }: { opcoes: OpcoesDiagnostico; atual: Dia
       )}
       {etapa === 2 && (
         <>
-          <Text style={{ color: cores.texto2, fontSize: 14 }}>
+          <Text style={{ ...fonte(), color: cores.texto2, fontSize: 14 }}>
             As dívidas do banco (cartão, cheque especial, empréstimos) vão entrar sozinhas pelo Open Finance. Aqui, conte as que o banco não mostra.
           </Text>
           <Pergunta>Além das do banco, você tem outra dívida?</Pergunta>
@@ -226,7 +227,7 @@ function Questionario({ opcoes, atual }: { opcoes: OpcoesDiagnostico; atual: Dia
           name="objetivos"
           render={({ field }) => (
             <>
-              <Text style={{ color: cores.texto2, fontSize: 14 }}>Escolha quantos quiser. O prazo de cada objetivo muda o plano.</Text>
+              <Text style={{ ...fonte(), color: cores.texto2, fontSize: 14 }}>Escolha quantos quiser. O prazo de cada objetivo muda o plano.</Text>
               <Chips
                 opcoes={opcoes.objetivos}
                 valor={field.value}
@@ -236,7 +237,7 @@ function Questionario({ opcoes, atual }: { opcoes: OpcoesDiagnostico; atual: Dia
                 }}
               />
               {formState.errors.objetivos?.message ? (
-                <Text style={{ color: cores.vermelho, fontSize: 13 }}>{formState.errors.objetivos.message}</Text>
+                <Text style={{ ...fonte(), color: cores.vermelho, fontSize: 13 }}>{formState.errors.objetivos.message}</Text>
               ) : null}
             </>
           )}
@@ -256,7 +257,7 @@ function Questionario({ opcoes, atual }: { opcoes: OpcoesDiagnostico; atual: Dia
           name="textoLivre"
           render={({ field }) => (
             <>
-              <Text style={{ color: cores.texto2, fontSize: 14 }}>
+              <Text style={{ ...fonte(), color: cores.texto2, fontSize: 14 }}>
                 Conte seus planos, dificuldades e medos. A IA usa isso para entender o que os números não mostram. Fica guardado criptografado.
               </Text>
               <Campo

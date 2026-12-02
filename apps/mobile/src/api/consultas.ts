@@ -163,3 +163,17 @@ export function useOpcoesDiagnostico() {
     queryFn: (): Promise<OpcoesDiagnostico> => exigir(api.GET('/api/diagnostico/opcoes')),
   });
 }
+
+/**
+ * Estado da IA para as telas:
+ * - `disponivel`: o servidor tem a chave da Claude (decisão da edição / do dono do servidor);
+ * - `ativada`: o usuário deixou a IA ligada na aba Conta;
+ * - `ligada`: as duas coisas. Só com ela as telas mostram o que é de IA; desligada, a IA some do app.
+ */
+export function useIA() {
+  const config = useConfig();
+  const eu = useEu();
+  const disponivel = !!config.data?.iaConfigurada;
+  const ativada = eu.data?.preferencias?.iaAtivada ?? true;
+  return { disponivel, ativada, ligada: disponivel && ativada, carregando: config.isPending || eu.isPending };
+}

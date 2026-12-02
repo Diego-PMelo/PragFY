@@ -139,11 +139,16 @@ public static class IAEndpoints
         {
             return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status422UnprocessableEntity, title: "A IA não respondeu");
         }
+        catch (IaDesligadaException e)
+        {
+            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status403Forbidden, title: "IA desligada");
+        }
     }
 
-    /// <summary>Documenta no OpenAPI as falhas que <see cref="ComIA"/> devolve (503 e 422).</summary>
+    /// <summary>Documenta no OpenAPI as falhas que <see cref="ComIA"/> devolve (503, 422 e 403).</summary>
     private static RouteHandlerBuilder ComErrosDaIA(this RouteHandlerBuilder rota) =>
-        rota.ProducesProblem(StatusCodes.Status503ServiceUnavailable).ProducesProblem(StatusCodes.Status422UnprocessableEntity);
+        rota.ProducesProblem(StatusCodes.Status503ServiceUnavailable).ProducesProblem(StatusCodes.Status422UnprocessableEntity)
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
     private static IResult SemDiagnostico() =>
         TypedResults.Problem("Responda o diagnóstico primeiro.", statusCode: StatusCodes.Status404NotFound, title: "Sem diagnóstico");

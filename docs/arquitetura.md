@@ -281,6 +281,20 @@ O código fica em `PragFy.Infrastructure/IA` (`AssistenteClaude`, `LoteDeAnalise
 - **LGPD:** a IA recebe o mínimo necessário. Nada de CPF, nome, número de conta ou e-mail. A leitura salva e o texto livre ficam criptografados (Data Protection).
 - **Custo:** cada chamada grava os tokens em `uso_ia`, e `GET /api/ia/uso` mostra o custo estimado do mês. Se a categorização em volume pesar, ela pode passar para o `claude-haiku-5-5`, depois de medir.
 
+## Preferências do usuário
+
+Duas funções são escolha de cada usuário, nas configurações do app: a **IA** e as **notificações no celular**. As duas ficam em `usuarios` (`ia_ativada` e `notificacoes_ativadas`, padrão `true`). O app lê em `GET /api/eu` (`preferencias`) e muda em `PUT /api/eu/preferencias`, que só altera os campos enviados.
+
+A edição decide o que **existe**: a IA só existe se o servidor tiver a chave (`iaConfigurada` em `GET /api/config`). O usuário decide o que **usa**. A API também respeita as preferências, não só o app:
+
+- **IA desligada:**
+  - toda ação do `ServicoIA` que chama a Claude lança `IaDesligadaException`, e as rotas da IA respondem **403** com "A IA está desligada nas suas configurações.";
+  - os caminhos automáticos conferem `ServicoIA.LigadaAsync` (chave no servidor **e** preferência ligada): a sugestão de categorias depois de sincronizar, na rota e no job diário, e o lote da análise mensal, que só inclui quem tem a IA ligada;
+  - o que a IA já gerou (leitura, economias, análises) continua guardado e visível. O app esconde as funções de IA.
+- **Notificações desligadas:** o `EnvioDePushJob` não manda push para o usuário, mas marca os avisos como enviados. O aviso continua no app, e religar não dispara os avisos acumulados.
+
+No app, tudo fica na aba **Conta**. O hook `useIA()` (`apps/mobile/src/api/consultas.ts`) junta as duas condições (`disponivel` = chave no servidor, `ativada` = preferência) e as telas só mostram o que é de IA quando `ligada`. O **tema** (Sistema, Claro ou Escuro) é do aparelho, não da conta: fica no armazenamento local (`useTema` em `apps/mobile/src/tema/cores.ts`).
+
 ## Infra e operação
 
 **Edição Pessoal** ([ADR 0009](decisoes/0009-pessoal-no-pc-com-tailscale.md)), custo zero:
@@ -360,6 +374,12 @@ dotnet test                                  # testes
 
    Os webhooks ficaram para a Comercial, porque precisam de um endereço público.
    - **Falta testar no celular de verdade:** o push e o APK. Dependem das contas do Expo e do Firebase.
+7. **Visual do protótipo e configurações:**
+   - barra de abas (Início, Gastos, Plano, Conta) no grupo `src/app/(abas)`; as outras telas abrem por cima, no `Stack`;
+   - fonte Inter (`@expo-google-fonts/inter`, com `fonte(peso)` em `tema/tipografia.ts`), ícones Ionicons (`componentes/icone.tsx`, com o mapa dos ícones de categoria) e degradês pelo `backgroundImage` nativo do React Native;
+   - blocos do protótipo em `componentes/blocos.tsx`: cartão de destaque, item com ícone e seta, indicador de fase, saudação com o sino, aviso pendente e cabeçalho com voltar;
+   - aba Conta com perfil, IA, notificações e tema ([Preferências do usuário](#preferências-do-usuário));
+   - tudo em JavaScript: chega ao APK instalado pelo `npm run publicar` (EAS Update), sem build novo.
 
 **Depois, a edição Comercial:**
 - `PluggyConnectProvider` e o widget no app;

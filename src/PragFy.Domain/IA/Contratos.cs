@@ -71,3 +71,6 @@ public sealed class IaIndisponivelException(string mensagem, Exception? interna 
 
 /// <summary>A IA recusou responder (filtros de segurança do provedor).</summary>
 public sealed class IaRecusouException(string mensagem) : Exception(mensagem);
+
+/// <summary>O usuário desligou a IA nas configurações do app.</summary>
+public sealed class IaDesligadaException() : Exception("A IA está desligada nas suas configurações.");

@@ -1,12 +1,14 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
 import { api, detalheDoProblema, errosDeValidacao } from '@/api/client';
-import { useConfig } from '@/api/consultas';
+import { useIA } from '@/api/consultas';
 import { AvisoIaDesligada, SeloIA } from '@/componentes/ia';
-import { Aviso, Botao, Campo, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { Cabecalho } from '@/componentes/blocos';
+import { Aviso, Botao, Campo, Cartao, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 
 const SUGESTOES = [
   'O que é o rotativo do cartão e por que ele é tão caro?',
@@ -19,7 +21,7 @@ const SUGESTOES = [
 /** Pergunte à IA: dúvidas sobre dinheiro, em linguagem simples, sem indicação de produtos. */
 export default function Perguntar() {
   const cores = useCores();
-  const config = useConfig();
+  const ia = useIA();
   const { sobre } = useLocalSearchParams<{ sobre?: string }>();
   const [pergunta, setPergunta] = useState('');
   const [resposta, setResposta] = useState<{ pergunta: string; texto: string } | null>(null);
@@ -41,14 +43,13 @@ export default function Perguntar() {
   };
 
   return (
-    <Tela rodape={<Botao titulo="Voltar" tipo="secundario" onPress={() => router.back()} />}>
-      <SeloIA texto="Pergunte à IA" />
-      <Titulo sub={sobre ? `Sobre: ${sobre}` : 'Dúvidas sobre dinheiro, em linguagem simples. O PragFy não indica produtos.'}>Pergunte à IA</Titulo>
+    <Tela>
+      <Cabecalho voltar titulo="Pergunte à IA" sub={sobre ? `Sobre: ${sobre}` : 'Dúvidas sobre dinheiro, em linguagem simples. O PragFy não indica produtos.'} direita={<SeloIA />} />
       <AvisoIaDesligada />
 
       {resposta ? (
         <Cartao cor={cores.destaque}>
-          <Text style={{ color: cores.texto, fontWeight: '700' }}>{resposta.pergunta}</Text>
+          <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>{resposta.pergunta}</Text>
           <Texto>{resposta.texto}</Texto>
         </Cartao>
       ) : null}
@@ -63,13 +64,13 @@ export default function Perguntar() {
         value={pergunta}
         onChangeText={setPergunta}
       />
-      <Botao titulo="Perguntar" carregando={pensando} desativado={!config.data?.iaConfigurada || !pergunta.trim()} onPress={() => enviar(pergunta)} />
+      <Botao titulo="Perguntar" carregando={pensando} desativado={!ia.ligada || !pergunta.trim()} onPress={() => enviar(pergunta)} />
 
       <Texto fraco>Ou toque numa pergunta:</Texto>
       {SUGESTOES.map((s) => (
-        <Pressable key={s} accessibilityRole="button" disabled={pensando || !config.data?.iaConfigurada} onPress={() => enviar(s)}>
+        <Pressable key={s} accessibilityRole="button" disabled={pensando || !ia.ligada} onPress={() => enviar(s)}>
           <Cartao>
-            <Text style={{ color: cores.destaque, fontWeight: '600' }}>{s}</Text>
+            <Text style={{ ...fonte(), color: cores.destaque, ...fonte('600') }}>{s}</Text>
           </Cartao>
         </Pressable>
       ))}

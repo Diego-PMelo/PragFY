@@ -257,10 +257,10 @@ public static class OpenFinanceEndpoints
                select new DividaResposta(d.Id, x.Banco, d.Tipo, d.Nome, d.Saldo, d.TaxaMensal, d.ParcelasRestantes, d.AtualizadaEm))
               .ToListAsync(ct);
 
-    /// <summary>Com a IA configurada, as pendentes novas já ganham uma sugestão. Se a IA falhar, a sincronização vale mesmo assim.</summary>
+    /// <summary>Com a IA ligada (chave no servidor e preferência do usuário), as pendentes novas já ganham uma sugestão. Se a IA falhar, a sincronização vale mesmo assim.</summary>
     private static async Task SugerirCategoriasSePossivelAsync(ServicoIA ia, ResultadoSincronizacao r, CancellationToken ct)
     {
-        if (r.Pendentes == 0 || !ia.Configurado) return;
+        if (r.Pendentes == 0 || !await ia.LigadaAsync(ct)) return;
         try { await ia.SugerirCategoriasAsync(ct); }
         catch (Exception e) when (e is IaIndisponivelException or IaRecusouException or HttpRequestException) { }
     }

@@ -29,7 +29,10 @@ public sealed class AnaliseMensalJob(IServiceScopeFactory escopos, ILogger<Anali
             mes = escopo.ServiceProvider.GetRequiredService<ServicoIA>().MesAnterior();
             if (await db.LotesAnalises.AnyAsync(l => l.Mes == mes, ct))
                 return;   // já mandado neste mês
-            usuarios = await db.Diagnosticos.IgnoreQueryFilters().Select(d => d.UsuarioId).ToListAsync(ct);
+            // Só quem respondeu o diagnóstico e não desligou a IA nas configurações
+            usuarios = await db.Diagnosticos.IgnoreQueryFilters()
+                .Where(d => db.Users.Any(u => u.Id == d.UsuarioId && u.IaAtivada))
+                .Select(d => d.UsuarioId).ToListAsync(ct);
         }
 
         var pedidos = new List<(string, string)>();

@@ -48,9 +48,9 @@ public sealed class SincronizacaoJob(IServiceScopeFactory escopos, ILogger<Sincr
         escopo.ServiceProvider.GetRequiredService<UsuarioAtual>().DefinirParaTarefa(usuarioId);
         var resultado = await escopo.ServiceProvider.GetRequiredService<SincronizadorOpenFinance>().SincronizarAsync(conexaoId, ct);
 
-        // Com a IA configurada, as pendentes novas já ganham uma sugestão de categoria
+        // Com a IA ligada (chave no servidor e preferência do usuário), as pendentes novas já ganham uma sugestão de categoria
         var ia = escopo.ServiceProvider.GetRequiredService<ServicoIA>();
-        if (resultado.Pendentes > 0 && ia.Configurado)
+        if (resultado.Pendentes > 0 && await ia.LigadaAsync(ct))
         {
             try { await ia.SugerirCategoriasAsync(ct); }
             catch (Exception e) when (e is not OperationCanceledException)

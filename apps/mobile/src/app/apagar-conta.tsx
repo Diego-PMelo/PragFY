@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 
 import { api, errosDeValidacao } from '@/api/client';
-import { Aviso, Botao, Campo, Tela, Texto, Titulo } from '@/componentes/ui';
+import { Cabecalho } from '@/componentes/blocos';
+import { Aviso, Botao, Campo, Tela, Texto } from '@/componentes/ui';
 import { useSessao } from '@/sessao/sessao';
 import { confirmar } from '@/util/confirmar';
 
@@ -42,10 +43,9 @@ export default function ApagarConta() {
       rodape={
         <>
           <Botao titulo="Apagar minha conta" carregando={apagando} onPress={apagar} />
-          <Botao titulo="Voltar" tipo="secundario" onPress={() => router.back()} />
         </>
       }>
-      <Titulo sub="Tudo o que o PragFy guardou sobre você sai do banco de dados.">Apagar minha conta</Titulo>
+      <Cabecalho voltar titulo="Apagar minha conta" sub="Tudo o que o PragFy guardou sobre você sai do banco de dados." />
       <Texto>
         Os bancos conectados, as transações, as regras de categoria, o diagnóstico, o plano, as sugestões e as análises da IA serão apagados.
       </Texto>
