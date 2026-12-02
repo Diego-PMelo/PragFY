@@ -42,17 +42,23 @@ function renovarToken(): Promise<boolean> {
   return renovacaoEmAndamento;
 }
 
+/**
+ * Os dois ganchos não devolvem nada: o openapi-fetch só aceita um retorno que seja
+ * `instanceof Request`/`Response`. No Android, o fetch do Expo devolve uma resposta que não é
+ * instância do `Response` global, e devolver a própria resposta derrubava toda chamada
+ * ("onResponse: must return new Response()"). Sem retorno, ele segue com o objeto original.
+ */
 const autenticacao: Middleware = {
   async onRequest({ request }) {
-    if (new URL(request.url).pathname.startsWith('/api/auth/')) return request;
+    if (new URL(request.url).pathname.startsWith('/api/auth/')) return;
 
     let tokens = useSessao.getState().tokens;
     if (tokens && tokens.expiraEm - MARGEM_RENOVACAO_MS < Date.now()) {
       await renovarToken();
       tokens = useSessao.getState().tokens;
     }
+    // Altera o próprio pedido: os cabeçalhos são mutáveis
     if (tokens) request.headers.set('Authorization', `Bearer ${tokens.accessToken}`);
-    return request;
   },
 
   async onResponse({ request, response }) {
@@ -60,7 +66,6 @@ const autenticacao: Middleware = {
     if (response.status === 401 && !new URL(request.url).pathname.startsWith('/api/auth/')) {
       await useSessao.getState().sair();
     }
-    return response;
   },
 };
 
