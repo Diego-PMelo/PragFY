@@ -8,6 +8,41 @@ O PragFy conecta as contas do usuário pelo Open Finance, entende a situação r
 
 Este documento descreve como o app real é construído. As decisões e os motivos de cada uma estão em [`decisoes/`](decisoes/).
 
+## Duas edições: Pessoal agora, Comercial depois
+
+O PragFy terá duas edições, na **mesma base de código**:
+
+| | **Pessoal** (em desenvolvimento) | **Comercial** (ideia inicial, mais tarde) |
+|---|---|---|
+| Para quem | Só o dono | Qualquer pessoa |
+| Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais pessoais e os `itemId` cadastrados | Plano pago da Pluggy, com o widget Pluggy Connect dentro do app |
+| Cadastro | Fechado: só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
+| Distribuição | Expo Go ou build interno do EAS | App Store e Google Play |
+| Privacidade | Proteção técnica dos dados | A técnica e mais a parte formal da LGPD: termos, política, consentimentos, encarregado de dados |
+| Cobrança | Não há | Assinatura, a definir |
+| Hospedagem | Instância própria no Azure | Instância separada, com a mesma imagem da API |
+
+**Só a edição Pessoal é desenvolvida agora.** As regras abaixo já valem para ela, para que a Comercial reaproveite o máximo:
+
+1. **Uma base de código, com a edição definida por configuração.** Nada de fork ou de branch por edição.
+   - **API:** a chave `Edicao` (`Pessoal` ou `Comercial`) no appsettings e feature flags ([Microsoft.FeatureManagement](https://learn.microsoft.com/azure/azure-app-configuration/feature-management-dotnet-reference)) ligam e desligam o que muda.
+   - **App:** variantes de build no `app.config.ts` (`APP_VARIANT`), cada uma com nome, ícone e identificador próprios. Assim as duas podem conviver no mesmo celular.
+2. **Dados sempre por usuário.** Toda tabela com dados de usuário tem `usuario_id`, e toda consulta filtra pelo usuário logado (`IUsuarioAtual` e filtros globais do EF Core), mesmo com um usuário só. Nada de "o usuário" fixo no código ou numa configuração global: os `itemId`, por exemplo, ficam em `conexoes`, ligados ao usuário.
+3. **O que muda entre as edições fica atrás de interfaces.**
+   - `IOpenFinanceProvider`: Meu Pluggy na Pessoal, Pluggy Connect na Comercial.
+   - Fluxo de nova conexão: cadastrar o `itemId` na Pessoal, abrir o widget na Comercial.
+   
+   O domínio e as telas de dados (gastos, plano, IA) não sabem qual edição está rodando.
+4. **Login completo desde o início.** ASP.NET Core Identity, com o cadastro aberto desligado por configuração na Pessoal. Na Comercial, basta ligá-lo.
+5. **Base de privacidade pronta.** Já entram na Pessoal:
+   - exportar e apagar os dados de um usuário;
+   - logs sem dados pessoais;
+   - criptografia dos campos sensíveis.
+   
+   Na Comercial, soma-se só a parte formal.
+6. **Custo por usuário medido.** O uso da Claude API (tokens) é registrado por usuário. Isso dá base para precificar a Comercial.
+7. **Sem antecipar o resto.** Cobrança, painel administrativo e publicação nas lojas não são construídos agora. Só não se fecha o caminho para eles.
+
 ## Regras do produto que a arquitetura protege
 
 - **Toda transação tem categoria.** O que chega sem uma fica pendente, e o usuário recebe uma notificação para classificar.
@@ -24,7 +59,7 @@ Este documento descreve como o app real é construído. As decisões e os motivo
  API PragFy (.NET 10 · ASP.NET Core) ──► PostgreSQL
    │  domínio: fases, plano de dívidas, reserva, carteira
    │  jobs em segundo plano (Hangfire): sincronizar, categorizar, análise mensal
-   ├──► Pluggy (Open Finance) ◄── webhooks
+   ├──► Pluggy, via Meu Pluggy (Open Finance) ◄── webhooks (opcional)
    ├──► Claude API (IA)
    ├──► APIs abertas do Banco Central (SGS, taxas de juros)
    └──► Expo Push (notificações)
@@ -52,17 +87,18 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 | Peça | Para quê |
 |---|---|
-| **Expo Router** | Rotas por arquivo em `apps/mobile/app/`. Cada tela do protótipo vira uma rota. |
+| **Expo Router** | Rotas por arquivo em `apps/mobile/src/app/`. Cada tela do protótipo vira uma rota. |
 | **TanStack Query** | Chamadas à API, cache e atualização dos dados. |
 | **Cliente gerado do OpenAPI** | Os tipos do front saem do OpenAPI da API, então front e back nunca divergem. |
 | **React Hook Form + Zod** | Formulários do diagnóstico. |
 | **Zustand** | Estado local pequeno: sessão e preferências. |
 | **NativeWind** | Estilos com classes no estilo Tailwind. As cores vêm do protótipo. |
 | **react-native-gifted-charts** | Gráficos: simulação das dívidas e gastos por categoria. |
-| **Pluggy Connect** | Tela de consentimento do banco, dentro do app. |
-| **expo-notifications** | Push do "A classificar" e dos avisos de consentimento. |
+| **Tela de conexões** | Status de cada banco conectado, data da última sincronização e validade da autorização. Na Pessoal, os bancos são conectados no meu.pluggy.ai e o app só cadastra o `itemId`. Na Comercial, o botão "Conectar banco" abre o widget Pluggy Connect. |
+| **expo-notifications** | Push do "A classificar" e dos avisos de autorização vencendo. |
 | **expo-secure-store + expo-local-authentication** | Tokens guardados com segurança e desbloqueio por biometria. |
-| **EAS Build / Submit** | Gera os binários e publica nas lojas. |
+| **EAS Build + `app.config.ts`** | Gera o app por variante: `pessoal` para instalar no celular do dono e, mais tarde, `loja` para publicar (EAS Submit). |
+| **Configuração vinda da API** | O app lê a edição e as funcionalidades ligadas em `GET /api/config` e esconde o que não vale para a edição, como o cadastro aberto ou o widget de conexão. |
 
 ## Back: .NET 10 + ASP.NET Core
 
@@ -76,19 +112,24 @@ O mesmo código gera o app Android, o iOS e a versão web.
   Essas regras hoje estão em JavaScript no protótipo (`prototipo/js/screens.js` e `prototipo/js/data.js`) e vão para cá com testes.
 - **`PragFy.Infrastructure`:**
   - `PragFyDbContext` (EF Core + Npgsql) e as migrations;
-  - clientes da Pluggy (atrás de `IOpenFinanceProvider`, para dar para trocar de agregador);
+  - cliente da Pluggy, com o SDK oficial `Pluggy.SDK`, atrás de `IOpenFinanceProvider`:
+    - `MeuPluggyProvider` na edição Pessoal;
+    - mais tarde, `PluggyConnectProvider` na Comercial;
+    - a escolha é feita na inicialização, pela configuração `Edicao`;
   - cliente da Claude API;
   - cliente das APIs do Bacen.
 - **`PragFy.Api`:**
   - endpoints;
-  - autenticação com **ASP.NET Core Identity** e tokens bearer (cadastro, login e refresh);
+  - autenticação com **ASP.NET Core Identity** e tokens bearer (login e refresh). O cadastro aberto fica desligado na Pessoal; lá, a conta do dono é criada por um comando de configuração inicial;
+  - **`IUsuarioAtual`**: o usuário logado, usado pelos filtros globais do EF Core para que cada consulta só veja os dados dele;
+  - **edição e feature flags** (`Edicao` e Microsoft.FeatureManagement), expostas ao app em `GET /api/config`;
   - validação das entradas;
   - **OpenAPI nativo** em `/openapi/v1.json`;
   - health checks em `/health` e `/alive`.
 - **Jobs com Hangfire** (armazenados no próprio PostgreSQL):
-  - sincronizar as contas após o webhook;
+  - sincronizar as conexões do Meu Pluggy todo dia (e também quando chegar um webhook, se houver);
   - categorizar;
-  - avisar quando um consentimento está para vencer;
+  - avisar quando a autorização de uma conexão está para vencer;
   - gerar a análise mensal no dia 1.
 - **.NET Aspire:** no desenvolvimento, `dotnet run --project src/PragFy.AppHost` sobe o PostgreSQL (em Docker) e a API. Também abre um painel com logs, traces e o estado de cada serviço.
 
@@ -96,6 +137,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 - **Migrations do EF Core** ficam versionadas em `src/PragFy.Infrastructure/Migrations`.
 - **Dinheiro:** sempre `numeric(14,2)` (`decimal` no C#), nunca ponto flutuante.
+- **Dados por usuário:** toda tabela com dados de usuário tem `usuario_id` e índice por ele, mesmo na edição Pessoal. Tabelas de catálogo, como `grupos` e `categorias`, são globais.
 - **Dados sensíveis:** o texto livre do diagnóstico e os identificadores da Pluggy são criptografados na aplicação (ASP.NET Data Protection).
 - **Tabelas principais:**
 
@@ -103,7 +145,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 |---|---|
 | `usuarios` | Conta do ASP.NET Core Identity |
 | `grupos`, `categorias` | Essencial, Dá para ajustar, Custo do dinheiro, Risco, Pagamento de dívidas; categorias de receita e despesa |
-| `conexoes` | Item da Pluggy, banco, status, validade do consentimento |
+| `conexoes` | Usuário, `itemId` da Pluggy, origem (Meu Pluggy ou Pluggy Connect), banco, status, última sincronização, validade da autorização |
 | `contas` | Contas e cartões de cada conexão |
 | `transacoes` | Descrição bruta, valor, data, categoria, `origem_categoria` (pluggy, regra, ia ou usuario), `pendente` |
 | `regras_categoria` | "Lembrar para as próximas": padrão da descrição → categoria |
@@ -113,22 +155,37 @@ O mesmo código gera o app Android, o iOS e a versão web.
 | `economias_sugeridas`, `metas_reserva`, `analises_mensais` | Saídas do domínio e da IA |
 | `notificacoes`, `conversas_ia` | Avisos ao usuário e histórico do "Pergunte à IA" |
 
-## Open Finance
+## Open Finance: Meu Pluggy
 
 **Por que não falar direto com os bancos ou com o Bacen:** no Open Finance Brasil, os bancos expõem as APIs com os dados dos clientes. Só que só pode recebê-los uma **instituição autorizada pelo Banco Central**, cadastrada no Diretório de Participantes e com os certificados e o padrão de segurança (FAPI) do Open Finance. O Banco Central regula o sistema, mas não entrega dados de clientes.
 
-**Como o PragFy acessa os dados: um agregador regulado, a [Pluggy](https://pluggy.ai).** Ela tem a autorização e oferece uma API única para mais de 220 instituições. O fluxo:
+**Edição Comercial (depois):** o plano pago da Pluggy. A API pede um *connect token*, o app abre o widget Pluggy Connect, o usuário autoriza no próprio banco e a Pluggy devolve o `itemId`. A sincronização, as dívidas e a categorização abaixo são as mesmas; muda só como a conexão nasce.
 
-1. A API pede um **connect token** à Pluggy, e o app abre o **Pluggy Connect**. O usuário escolhe o banco e autoriza no próprio banco.
-2. A Pluggy devolve um `itemId`, e a API grava a conexão.
-3. **Webhooks** (`item/updated`, `transactions/created`) disparam um job que busca contas, transações, faturas do cartão e empréstimos.
-   - Empréstimos e o saldo rotativo do cartão viram registros em `dividas`, com saldo e juros.
-   - O ID externo de cada transação é a chave de idempotência, então nada é duplicado.
-4. Antes de o consentimento vencer, o usuário recebe um aviso para renovar.
+**Edição Pessoal (agora): a [Pluggy](https://pluggy.ai), pelo [Meu Pluggy](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use).** A Pluggy é um agregador regulado. O Meu Pluggy é o app gratuito dela para pessoas físicas conectarem os próprios bancos. Um desenvolvedor pode ler esses dados pela mesma API da Pluggy, de graça e sem due diligence, desde que sejam os **próprios dados e para uso pessoal**.
 
-**Ambientes da Pluggy:**
-- **Desenvolvimento:** o **sandbox** da Pluggy é gratuito e tem bancos de teste.
-- **Produção:** exige CNPJ e contrato com a Pluggy.
+**Configuração (feita uma vez, pelo dono, nos sites da Pluggy):**
+1. No [meu.pluggy.ai](https://meu.pluggy.ai), conectar cada banco pelo Open Finance. Cada banco é autorizado no próprio app do banco.
+2. No [Dashboard da Pluggy](https://dashboard.pluggy.ai), com a mesma conta, criar uma aplicação e ativar o conector **MeuPluggy** (Customization → Connectors → grupo "Personal").
+3. Na página **Demo** da aplicação, clicar em "Connect Account", escolher **MeuPluggy** e entrar com a conta do Meu Pluggy. Cada banco conectado vira um **item**, com um `itemId`.
+4. Copiar o **Client ID**, o **Client Secret** (mostrado uma vez só) e os `itemId` de cada item.
+
+**Como a API do PragFy usa:**
+- **Credenciais pessoais:**
+  - `Pluggy:ClientId` e `Pluggy:ClientSecret` ficam no `dotnet user-secrets` no desenvolvimento e no Key Vault em produção, nunca no Git;
+  - o Client Secret vale 180 dias, então o app avisa antes de vencer.
+- **Autenticação:** `POST /auth` troca as credenciais por uma API key que vale 2 horas. O cliente renova essa chave sozinho.
+- **Conexões:** a API da Pluggy **não lista** os items de uma conta Meu Pluggy. Por isso, cada `itemId` é cadastrado no PragFy, na tabela `conexoes`, por um endpoint de administração. A partir daí, a API consulta o status, o banco e a validade da autorização com `GET /items/{id}`.
+- **Sincronização:** um job diário lê `/accounts`, `/transactions`, `/bills` (faturas do cartão) e `/loans` (empréstimos) de cada item.
+  - Empréstimos e o saldo rotativo do cartão viram registros em `dividas`, com saldo e juros.
+  - O ID externo de cada transação é a chave de idempotência, então nada é duplicado.
+- **Webhooks (opcional):** funcionam com items do Meu Pluggy (`transactions/created`, `item/updated`, `item/error`), mas exigem uma URL HTTPS pública. Entram quando a API estiver no Azure; no desenvolvimento, o job diário basta.
+
+**Limites do Meu Pluggy:**
+- **Atualização:** o Meu Pluggy sincroniza com os bancos **a cada 24 horas**, e a atualização não pode ser forçada pela API. Os dados do PragFy têm, portanto, até um dia de atraso.
+- **Conexões:** até **5 bancos**.
+- **Autorização:** dura **1 ano**. Depois, o item passa para `LOGIN_ERROR` (`USER_AUTHORIZATION_EXPIRED`), e é preciso refazer o passo 3. O `itemId` pode mudar, e o PragFy avisa antes de vencer e pede o novo `itemId`.
+- **Dados:** sempre reais. Para testes e desenvolvimento sem dados reais, existe o conector **Sandbox** da Pluggy. Os testes automatizados não chamam a Pluggy: simulam as respostas.
+- **Produtos:** contas, transações, cartões e empréstimos aparecem no Meu Pluggy. Faturas e investimentos ainda precisam ser confirmados com dados reais no Marco 3.
 
 **Dados abertos do Banco Central** (sem autenticação):
 - **SGS:** Selic, CDI e IPCA, para a educação, as metas da reserva e a carteira.
@@ -174,17 +231,16 @@ A IA só sugere. A categoria final é sempre do usuário ou de uma regra que ele
   - Azure Database for PostgreSQL Flexible Server para o banco;
   - Key Vault para os segredos;
   - Application Insights para logs e erros.
-- **Segredos nunca entram no Git.** No desenvolvimento ficam no `dotnet user-secrets`; em produção, no Key Vault.
+- **Segredos nunca entram no Git.** As credenciais do Meu Pluggy e a chave da Claude API ficam no `dotnet user-secrets` no desenvolvimento e no Key Vault em produção.
 - **CI/CD com GitHub Actions:**
   - build e testes do .NET e checagem de tipos do app a cada PR;
   - deploy da API no merge para a `main` (Marco 6);
-  - EAS Build para as lojas.
-- **LGPD:**
-  - termos e política de privacidade;
-  - consentimento explícito;
-  - exportar e excluir a conta, o que também revoga a conexão na Pluggy;
-  - logs sem dados pessoais;
-  - um encarregado de dados (DPO).
+  - EAS Build para instalar o app no celular.
+- **Proteção dos dados:** mesmo na edição Pessoal, são dados financeiros reais.
+  - Login obrigatório e HTTPS.
+  - Logs sem dados pessoais.
+  - Exportar e apagar todos os dados.
+  - A parte formal da LGPD (termos, política de privacidade, consentimentos registrados, encarregado de dados) entra na edição Comercial.
 
 ## Como rodar no desenvolvimento
 
@@ -199,8 +255,22 @@ dotnet test                                  # testes
 ## Marcos
 
 1. **Fundação:** repositório, solution .NET com Aspire e PostgreSQL, primeira migration, app Expo com Expo Router e CI.
-2. **Contas e onboarding:** cadastro, login, onboarding e diagnóstico (formulário e texto livre).
-3. **Open Finance:** Pluggy Connect → webhook → sincronização → categorização → "A classificar" com push.
+2. **Contas e onboarding:**
+   - configuração da edição (`Edicao`, feature flags e `GET /api/config`);
+   - login com Identity (cadastro aberto desligado na Pessoal e conta do dono criada na configuração inicial);
+   - `IUsuarioAtual` com filtros por usuário;
+   - onboarding e diagnóstico (formulário e texto livre).
+3. **Open Finance:** cliente da Pluggy com as credenciais do Meu Pluggy → cadastro dos `itemId` → sincronização diária → categorização → "A classificar" com push. Inclui a confirmação, com dados reais, de quais produtos o Meu Pluggy entrega.
 4. **Regras do domínio:** fases, plano de dívidas, Renegociar (com os juros médios do Bacen), reserva em metas e carteira por proporção.
 5. **IA:** leitura do diagnóstico, economias, análise mensal e "Pergunte à IA".
-6. **Produção:** Azure, LGPD, monitoramento, contrato de produção com a Pluggy e publicação nas lojas.
+6. **Produção da edição Pessoal:** API no Azure com Key Vault, webhooks do Meu Pluggy, monitoramento e o app instalado no celular pelo EAS.
+
+**Depois, a edição Comercial:**
+- `PluggyConnectProvider` e o widget no app;
+- cadastro aberto, com confirmação de e-mail;
+- a parte formal da LGPD;
+- cobrança;
+- instância própria no Azure;
+- publicação nas lojas.
+
+Tudo isso por cima da mesma base.
