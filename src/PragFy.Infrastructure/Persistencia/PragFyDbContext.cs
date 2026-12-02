@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using PragFy.Domain.Categorias;
 using PragFy.Domain.Diagnosticos;
 using PragFy.Domain.OpenFinance;
+using PragFy.Domain.Plano;
 using PragFy.Domain.Usuarios;
 using PragFy.Infrastructure.Identidade;
 
@@ -30,6 +31,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<RegraCategoria> RegrasCategoria => Set<RegraCategoria>();
     public DbSet<Divida> Dividas => Set<Divida>();
     public DbSet<Notificacao> Notificacoes => Set<Notificacao>();
+    public DbSet<PreferenciasPlano> PreferenciasPlano => Set<PreferenciasPlano>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -90,6 +92,17 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
         });
 
         ConfigurarOpenFinance(modelBuilder);
+
+        modelBuilder.Entity<PreferenciasPlano>(e =>
+        {
+            e.ToTable("preferencias_plano");
+            e.HasKey(p => p.Id);
+            e.HasIndex(p => p.UsuarioId).IsUnique();
+            e.HasOne<Usuario>().WithMany().HasForeignKey(p => p.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(p => p.Estrategia).HasConversion<string>().HasMaxLength(20);
+            e.Property(p => p.ValorExtra).HasPrecision(14, 2);
+            e.Property(p => p.PagamentoMensal).HasPrecision(14, 2);
+        });
 
         AplicarFiltroPorUsuario(modelBuilder);
         NomesEmSnakeCase.Aplicar(modelBuilder);
@@ -174,6 +187,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(d => d.Nome).HasMaxLength(160);
             e.Property(d => d.Saldo).HasPrecision(14, 2);
             e.Property(d => d.TaxaMensal).HasPrecision(9, 6);
+            e.Property(d => d.ParcelaMensal).HasPrecision(14, 2);
         });
 
         modelBuilder.Entity<Notificacao>(e =>

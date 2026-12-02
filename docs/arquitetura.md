@@ -61,7 +61,7 @@ O PragFy terá duas edições, na **mesma base de código**:
    │  jobs em segundo plano (Hangfire): sincronizar, categorizar, análise mensal
    ├──► Pluggy, via Meu Pluggy (Open Finance) ◄── webhooks (opcional)
    ├──► Claude API (IA)
-   ├──► APIs abertas do Banco Central (SGS, taxas de juros)
+   ├──► API aberta do Banco Central (Olinda: taxas de juros por instituição)
    └──► Expo Push (notificações)
 ```
 
@@ -117,7 +117,8 @@ O mesmo código gera o app Android, o iOS e a versão web.
     - mais tarde, `PluggyConnectProvider` na Comercial;
     - a escolha é feita na inicialização, pela configuração `Edicao`;
   - cliente da Claude API;
-  - cliente das APIs do Bacen.
+  - cliente da API Olinda do Bacen (`JurosBacen`, atrás de `IJurosDeMercado`), com cache de 12 horas;
+  - `ServicoPlano`: monta a situação financeira do usuário para o plano.
 - **`PragFy.Api`:**
   - endpoints;
   - autenticação com **ASP.NET Core Identity** e tokens bearer, nas rotas `/api/auth/login`, `/api/auth/refresh` e `/api/auth/register`:
@@ -193,8 +194,38 @@ O mesmo código gera o app Android, o iOS e a versão web.
 - **Produtos:** contas, transações, cartões e empréstimos aparecem no Meu Pluggy. Faturas e investimentos ainda precisam ser confirmados com dados reais no Marco 3.
 
 **Dados abertos do Banco Central** (sem autenticação):
-- **SGS:** Selic, CDI e IPCA, para a educação, as metas da reserva e a carteira.
-- **Taxas de juros por instituição e modalidade:** comparam os juros da dívida do usuário com a média do mercado e com a do próprio banco. Isso alimenta a tela "Renegociar".
+- **Taxas de juros por instituição e modalidade:** a API Olinda (serviço `taxaJuros` v2, `TaxasJurosDiariaPorInicioPeriodo`), no período semanal mais recente, para pessoa física.
+  - **Modalidades usadas:** rotativo e parcelado do cartão, cheque especial, pessoal não consignado e consignado privado, público e INSS.
+  - **O que o PragFy guarda:** a mediana de cada modalidade e a taxa de cada instituição.
+  - **Onde entra:** compara os juros da dívida com o mercado e com o próprio banco (tela "Renegociar") e preenche a taxa quando o banco não informa, o que é comum no rotativo e no cheque especial.
+  - **Se o Bacen não responder:** o plano usa a última referência em cache ou estimativas fixas e marca a taxa como estimada.
+- **SGS (Selic, CDI, IPCA):** fica para quando a educação e a carteira precisarem desses números. Os códigos das séries ainda precisam ser confirmados.
+
+## Regras do plano (Marco 4)
+
+Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses números.
+
+- **Situação do mês** (`ServicoPlano`):
+  - **Com Open Finance:** média dos últimos 3 meses completos. A renda são as entradas; o custo de vida são as saídas sem parcelas e juros; as transferências ficam fora.
+  - **Sem Open Finance:** os números do diagnóstico.
+  - **Reserva:** o saldo das poupanças conectadas; sem elas, o valor informado.
+- **Fase** (`DeterminacaoFase`):
+  - **1 · Sair do vermelho:** dívida cara (rotativo, cheque especial ou juros a partir de 4% ao mês), contas atrasadas ou mês no negativo.
+  - **2 · Criar um colchão:** reserva menor que 3 meses de gastos.
+  - **3 · Fazer o dinheiro crescer:** os demais.
+- **Plano de dívidas** (`SimulacaoDividas`):
+  - **Simulação mês a mês:** os juros entram no começo do mês; depois o pagamento cobre as parcelas mínimas, e o resto vai para a dívida da vez.
+  - **Estratégia:** maior juros primeiro ou menor dívida primeiro.
+  - **Extra no 1º mês:** opcional, como a 1ª parcela do 13º.
+  - **Pagamento mensal:** sugerido como renda menos custo de vida; o usuário pode mudar.
+  - **"Só o mínimo":** mostra quanto o rotativo cresce sem o plano, respeitando o teto legal de 100% (Lei 14.690/2023).
+- **Renegociar** (`Renegociacao`): compara a taxa com a mediana do mercado e com a do banco do usuário. Sugere alternativas mais baratas (parcelar a fatura, empréstimo pessoal e, para CLT ou servidor, consignado), em 18 parcelas pela tabela Price, e monta uma mensagem pronta pedindo o CET.
+- **Reserva** (`CalculoReserva`): metas de R$ 500, 1 mês de gastos e a reserva completa (3 meses, ou 6 com renda variável), com prazo calculado pela sobra.
+- **Carteira** (`CalculoCarteira`):
+  - **Perfil:** vem da reação a uma queda de 20%, com as proporções do protótipo.
+  - **Objetivo de médio prazo:** +5 pontos para a renda fixa.
+  - **Reserva incompleta:** metade da sobra vai para ela até completar.
+  - **Produtos:** nenhum é indicado; o PragFy mostra só a proporção por classe.
 
 ## Categorização
 
@@ -276,7 +307,7 @@ dotnet test                                  # testes
      - quais produtos o Meu Pluggy entrega (faturas, empréstimos);
      - os nomes das categorias da Pluggy no mapeamento;
      - se o saldo do cartão é o melhor valor para o rotativo.
-4. **Regras do domínio:** fases, plano de dívidas, Renegociar (com os juros médios do Bacen), reserva em metas e carteira por proporção.
+4. **Regras do domínio:** fases, plano de dívidas com simulação e preferências, Renegociar (com os juros do Bacen pela API Olinda), reserva em metas e carteira por proporção. As economias sugeridas, que aumentam o valor a pagar ou a guardar, chegam com a IA no Marco 5.
 5. **IA:** leitura do diagnóstico, economias, análise mensal e "Pergunte à IA".
 6. **Produção da edição Pessoal:** API no Azure com Key Vault, webhooks do Meu Pluggy, monitoramento e o app instalado no celular pelo EAS.
 

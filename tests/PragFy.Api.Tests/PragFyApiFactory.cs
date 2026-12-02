@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PragFy.Domain.OpenFinance;
+using PragFy.Domain.Plano;
 using Testcontainers.PostgreSql;
 
 namespace PragFy.Api.Tests;
@@ -30,6 +31,9 @@ public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLif
         {
             s.RemoveAll<IOpenFinanceProvider>();
             s.AddSingleton<IOpenFinanceProvider>(OpenFinance);
+            // Nenhum teste consulta o Banco Central de verdade
+            s.RemoveAll<IJurosDeMercado>();
+            s.AddSingleton<IJurosDeMercado>(new JurosFalsos());
         });
     }
 

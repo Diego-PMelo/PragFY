@@ -1,7 +1,8 @@
 namespace PragFy.Domain.OpenFinance;
 
 /// <summary>Dívida identificada nos dados do agregador, antes de virar um registro.</summary>
-public sealed record DividaEncontrada(string IdExterno, TipoDivida Tipo, string Nome, decimal Saldo, decimal? TaxaMensal, int? ParcelasRestantes);
+/// <param name="ParcelaMensal">Parcela de empréstimo ou pagamento mínimo do cartão, quando dá para saber.</param>
+public sealed record DividaEncontrada(string IdExterno, TipoDivida Tipo, string Nome, decimal Saldo, decimal? TaxaMensal, int? ParcelasRestantes, decimal? ParcelaMensal = null);
 
 /// <summary>
 /// Encontra as dívidas nos dados do Open Finance:
@@ -22,7 +23,10 @@ public static class IdentificacaoDividas
                 "LOAN" or "INVOICE_FINANCING" => TipoDivida.Emprestimo,
                 _ => TipoDivida.Outra,
             };
-            yield return new($"emprestimo:{e.Id}", tipo, e.Produto, e.SaldoDevedor.Value, e.TaxaMensal, e.ParcelasRestantes);
+            var parcela = e.ParcelasRestantes is > 0 && e.TaxaMensal is { } taxa
+                ? Plano.SimulacaoDividas.Parcela(e.SaldoDevedor.Value, taxa, e.ParcelasRestantes.Value)
+                : (decimal?)null;
+            yield return new($"emprestimo:{e.Id}", tipo, e.Produto, e.SaldoDevedor.Value, e.TaxaMensal, e.ParcelasRestantes, parcela);
         }
     }
 
@@ -40,7 +44,7 @@ public static class IdentificacaoDividas
         if (cartao.Tipo != TipoConta.Cartao || cartao.Saldo <= 0) return null;
         var ultimaVencida = faturas.Where(f => f.Vencimento <= hoje).OrderByDescending(f => f.Vencimento).FirstOrDefault();
         return ultimaVencida is { EncargosDeAtraso: > 0 }
-            ? new($"cartao:{cartao.Id}", TipoDivida.CartaoRotativo, $"Cartão · {cartao.Nome}", cartao.Saldo, null, null)
+            ? new($"cartao:{cartao.Id}", TipoDivida.CartaoRotativo, $"Cartão · {cartao.Nome}", cartao.Saldo, null, null, cartao.PagamentoMinimo)
             : null;
     }
 

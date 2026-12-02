@@ -82,6 +82,8 @@ export type Extrato = S['ExtratoResposta'];
 export type Transacao = S['TransacaoResposta'];
 export type Notificacao = S['NotificacaoResposta'];
 export type Divida = S['DividaResposta'];
+export type Plano = S['PlanoResposta'];
+export type Renegociacao = S['SimulacaoRenegociacao'];
 
 /** Mensagem de um ProblemDetails da API (campo "detail"), quando houver. */
 export function detalheDoProblema(corpo: unknown): string | null {
