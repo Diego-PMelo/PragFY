@@ -1,4 +1,6 @@
-import createClient from 'openapi-fetch';
+import createClient, { type Middleware } from 'openapi-fetch';
+
+import { useSessao, type RespostaToken } from '@/sessao/sessao';
 
 import type { components, paths } from './schema';
 
@@ -9,9 +11,75 @@ import type { components, paths } from './schema';
  */
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:5080';
 
+/** Renova o token um minuto antes de vencer. */
+const MARGEM_RENOVACAO_MS = 60_000;
+
+let renovacaoEmAndamento: Promise<boolean> | null = null;
+
+/** Troca o refreshToken por um token novo. Uma renovação por vez, mesmo com várias chamadas juntas. */
+function renovarToken(): Promise<boolean> {
+  renovacaoEmAndamento ??= (async () => {
+    const { tokens, entrar, sair } = useSessao.getState();
+    if (!tokens) return false;
+    try {
+      const r = await fetch(`${API_URL}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: tokens.refreshToken }),
+      });
+      if (!r.ok) {
+        await sair();
+        return false;
+      }
+      await entrar((await r.json()) as RespostaToken);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      renovacaoEmAndamento = null;
+    }
+  })();
+  return renovacaoEmAndamento;
+}
+
+const autenticacao: Middleware = {
+  async onRequest({ request }) {
+    if (new URL(request.url).pathname.startsWith('/api/auth/')) return request;
+
+    let tokens = useSessao.getState().tokens;
+    if (tokens && tokens.expiraEm - MARGEM_RENOVACAO_MS < Date.now()) {
+      await renovarToken();
+      tokens = useSessao.getState().tokens;
+    }
+    if (tokens) request.headers.set('Authorization', `Bearer ${tokens.accessToken}`);
+    return request;
+  },
+
+  async onResponse({ request, response }) {
+    // Token recusado (expirou ou foi revogado): volta para o login
+    if (response.status === 401 && !new URL(request.url).pathname.startsWith('/api/auth/')) {
+      await useSessao.getState().sair();
+    }
+    return response;
+  },
+};
+
 /** Cliente tipado: os tipos vêm do OpenAPI da API (npm run gerar:api). */
 export const api = createClient<paths>({ baseUrl: API_URL });
+api.use(autenticacao);
 
-export type Catalogo = components['schemas']['CatalogoResposta'];
-export type Categoria = components['schemas']['CategoriaResposta'];
-export type Grupo = components['schemas']['GrupoResposta'];
+type S = components['schemas'];
+export type Config = S['ConfigResposta'];
+export type Eu = S['EuResposta'];
+export type Diagnostico = S['DiagnosticoResposta'];
+export type RespostasDiagnostico = S['RespostasDiagnostico'];
+export type OpcoesDiagnostico = S['OpcoesDiagnosticoResposta'];
+export type Opcao = S['Opcao'];
+
+/** Erros de validação no formato ProblemDetails da API: { campo: [mensagens] }. */
+export function errosDeValidacao(corpo: unknown): Record<string, string[]> {
+  if (corpo && typeof corpo === 'object' && 'errors' in corpo && corpo.errors && typeof corpo.errors === 'object') {
+    return corpo.errors as Record<string, string[]>;
+  }
+  return {};
+}

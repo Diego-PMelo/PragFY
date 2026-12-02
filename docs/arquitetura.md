@@ -120,7 +120,11 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - cliente das APIs do Bacen.
 - **`PragFy.Api`:**
   - endpoints;
-  - autenticação com **ASP.NET Core Identity** e tokens bearer (login e refresh). O cadastro aberto fica desligado na Pessoal; lá, a conta do dono é criada por um comando de configuração inicial;
+  - autenticação com **ASP.NET Core Identity** e tokens bearer, nas rotas `/api/auth/login`, `/api/auth/refresh` e `/api/auth/register`:
+    - **Primeiro acesso na Pessoal:** com o banco sem contas, o app abre a tela "Crie sua conta" e o `/api/auth/register` aceita **uma** conta, a do dono. Depois dela, o cadastro fecha (403). Fora do desenvolvimento, esse primeiro cadastro também exige o header `X-Token-Configuracao` com o valor de `PragFy:TokenConfiguracaoInicial`, que fica no Key Vault. Assim ninguém consegue ocupar a conta do dono numa API recém-publicada. Na Comercial, a flag `CadastroAberto` libera o cadastro para todos.
+    - **Senha:** mínimo de 10 caracteres, sem regras de composição (NIST SP 800-63B), e bloqueio após 5 tentativas erradas.
+    - **Validação do token a cada requisição:** o token deixa de valer se a conta for apagada ou se o carimbo de segurança mudar, por exemplo numa troca de senha.
+    - **Chaves de criptografia** (tokens e texto livre) na tabela `chaves_protecao_dados`, para sobreviverem a reinícios; em produção, protegidas pelo Key Vault;
   - **`IUsuarioAtual`**: o usuário logado, usado pelos filtros globais do EF Core para que cada consulta só veja os dados dele;
   - **edição e feature flags** (`Edicao` e Microsoft.FeatureManagement), expostas ao app em `GET /api/config`;
   - validação das entradas;
@@ -143,14 +147,15 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 | Tabela | Conteúdo |
 |---|---|
-| `usuarios` | Conta do ASP.NET Core Identity |
+| `usuarios` | Conta do ASP.NET Core Identity, com nome. As tabelas auxiliares do Identity seguem o padrão `usuarios_*` e `papeis*` |
 | `grupos`, `categorias` | Essencial, Dá para ajustar, Custo do dinheiro, Risco, Pagamento de dívidas; categorias de receita e despesa |
 | `conexoes` | Usuário, `itemId` da Pluggy, origem (Meu Pluggy ou Pluggy Connect), banco, status, última sincronização, validade da autorização |
 | `contas` | Contas e cartões de cada conexão |
 | `transacoes` | Descrição bruta, valor, data, categoria, `origem_categoria` (pluggy, regra, ia ou usuario), `pendente` |
 | `regras_categoria` | "Lembrar para as próximas": padrão da descrição → categoria |
 | `dividas` | Saldo, juros ao mês, parcela, tipo (cara ou média), origem (Pluggy ou informada) |
-| `diagnosticos` | Respostas do formulário e texto livre |
+| `diagnosticos` | Um por usuário: respostas do formulário (opções em `OpcoesDiagnostico`), estimativas de renda, custo de vida e reserva, e o texto livre criptografado (`texto_livre_protegido`) |
+| `chaves_protecao_dados` | Chaves do ASP.NET Data Protection (tokens de login e texto livre) |
 | `planos` | Fase, estratégia, uso do 13º, economias escolhidas |
 | `economias_sugeridas`, `metas_reserva`, `analises_mensais` | Saídas do domínio e da IA |
 | `notificacoes`, `conversas_ia` | Avisos ao usuário e histórico do "Pergunte à IA" |
@@ -257,9 +262,11 @@ dotnet test                                  # testes
 1. **Fundação:** repositório, solution .NET com Aspire e PostgreSQL, primeira migration, app Expo com Expo Router e CI.
 2. **Contas e onboarding:**
    - configuração da edição (`Edicao`, feature flags e `GET /api/config`);
-   - login com Identity (cadastro aberto desligado na Pessoal e conta do dono criada na configuração inicial);
+   - login com Identity (cadastro aberto desligado na Pessoal e conta do dono criada na tela de primeiro acesso);
    - `IUsuarioAtual` com filtros por usuário;
    - onboarding e diagnóstico (formulário e texto livre).
+   
+   As estimativas de renda, custo de vida e reserva dão lugar aos dados do Open Finance no Marco 3.
 3. **Open Finance:** cliente da Pluggy com as credenciais do Meu Pluggy → cadastro dos `itemId` → sincronização diária → categorização → "A classificar" com push. Inclui a confirmação, com dados reais, de quais produtos o Meu Pluggy entrega.
 4. **Regras do domínio:** fases, plano de dívidas, Renegociar (com os juros médios do Bacen), reserva em metas e carteira por proporção.
 5. **IA:** leitura do diagnóstico, economias, análise mensal e "Pergunte à IA".

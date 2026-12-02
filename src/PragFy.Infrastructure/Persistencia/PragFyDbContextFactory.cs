@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using PragFy.Domain.Usuarios;
 
 namespace PragFy.Infrastructure.Persistencia;
 
@@ -14,6 +15,11 @@ public sealed class PragFyDbContextFactory : IDesignTimeDbContextFactory<PragFyD
         var options = new DbContextOptionsBuilder<PragFyDbContext>()
             .UseNpgsql("Host=localhost;Database=pragfydb")
             .Options;
-        return new PragFyDbContext(options);
+        return new PragFyDbContext(options, new SemUsuario());
+    }
+
+    private sealed class SemUsuario : IUsuarioAtual
+    {
+        public string? Id => null;
     }
 }
