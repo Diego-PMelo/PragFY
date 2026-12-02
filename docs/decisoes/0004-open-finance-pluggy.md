@@ -1,6 +1,8 @@
 # 0004 · Open Finance por um agregador regulado (Pluggy)
 
-**Status:** aceita · 12/2026
+**Status:** substituída pela [0007](0007-uso-proprio-meu-pluggy.md) · 12/2026
+
+> Continua valendo o motivo de usar um agregador (a seção Contexto) e a interface `IOpenFinanceProvider`. O que mudou: em vez do plano pago, o PragFy usa o Meu Pluggy, gratuito, para uso próprio.
 
 ## Contexto
 O PragFy precisa ler contas, transações, cartões e empréstimos reais. No Open Finance Brasil, só **instituições autorizadas pelo Banco Central** podem receber dados das APIs dos bancos. Essas instituições ficam cadastradas no Diretório de Participantes e usam os certificados e o padrão FAPI. O Banco Central não fornece dados de clientes.

@@ -7,6 +7,8 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido e as consequ�
 | [0001](0001-monolito-modular-dotnet.md) | Back-end como monolito modular em .NET 10 | Aceita |
 | [0002](0002-app-expo.md) | App em React Native com Expo (Android, iOS e web) | Aceita |
 | [0003](0003-postgresql.md) | PostgreSQL como banco de dados | Aceita |
-| [0004](0004-open-finance-pluggy.md) | Open Finance por um agregador regulado (Pluggy) | Aceita |
+| [0004](0004-open-finance-pluggy.md) | Open Finance por um agregador regulado (Pluggy) | Substituída pela 0007 |
 | [0005](0005-ia-claude.md) | IA com a Claude API; contas feitas pelo código | Aceita |
 | [0006](0006-azure-brasil.md) | Hospedagem no Azure, região Brazil South | Aceita |
+| [0007](0007-uso-proprio-meu-pluggy.md) | Uso próprio e Open Finance pelo Meu Pluggy (gratuito) | Aceita |
+| [0008](0008-duas-edicoes.md) | Duas edições, Pessoal e Comercial, na mesma base de código | Aceita |
