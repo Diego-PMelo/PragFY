@@ -24,7 +24,7 @@ O PragFy conecta as contas pelo **Open Finance** e usa **IA para entender a situ
 apps/mobile/     app em React Native + Expo (Android, iOS e web)
 src/             API em .NET 10: Api, Domain, Infrastructure, AppHost (Aspire) e ServiceDefaults
 tests/           testes do domínio e da API
-deploy/pessoal/  Docker Compose e scripts para usar a edição Pessoal no dia a dia
+deploy/pessoal/  Docker Compose e scripts para usar a edição Pessoal no dia a dia (iniciar.cmd sobe tudo)
 prototipo/       protótipo navegável da fase de prototipação (no ar em https://tiny-squirrel-c134ec.netlify.app)
 docs/            arquitetura e decisões
 ```
@@ -96,6 +96,14 @@ dotnet user-secrets set Anthropic:ApiKey "SUA_CHAVE" --project src/PragFy.Api
 A edição Pessoal roda de graça no seu PC, em Docker Compose, e o celular chega nela pelo [Tailscale](https://tailscale.com), uma rede privada. Nada fica exposto na internet. O motivo de cada escolha está na [ADR 0009](docs/decisoes/0009-pessoal-no-pc-com-tailscale.md).
 
 ### 1. Subir a API no PC
+
+> **Atalho:** dois cliques em `deploy/pessoal/iniciar.cmd` fazem tudo desta seção, na ordem certa:
+> 1. abrem o Docker Desktop;
+> 2. criam o `.env`, se ele ainda não existir;
+> 3. sobem o Compose e esperam a API responder;
+> 4. publicam a API no Tailscale (passo 2), se ele estiver instalado.
+>
+> No fim, o script mostra os endereços. Pode rodar sempre que quiser, inclusive depois de um `git pull`.
 
 No Docker Desktop, ligue **Settings → General → Start Docker Desktop when you sign in**. Depois:
 
