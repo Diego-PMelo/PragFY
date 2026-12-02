@@ -685,6 +685,257 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                     b.ToTable("diagnosticos", (string)null);
                 });
 
+            modelBuilder.Entity("PragFy.Domain.IA.AnaliseMensal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("GeradaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gerada_em");
+
+                    b.Property<string>("Mes")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("mes");
+
+                    b.PrimitiveCollection<List<string>>("Mudancas")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("mudancas");
+
+                    b.Property<string>("ProximoMes")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("proximo_mes");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(1500)
+                        .HasColumnType("character varying(1500)")
+                        .HasColumnName("texto");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("titulo");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_analises_mensais");
+
+                    b.HasIndex("UsuarioId", "Mes")
+                        .IsUnique()
+                        .HasDatabaseName("ix_analises_mensais_usuario_id_mes");
+
+                    b.ToTable("analises_mensais", (string)null);
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.EconomiaSugerida", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CategoriaId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("categoria_id");
+
+                    b.Property<string>("Detalhe")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("detalhe");
+
+                    b.Property<string>("Dificuldade")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("dificuldade");
+
+                    b.Property<decimal>("EconomiaMensal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("economia_mensal");
+
+                    b.Property<bool>("Escolhida")
+                        .HasColumnType("boolean")
+                        .HasColumnName("escolhida");
+
+                    b.Property<DateTimeOffset>("GeradaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gerada_em");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("titulo");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<decimal>("ValorAtual")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor_atual");
+
+                    b.HasKey("Id")
+                        .HasName("pk_economias_sugeridas");
+
+                    b.HasIndex("CategoriaId")
+                        .HasDatabaseName("ix_economias_sugeridas_categoria_id");
+
+                    b.HasIndex("UsuarioId", "CategoriaId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_economias_sugeridas_usuario_id_categoria_id");
+
+                    b.ToTable("economias_sugeridas", (string)null);
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.LeituraIA", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ConteudoProtegido")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("conteudo_protegido");
+
+                    b.Property<DateTimeOffset>("GeradaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gerada_em");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leituras_ia");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_leituras_ia_usuario_id");
+
+                    b.ToTable("leituras_ia", (string)null);
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.LoteAnalises", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("Concluido")
+                        .HasColumnType("boolean")
+                        .HasColumnName("concluido");
+
+                    b.Property<DateTimeOffset?>("ConcluidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("concluido_em");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("LoteIdExterno")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("lote_id_externo");
+
+                    b.Property<string>("Mes")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("mes");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lotes_analises");
+
+                    b.HasIndex("LoteIdExterno")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lotes_analises_lote_id_externo");
+
+                    b.ToTable("lotes_analises", (string)null);
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.UsoIA", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<bool>("EmLote")
+                        .HasColumnType("boolean")
+                        .HasColumnName("em_lote");
+
+                    b.Property<string>("Modelo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("modelo");
+
+                    b.Property<string>("Tarefa")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tarefa");
+
+                    b.Property<long>("TokensCacheCriados")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_cache_criados");
+
+                    b.Property<long>("TokensCacheLidos")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_cache_lidos");
+
+                    b.Property<long>("TokensEntrada")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_entrada");
+
+                    b.Property<long>("TokensSaida")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tokens_saida");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_uso_ia");
+
+                    b.HasIndex("UsuarioId", "CriadoEm")
+                        .HasDatabaseName("ix_uso_ia_usuario_id_criado_em");
+
+                    b.ToTable("uso_ia", (string)null);
+                });
+
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Conexao", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1078,6 +1329,16 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(12)")
                         .HasColumnName("origem_categoria");
 
+                    b.Property<string>("SugestaoCategoriaId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("sugestao_categoria_id");
+
+                    b.Property<string>("SugestaoPorque")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("sugestao_porque");
+
                     b.Property<string>("UsuarioId")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1312,6 +1573,53 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_diagnosticos_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.AnaliseMensal", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_analises_mensais_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.EconomiaSugerida", b =>
+                {
+                    b.HasOne("PragFy.Domain.Categorias.Categoria", null)
+                        .WithMany()
+                        .HasForeignKey("CategoriaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_economias_sugeridas_categorias_categoria_id");
+
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_economias_sugeridas_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.LeituraIA", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_leituras_ia_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.IA.UsoIA", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_uso_ia_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Conexao", b =>

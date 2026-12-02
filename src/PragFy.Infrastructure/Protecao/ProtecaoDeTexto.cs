@@ -15,4 +15,10 @@ public sealed class ProtecaoDeTexto(IDataProtectionProvider provedor)
 
     public string? AbrirTextoLivre(string? protegido) =>
         protegido is null ? null : _textoLivre.Unprotect(protegido);
+
+    private readonly IDataProtector _leituraIA = provedor.CreateProtector("PragFy.IA.Leitura.v1");
+
+    public string ProtegerLeitura(string json) => _leituraIA.Protect(json);
+
+    public string AbrirLeitura(string protegido) => _leituraIA.Unprotect(protegido);
 }

@@ -152,14 +152,16 @@ O mesmo código gera o app Android, o iOS e a versão web.
 | `grupos`, `categorias` | Essencial, Dá para ajustar, Custo do dinheiro, Risco, Pagamento de dívidas; categorias de receita e despesa |
 | `conexoes` | Usuário, `itemId` da Pluggy, origem (Meu Pluggy ou Pluggy Connect), banco, status, última sincronização, validade da autorização |
 | `contas` | Contas e cartões de cada conexão |
-| `transacoes` | Descrição bruta, valor, data, categoria, `origem_categoria` (pluggy, regra, ia ou usuario), `pendente` |
+| `transacoes` | Descrição bruta, valor, data, categoria, `origem_categoria` (agregador, regra ou usuário), sugestão da IA (`sugestao_categoria_id`, `sugestao_porque`); sem categoria = pendente |
 | `regras_categoria` | "Lembrar para as próximas": padrão da descrição → categoria |
 | `dividas` | Saldo, juros ao mês, parcela, tipo (cara ou média), origem (Pluggy ou informada) |
 | `diagnosticos` | Um por usuário: respostas do formulário (opções em `OpcoesDiagnostico`), estimativas de renda, custo de vida e reserva, e o texto livre criptografado (`texto_livre_protegido`) |
 | `chaves_protecao_dados` | Chaves do ASP.NET Data Protection (tokens de login e texto livre) |
 | `planos` | Fase, estratégia, uso do 13º, economias escolhidas |
-| `economias_sugeridas`, `metas_reserva`, `analises_mensais` | Saídas do domínio e da IA |
-| `notificacoes`, `conversas_ia` | Avisos ao usuário e histórico do "Pergunte à IA" |
+| `leituras_ia` | Última leitura do diagnóstico pela IA, criptografada |
+| `economias_sugeridas`, `analises_mensais` | Saídas da IA já validadas: economias (com a marcação "escolhida") e análises por mês |
+| `uso_ia`, `lotes_analises` | Tokens de cada chamada da IA (para o custo) e os lotes da Batch API em andamento |
+| `notificacoes` | Avisos ao usuário ("A classificar", análise do mês) |
 
 ## Open Finance: Meu Pluggy
 
@@ -236,7 +238,7 @@ Toda transação passa pelas etapas abaixo, em ordem, até ter uma categoria (`C
 3. **Sobrou sem categoria:**
    - a transação fica pendente (`categoria_id` nulo) e aparece em "A classificar";
    - o usuário recebe um aviso, por exemplo: "3 transações para classificar". Hoje o aviso aparece dentro do app; o push no celular entra com o build do EAS (Marco 6);
-   - a IA passa a sugerir a categoria e o porquê no Marco 5.
+   - a IA sugere a categoria e o porquê (depois de cada sincronização e ao abrir "A classificar"); o usuário confirma com "Sim, é X" ou escolhe outra.
 
 **Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e aplicação ou resgate têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes.
 
@@ -249,20 +251,34 @@ A IA só sugere. A categoria final é sempre do usuário ou de uma regra que ele
 - **Integração:** SDK oficial em C# (NuGet `Anthropic`), no `PragFy.Infrastructure`.
 - **Modelo:** `claude-opus-5-5` (US$ 4 por milhão de tokens de entrada e US$ 20 por milhão de saída). A profundidade de cada tarefa é ajustada com `effort`.
 
-| Tarefa | Effort | Formato |
-|---|---|---|
-| Sugerir categoria das pendentes | `low` | Saída estruturada: categoria, confiança, porquê |
-| Leitura do diagnóstico e do texto livre | `high` | Saída estruturada: situação, fase sugerida, pontos de atenção |
-| Sugestões de economia | `medium` | Saída estruturada: categoria, valor atual, valor sugerido, dificuldade, detalhe |
-| Análise mensal | `medium` | **Batch API** (50% mais barata), no dia 1, para todos os usuários |
-| Pergunte à IA | `medium` | Resposta em **streaming**, com o contexto da classe ou da dívida |
+| Tarefa | Effort | Formato | Rota |
+|---|---|---|---|
+| Sugerir categoria das pendentes | `low` | JSON com schema: categoria e porquê (até 40 por vez) | `POST /api/transacoes/pendentes/sugerir` |
+| Leitura do diagnóstico e do texto livre | `high` | JSON com schema: título, resumo, pontos de atenção, o que está bom, primeiro passo | `GET/POST /api/ia/leitura` |
+| Sugestões de economia | `medium` | JSON com schema: categoria, título, detalhe, economia por mês, dificuldade | `GET/POST /api/ia/economias`, `PUT /api/ia/economias/{id}` |
+| Análise mensal | `medium` | JSON com schema, pela **Batch API** (50% mais barata) | `GET /api/analises`, `POST /api/analises/gerar` |
+| Pergunte à IA | `medium` | Texto, com o contexto opcional (`sobre`) do plano ou da dívida | `POST /api/ia/perguntar` |
+
+O código fica em `PragFy.Infrastructure/IA` (`AssistenteClaude`, `LoteDeAnalisesClaude`, `Prompts`, `ServicoIA`), atrás das interfaces `IAssistenteIA` e `ILoteDeAnalises` do domínio. Os testes usam uma IA falsa que devolve de propósito propostas inválidas, para provar que a validação as barra.
 
 **Regras de uso da IA:**
-- **Prompt de sistema fixo, com cache (prompt caching).** Ele traz as regras do PragFy (não indicar produtos, tom sem julgamento, como tratar apostas, linguagem simples) e a lista de categorias. O que muda por usuário vem depois do trecho em cache.
-- **Respostas estruturadas e validadas.** Tudo o que o app mostra vem em JSON com schema, e a API valida antes de salvar.
-- **Recusas:** usar `fallbacks: "default"` e tratar `stop_reason = refusal`.
-- **LGPD:** a IA recebe o mínimo necessário. Nada de CPF, nome ou número de conta; as descrições são pseudonimizadas.
-- **Custo:** se a categorização em volume pesar, ela pode passar para o `claude-haiku-5-5`, depois de medir.
+- **Prompt de sistema fixo, com cache (prompt caching).** Ele traz as regras do PragFy (não indicar produtos, não inventar números, tom sem julgamento, apostas com CAPS e autoexclusão, linguagem simples, essencial não se corta) e a lista de categorias. O que muda por usuário vem na mensagem, depois do trecho em cache.
+- **A IA propõe, o código confere (`ValidacaoIA`).**
+  - Economias:
+    - só em despesas reais, não essenciais e que não sejam dívida;
+    - o valor nunca passa do gasto;
+    - uma por categoria;
+    - no máximo 8.
+  - Categorias: só valem as do catálogo e que combinam com o sentido (entrada ou saída).
+  - Números de documento ou conta que aparecem nos textos viram "•••".
+- **As economias escolhidas entram no plano:** `SituacaoFinanceira.EconomiasEscolhidas` soma na capacidade de pagar dívidas (fase 1) e no quanto guardar (fases 2 e 3).
+- **Análise mensal:** dois jobs do Hangfire. Dia 1 às 8h, um cria o lote com um pedido por usuário que tem diagnóstico. A cada hora, no minuto 15, outro coleta o lote quando ele termina, salva a análise e avisa no app. Os jobs só são registrados quando a chave da API existe.
+- **Recusas e falhas:**
+  - `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`);
+  - `stop_reason = refusal` vira 422;
+  - sem chave ou com chave inválida, a API responde 503 e o app mostra como ligar a IA.
+- **LGPD:** a IA recebe o mínimo necessário. Nada de CPF, nome, número de conta ou e-mail. A leitura salva e o texto livre ficam criptografados (Data Protection).
+- **Custo:** cada chamada grava os tokens em `uso_ia`, e `GET /api/ia/uso` mostra o custo estimado do mês. Se a categorização em volume pesar, ela pode passar para o `claude-haiku-5-5`, depois de medir.
 
 ## Infra e operação
 
@@ -308,7 +324,8 @@ dotnet test                                  # testes
      - os nomes das categorias da Pluggy no mapeamento;
      - se o saldo do cartão é o melhor valor para o rotativo.
 4. **Regras do domínio:** fases, plano de dívidas com simulação e preferências, Renegociar (com os juros do Bacen pela API Olinda), reserva em metas e carteira por proporção. As economias sugeridas, que aumentam o valor a pagar ou a guardar, chegam com a IA no Marco 5.
-5. **IA:** leitura do diagnóstico, economias, análise mensal e "Pergunte à IA".
+5. **IA:** leitura do diagnóstico (abre ao salvar o diagnóstico), sugestão de categoria em "A classificar", economias que entram no plano, análise mensal pela Batch API e "Pergunte à IA" (com atalhos no plano e no Renegociar).
+   - **Falta confirmar com a chave real:** a qualidade das respostas em português e o custo por mês com os dados reais.
 6. **Produção da edição Pessoal:** API no Azure com Key Vault, webhooks do Meu Pluggy, monitoramento e o app instalado no celular pelo EAS.
 
 **Depois, a edição Comercial:**

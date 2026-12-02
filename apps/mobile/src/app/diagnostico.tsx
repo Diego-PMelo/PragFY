@@ -104,7 +104,8 @@ function Questionario({ opcoes, atual }: { opcoes: OpcoesDiagnostico; atual: Dia
       return;
     }
     await queryClient.invalidateQueries({ queryKey: chaves.diagnostico });
-    router.replace('/inicio');
+    await queryClient.invalidateQueries({ queryKey: ['plano'] });
+    router.replace('/leitura');
   });
 
   const avancar = async () => {

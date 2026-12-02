@@ -55,11 +55,19 @@ export default function PlanoTela() {
           valor={formatarReais(Math.abs(Number(s.resultadoMensal)))}
           cor={Number(s.resultadoMensal) >= 0 ? cores.verde : cores.vermelho}
         />
+        {Number(s.economiasEscolhidas) > 0 ? (
+          <Linha rotulo="+ Economias que você escolheu" valor={formatarReais(s.economiasEscolhidas)} cor={cores.verde} />
+        ) : null}
+        {s.origem === 'OpenFinance' ? (
+          <Botao titulo="Onde dá para economizar" tipo="secundario" onPress={() => router.push('/economias')} />
+        ) : null}
       </Cartao>
 
       {p.dividas ? <PlanoDividas plano={p} /> : null}
       {p.carteira ? <PlanoCarteira plano={p} /> : null}
       {p.reserva ? <PlanoReserva plano={p} /> : null}
+
+      <Botao titulo="✦ Pergunte à IA sobre o seu plano" tipo="secundario" onPress={() => router.push({ pathname: '/perguntar', params: { sobre: `meu plano (fase ${fase.numero}: ${fase.nome})` } })} />
 
       <Text style={{ fontSize: 16, fontWeight: '700', color: cores.texto, marginTop: 6 }}>As 3 fases</Text>
       {Object.values(FASES).map((f) => (

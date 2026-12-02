@@ -13,6 +13,9 @@ import {
   type Extrato,
   type Notificacao,
   type OpcoesDiagnostico,
+  type Analise,
+  type Economias,
+  type Leitura,
   type Plano,
   type Renegociacao,
   type Transacao,
@@ -96,6 +99,28 @@ export function useRenegociacao(id: string) {
     enabled: useLogado(),
     queryFn: (): Promise<Renegociacao> => exigir(api.GET('/api/dividas/{id}/renegociar', { params: { path: { id } } })),
   });
+}
+
+/** Última leitura da IA; `null` se ainda não foi feita. */
+export function useLeitura() {
+  return useQuery({
+    queryKey: ['leitura'],
+    enabled: useLogado(),
+    queryFn: async (): Promise<Leitura | null> => {
+      const { data, response } = await api.GET('/api/ia/leitura');
+      if (response.status === 404) return null;
+      if (!response.ok || !data) throw new Error(`A API respondeu ${response.status}`);
+      return data;
+    },
+  });
+}
+
+export function useEconomias() {
+  return useQuery({ queryKey: ['economias'], enabled: useLogado(), queryFn: (): Promise<Economias> => exigir(api.GET('/api/ia/economias')) });
+}
+
+export function useAnalises() {
+  return useQuery({ queryKey: ['analises'], enabled: useLogado(), queryFn: (): Promise<Analise[]> => exigir(api.GET('/api/analises')) });
 }
 
 export function useNotificacoes() {

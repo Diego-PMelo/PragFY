@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { api, detalheDoProblema, errosDeValidacao, type CategoriaInfo, type Transacao } from '@/api/client';
-import { recarregarDadosBancarios, useCategorias, usePendentes } from '@/api/consultas';
+import { recarregarDadosBancarios, useCategorias, useConfig, usePendentes } from '@/api/consultas';
 import { Aviso, Botao, Carregando, Cartao, Chips, Pergunta, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
 import { diaMes } from '@/util/datas';
@@ -14,8 +14,18 @@ import { formatarReais } from '@/util/dinheiro';
 export default function Classificar() {
   const pendentes = usePendentes();
   const catalogo = useCategorias();
+  const config = useConfig();
   const qc = useQueryClient();
   const [aviso, setAviso] = useState<string | null>(null);
+  const pediuSugestoes = useRef(false);
+
+  // Pendentes que ainda não têm sugestão: pede à IA uma vez ao abrir a tela
+  const semSugestao = pendentes.data?.some((t) => !t.sugestaoCategoriaId) ?? false;
+  useEffect(() => {
+    if (!config.data?.iaConfigurada || !semSugestao || pediuSugestoes.current) return;
+    pediuSugestoes.current = true;
+    api.POST('/api/transacoes/pendentes/sugerir').then(() => qc.invalidateQueries({ queryKey: ['pendentes'] }));
+  }, [config.data?.iaConfigurada, semSugestao, qc]);
 
   if (pendentes.isPending || catalogo.isPending) return <Carregando />;
 
@@ -60,6 +70,9 @@ function ItemPendente({
     : catalogo.grupos.map((g) => ({ titulo: g.nome, categorias: g.categorias }));
   secoes.push({ titulo: 'Só mudou de lugar (não é receita nem gasto)', categorias: catalogo.transferencias });
 
+  const nomeDaCategoria = (id: string) =>
+    [...catalogo.receitas, ...catalogo.transferencias, ...catalogo.grupos.flatMap((g) => g.categorias)].find((c) => c.id === id)?.nome ?? id;
+
   const escolher = async (categoriaId: string) => {
     setErro(null);
     const { data, error, response } = await api.PUT('/api/transacoes/{id}/categoria', {
@@ -88,6 +101,15 @@ function ItemPendente({
         </Texto>
         {!aberto ? <Text style={{ color: cores.destaque, fontWeight: '700' }}>{entrada ? 'O que é essa entrada?' : 'O que foi esse gasto?'}</Text> : null}
       </Pressable>
+
+      {t.sugestaoCategoriaId && !aberto ? (
+        <View style={{ gap: 6 }}>
+          <Texto fraco>
+            ✦ A IA acha que é {nomeDaCategoria(t.sugestaoCategoriaId)}. {t.sugestaoPorque}
+          </Texto>
+          <Botao titulo={`Sim, é ${nomeDaCategoria(t.sugestaoCategoriaId)}`} onPress={() => escolher(t.sugestaoCategoriaId!)} />
+        </View>
+      ) : null}
 
       {aberto ? (
         <>

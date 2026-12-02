@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PragFy.Api.Identidade;
+using PragFy.Infrastructure.IA;
 using PragFy.Infrastructure.OpenFinance;
 using PragFy.Infrastructure.Persistencia;
 
@@ -45,6 +46,18 @@ public sealed class SincronizacaoJob(IServiceScopeFactory escopos, ILogger<Sincr
     {
         await using var escopo = escopos.CreateAsyncScope();
         escopo.ServiceProvider.GetRequiredService<UsuarioAtual>().DefinirParaTarefa(usuarioId);
-        return await escopo.ServiceProvider.GetRequiredService<SincronizadorOpenFinance>().SincronizarAsync(conexaoId, ct);
+        var resultado = await escopo.ServiceProvider.GetRequiredService<SincronizadorOpenFinance>().SincronizarAsync(conexaoId, ct);
+
+        // Com a IA configurada, as pendentes novas já ganham uma sugestão de categoria
+        var ia = escopo.ServiceProvider.GetRequiredService<ServicoIA>();
+        if (resultado.Pendentes > 0 && ia.Configurado)
+        {
+            try { await ia.SugerirCategoriasAsync(ct); }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                log.LogWarning(e, "Não foi possível sugerir categorias depois de sincronizar a conexão {ConexaoId}", conexaoId);
+            }
+        }
+        return resultado;
     }
 }

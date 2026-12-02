@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { api } from '@/api/client';
-import { chaves, useConexoes, useConfig, useDiagnostico, useEu, useExtrato, useNotificacoes, useOpcoesDiagnostico, usePlano } from '@/api/consultas';
+import { chaves, useConexoes, useConfig, useDiagnostico, useEu, useExtrato, useLeitura, useNotificacoes, useOpcoesDiagnostico, usePlano } from '@/api/consultas';
 import { Botao, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useSessao } from '@/sessao/sessao';
 import { useCores } from '@/tema/cores';
@@ -23,6 +23,7 @@ export default function Inicio() {
   const extrato = useExtrato(mes);
   const notificacoes = useNotificacoes();
   const plano = usePlano();
+  const leitura = useLeitura();
 
   if (eu.isPending || diagnostico.isPending || conexoes.isPending) return <Carregando />;
 
@@ -62,7 +63,7 @@ export default function Inicio() {
 
       {naoLidas.map((n) => (
         <Pressable key={n.id} accessibilityRole="button" onPress={() => abrirAviso(n.id, n.link)}>
-          <Cartao cor={n.tipo === 'a-classificar' ? cores.ambar : cores.vermelho}>
+          <Cartao cor={n.tipo === 'a-classificar' ? cores.ambar : n.tipo === 'analise-mensal' ? cores.destaque : cores.vermelho}>
             <Text style={{ color: cores.texto, fontWeight: '700', fontSize: 15 }}>{n.titulo}</Text>
             <Texto fraco>{n.texto}</Texto>
           </Cartao>
@@ -115,6 +116,23 @@ export default function Inicio() {
           <Botao titulo="Conectar um banco" onPress={() => router.push('/conexoes')} />
         </Cartao>
       )}
+
+      {d ? (
+        <Cartao>
+          <Texto fraco>✦ Inteligência artificial</Texto>
+          {leitura.data ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/leitura')}>
+              <Text style={{ color: cores.texto, fontWeight: '700', fontSize: 15 }}>{leitura.data.titulo}</Text>
+              <Texto fraco>Primeiro passo: {leitura.data.primeiroPasso}</Texto>
+            </Pressable>
+          ) : (
+            <Botao titulo="Leitura do diagnóstico" tipo="secundario" onPress={() => router.push('/leitura')} />
+          )}
+          {temBanco ? <Botao titulo="Onde dá para economizar" tipo="secundario" onPress={() => router.push('/economias')} /> : null}
+          <Botao titulo="Análises mensais" tipo="secundario" onPress={() => router.push('/analises')} />
+          <Botao titulo="Pergunte à IA" tipo="secundario" onPress={() => router.push('/perguntar')} />
+        </Cartao>
+      ) : null}
 
       {d ? (
         <Cartao>

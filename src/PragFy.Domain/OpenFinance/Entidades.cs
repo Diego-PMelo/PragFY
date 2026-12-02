@@ -122,6 +122,16 @@ public sealed class Transacao : IDadoDoUsuario
     public string? CategoriaId { get; private set; }
     public OrigemCategoria? OrigemCategoria { get; private set; }
 
+    /// <summary>Sugestão da IA para uma pendente. O usuário confirma; nunca vira categoria sozinha.</summary>
+    public string? SugestaoCategoriaId { get; private set; }
+    public string? SugestaoPorque { get; private set; }
+
+    public void Sugerir(string categoriaId, string porque)
+    {
+        SugestaoCategoriaId = categoriaId;
+        SugestaoPorque = porque;
+    }
+
     /// <summary>Sem categoria: aparece em "A classificar".</summary>
     public bool Pendente => CategoriaId is null;
 
