@@ -7,6 +7,8 @@ using PragFy.Api.Edicoes;
 using PragFy.Domain.Categorias;
 using PragFy.Domain.OpenFinance;
 using PragFy.Domain.Usuarios;
+using PragFy.Domain.IA;
+using PragFy.Infrastructure.IA;
 using PragFy.Infrastructure.OpenFinance;
 using PragFy.Infrastructure.Persistencia;
 
@@ -24,7 +26,8 @@ public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoCo
 
 public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
-    string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada);
+    string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
+    string? SugestaoCategoriaId, string? SugestaoPorque);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
@@ -71,7 +74,7 @@ public static class OpenFinanceEndpoints
 
     private static async Task<Results<Created<SincronizacaoResposta>, ValidationProblem, ProblemHttpResult, Conflict<ProblemDetails>>> CadastrarConexaoAsync(
         CadastrarConexaoRequisicao req, PragFyDbContext db, IOpenFinanceProvider openFinance, SincronizadorOpenFinance sincronizador,
-        IUsuarioAtual usuario, IFeatureManager features, TimeProvider relogio, CancellationToken ct)
+        IUsuarioAtual usuario, IFeatureManager features, ServicoIA ia, TimeProvider relogio, CancellationToken ct)
     {
         if (await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget))
             return TypedResults.Conflict(new ProblemDetails
@@ -116,6 +119,7 @@ public static class OpenFinanceEndpoints
         try
         {
             var r = await sincronizador.SincronizarAsync(conexao.Id, ct);
+            await SugerirCategoriasSePossivelAsync(ia, r, ct);
             return TypedResults.Created($"/api/conexoes/{conexao.Id}", await RespostaSincronizacaoAsync(db, conexao.Id, r, agora, ct));
         }
         catch (OpenFinanceIndisponivelException e)
@@ -125,13 +129,14 @@ public static class OpenFinanceEndpoints
     }
 
     private static async Task<Results<Ok<SincronizacaoResposta>, NotFound, ProblemHttpResult>> SincronizarAsync(
-        Guid id, PragFyDbContext db, SincronizadorOpenFinance sincronizador, TimeProvider relogio, CancellationToken ct)
+        Guid id, PragFyDbContext db, SincronizadorOpenFinance sincronizador, ServicoIA ia, TimeProvider relogio, CancellationToken ct)
     {
         if (!await db.Conexoes.AnyAsync(c => c.Id == id, ct))
             return TypedResults.NotFound();
         try
         {
             var r = await sincronizador.SincronizarAsync(id, ct);
+            await SugerirCategoriasSePossivelAsync(ia, r, ct);
             return TypedResults.Ok(await RespostaSincronizacaoAsync(db, id, r, relogio.GetUtcNow(), ct));
         }
         catch (OpenFinanceIndisponivelException e)
@@ -252,6 +257,14 @@ public static class OpenFinanceEndpoints
                select new DividaResposta(d.Id, x.Banco, d.Tipo, d.Nome, d.Saldo, d.TaxaMensal, d.ParcelasRestantes, d.AtualizadaEm))
               .ToListAsync(ct);
 
+    /// <summary>Com a IA configurada, as pendentes novas já ganham uma sugestão. Se a IA falhar, a sincronização vale mesmo assim.</summary>
+    private static async Task SugerirCategoriasSePossivelAsync(ServicoIA ia, ResultadoSincronizacao r, CancellationToken ct)
+    {
+        if (r.Pendentes == 0 || !ia.Configurado) return;
+        try { await ia.SugerirCategoriasAsync(ct); }
+        catch (Exception e) when (e is IaIndisponivelException or IaRecusouException or HttpRequestException) { }
+    }
+
     private static ProblemHttpResult Indisponivel(string detalhe) =>
         TypedResults.Problem(detalhe, statusCode: StatusCodes.Status503ServiceUnavailable, title: "Open Finance indisponível");
 
@@ -272,5 +285,5 @@ public static class OpenFinanceEndpoints
 
     private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas) => new(
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.Descricao, t.Valor, t.Direcao,
-        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada);
+        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque);
 }

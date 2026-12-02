@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PragFy.Domain.Categorias;
 using PragFy.Domain.Diagnosticos;
+using PragFy.Domain.IA;
 using PragFy.Domain.OpenFinance;
 using PragFy.Domain.Plano;
 using PragFy.Domain.Usuarios;
@@ -32,6 +33,11 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<Divida> Dividas => Set<Divida>();
     public DbSet<Notificacao> Notificacoes => Set<Notificacao>();
     public DbSet<PreferenciasPlano> PreferenciasPlano => Set<PreferenciasPlano>();
+    public DbSet<LeituraIA> LeiturasIA => Set<LeituraIA>();
+    public DbSet<EconomiaSugerida> EconomiasSugeridas => Set<EconomiaSugerida>();
+    public DbSet<AnaliseMensal> AnalisesMensais => Set<AnaliseMensal>();
+    public DbSet<UsoIA> UsosIA => Set<UsoIA>();
+    public DbSet<LoteAnalises> LotesAnalises => Set<LoteAnalises>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -93,6 +99,8 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
 
         ConfigurarOpenFinance(modelBuilder);
 
+        ConfigurarIA(modelBuilder);
+
         modelBuilder.Entity<PreferenciasPlano>(e =>
         {
             e.ToTable("preferencias_plano");
@@ -106,6 +114,63 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
 
         AplicarFiltroPorUsuario(modelBuilder);
         NomesEmSnakeCase.Aplicar(modelBuilder);
+    }
+
+    private static void ConfigurarIA(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<LeituraIA>(e =>
+        {
+            e.ToTable("leituras_ia");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.UsuarioId).IsUnique();
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EconomiaSugerida>(e =>
+        {
+            e.ToTable("economias_sugeridas");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UsuarioId, x.CategoriaId }).IsUnique();
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Categoria>().WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.CategoriaId).HasMaxLength(40);
+            e.Property(x => x.Titulo).HasMaxLength(80);
+            e.Property(x => x.Detalhe).HasMaxLength(400);
+            e.Property(x => x.ValorAtual).HasPrecision(14, 2);
+            e.Property(x => x.EconomiaMensal).HasPrecision(14, 2);
+            e.Property(x => x.Dificuldade).HasConversion<string>().HasMaxLength(10);
+        });
+
+        modelBuilder.Entity<AnaliseMensal>(e =>
+        {
+            e.ToTable("analises_mensais");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UsuarioId, x.Mes }).IsUnique();
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Mes).HasMaxLength(7);
+            e.Property(x => x.Titulo).HasMaxLength(120);
+            e.Property(x => x.Texto).HasMaxLength(1500);
+            e.Property(x => x.ProximoMes).HasMaxLength(300);
+        });
+
+        modelBuilder.Entity<UsoIA>(e =>
+        {
+            e.ToTable("uso_ia");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.UsuarioId, x.CriadoEm });
+            e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Tarefa).HasMaxLength(30);
+            e.Property(x => x.Modelo).HasMaxLength(60);
+        });
+
+        modelBuilder.Entity<LoteAnalises>(e =>
+        {
+            e.ToTable("lotes_analises");
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => x.LoteIdExterno).IsUnique();
+            e.Property(x => x.LoteIdExterno).HasMaxLength(100);
+            e.Property(x => x.Mes).HasMaxLength(7);
+        });
     }
 
     private static void ConfigurarOpenFinance(ModelBuilder modelBuilder)
@@ -160,6 +225,8 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(t => t.CategoriaAgregadorId).HasMaxLength(20);
             e.Property(t => t.CategoriaId).HasMaxLength(40);
             e.Property(t => t.OrigemCategoria).HasConversion<string>().HasMaxLength(12);
+            e.Property(t => t.SugestaoCategoriaId).HasMaxLength(40);
+            e.Property(t => t.SugestaoPorque).HasMaxLength(200);
             e.Ignore(t => t.Pendente);
         });
 

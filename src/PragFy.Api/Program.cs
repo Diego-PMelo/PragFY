@@ -3,7 +3,10 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
+using PragFy.Api.IA;
 using PragFy.Api.OpenFinance;
+using PragFy.Domain.IA;
+using PragFy.Infrastructure.IA;
 using PragFy.Api.Plano;
 using PragFy.Domain.Plano;
 using PragFy.Infrastructure.Bacen;
@@ -80,6 +83,14 @@ builder.Services.AddHttpClient<IJurosDeMercado, JurosBacen>(http =>
 });
 builder.Services.AddScoped<ServicoPlano>();
 
+// IA: Claude API (Anthropic:ApiKey no dotnet user-secrets / Key Vault)
+builder.Services.Configure<OpcoesAnthropic>(builder.Configuration.GetSection(OpcoesAnthropic.Secao));
+builder.Services.AddSingleton<ClienteAnthropic>();
+builder.Services.AddScoped<IAssistenteIA, AssistenteClaude>();
+builder.Services.AddScoped<ILoteDeAnalises, LoteDeAnalisesClaude>();
+builder.Services.AddScoped<ServicoIA>();
+builder.Services.AddSingleton<AnaliseMensalJob>();
+
 // Sincronização diária com Hangfire (desligável por configuração, como nos testes)
 var jobsHabilitados = builder.Configuration.GetValue("Jobs:Habilitados", true);
 if (jobsHabilitados)
@@ -118,15 +129,28 @@ app.MapDiagnostico();
 app.MapOpenFinance();
 app.MapNotificacoes();
 app.MapPlano();
+app.MapIA();
 
 if (jobsHabilitados)
 {
     if (app.Environment.IsDevelopment())
         app.UseHangfireDashboard("/hangfire");   // só acessível da própria máquina
 
-    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<SincronizacaoJob>(
-        SincronizacaoJob.Id, j => j.SincronizarTodasAsync(CancellationToken.None), SincronizacaoJob.Cron,
-        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo") });
+    var jobs = app.Services.GetRequiredService<IRecurringJobManager>();
+    var brasilia = new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo") };
+    jobs.AddOrUpdate<SincronizacaoJob>(SincronizacaoJob.Id, j => j.SincronizarTodasAsync(CancellationToken.None), SincronizacaoJob.Cron, brasilia);
+
+    // Análise mensal só roda com a chave da IA configurada
+    if (app.Services.GetRequiredService<IOptions<OpcoesAnthropic>>().Value.Configurado)
+    {
+        jobs.AddOrUpdate<AnaliseMensalJob>(AnaliseMensalJob.IdCriar, j => j.CriarLoteAsync(CancellationToken.None), AnaliseMensalJob.CronCriar, brasilia);
+        jobs.AddOrUpdate<AnaliseMensalJob>(AnaliseMensalJob.IdColetar, j => j.ColetarAsync(CancellationToken.None), AnaliseMensalJob.CronColetar, brasilia);
+    }
+    else
+    {
+        jobs.RemoveIfExists(AnaliseMensalJob.IdCriar);
+        jobs.RemoveIfExists(AnaliseMensalJob.IdColetar);
+    }
 }
 
 app.Run();

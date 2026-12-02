@@ -78,11 +78,13 @@ public sealed class ServicoPlano(PragFyDbContext db, IJurosDeMercado juros, Prot
         var poupancas = await db.Contas.Where(c => c.Tipo == TipoConta.Poupanca).Select(c => c.Saldo).ToListAsync(ct);
         var reserva = poupancas.Count > 0 ? poupancas.Sum() : diagnostico.ReservaAtual ?? 0;
 
+        var economias = await db.EconomiasSugeridas.Where(e => e.Escolhida).SumAsync(e => e.EconomiaMensal, ct);
+
         var situacao = new SituacaoFinanceira(
             decimal.Round(renda, 2), decimal.Round(custo, 2), decimal.Round(pagamentoDividas, 2), reserva,
             RendaVariavel: VinculosDeRendaVariavel.Contains(diagnostico.Vinculo),
             ContasAtrasadas: diagnostico.OutraDivida == "atrasadas",
-            dividas, origem);
+            dividas, origem, economias);
 
         return new ContextoPlano(situacao, diagnostico, protecao.AbrirTextoLivre(diagnostico.TextoLivreProtegido), preferencias,
             referencia, dividasDb.ToDictionary(x => x.Divida.Id, x => x.Banco), meses);

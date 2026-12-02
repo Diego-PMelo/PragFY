@@ -88,6 +88,12 @@ export default function Renegociar() {
         />
       </Cartao>
 
+      <Botao
+        titulo="✦ Pergunte à IA sobre esta dívida"
+        tipo="secundario"
+        onPress={() => router.push({ pathname: '/perguntar', params: { sobre: `${x.divida.nome}, ~${porcento(x.divida.taxaMensal)} ao mês` } })}
+      />
+
       <Aviso>Cuidado com golpes: ninguém &quot;limpa seu nome&quot; cobrando taxa antes. Só pague boletos de acordo gerados no canal oficial do banco.</Aviso>
     </Tela>
   );

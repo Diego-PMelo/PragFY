@@ -11,7 +11,8 @@ namespace PragFy.Api.Plano;
 
 public sealed record SituacaoResposta(
     decimal RendaMensal, decimal CustoDeVidaMensal, decimal PagamentoDividasMensal, decimal ResultadoMensal,
-    decimal ReservaAtual, decimal MetaReserva, int MesesReservaMeta, OrigemDosNumeros Origem, int MesesComDados);
+    decimal ReservaAtual, decimal MetaReserva, int MesesReservaMeta, OrigemDosNumeros Origem, int MesesComDados,
+    decimal EconomiasEscolhidas);
 
 public sealed record PreferenciasResposta(EstrategiaQuitacao Estrategia, bool UsarExtra, decimal? ValorExtra, decimal? PagamentoMensal);
 
@@ -82,7 +83,7 @@ public static class PlanoEndpoints
                 dividas = PlanoDeDividas(ctx);
                 break;
             case Fase.CriarUmColchao:
-                reserva = CalculoReserva.Calcular(s, s.ResultadoMensal);
+                reserva = CalculoReserva.Calcular(s, s.GuardarPorMes);
                 break;
             default:
                 carteira = CalculoCarteira.Calcular(s, ctx.Diagnostico.ReacaoQueda, ctx.Diagnostico.Objetivos, ctx.TextoLivre);
@@ -93,7 +94,7 @@ public static class PlanoEndpoints
         return TypedResults.Ok(new PlanoResposta(
             fase.Fase, fase.Motivo,
             new SituacaoResposta(s.RendaMensal, s.CustoDeVidaMensal, s.PagamentoDividasMensal, s.ResultadoMensal,
-                s.ReservaAtual, s.MetaReserva, s.MesesReservaMeta, s.Origem, ctx.MesesComDados),
+                s.ReservaAtual, s.MetaReserva, s.MesesReservaMeta, s.Origem, ctx.MesesComDados, s.EconomiasEscolhidas),
             new PreferenciasResposta(p.Estrategia, p.UsarExtra, p.ValorExtra, p.PagamentoMensal),
             dividas, reserva, carteira));
     }

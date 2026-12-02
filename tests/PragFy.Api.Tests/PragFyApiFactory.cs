@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PragFy.Domain.IA;
 using PragFy.Domain.OpenFinance;
 using PragFy.Domain.Plano;
 using Testcontainers.PostgreSql;
@@ -19,6 +20,7 @@ public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLif
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
     internal OpenFinanceFalso OpenFinance { get; } = new();
+    internal IAFalsa IA { get; } = new();
 
     public Task InitializeAsync() => _postgres.StartAsync();
 
@@ -34,6 +36,11 @@ public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLif
             // Nenhum teste consulta o Banco Central de verdade
             s.RemoveAll<IJurosDeMercado>();
             s.AddSingleton<IJurosDeMercado>(new JurosFalsos());
+            // Nem a Claude
+            s.RemoveAll<IAssistenteIA>();
+            s.RemoveAll<ILoteDeAnalises>();
+            s.AddSingleton<IAssistenteIA>(IA);
+            s.AddSingleton<ILoteDeAnalises>(IA);
         });
     }
 

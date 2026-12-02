@@ -33,13 +33,20 @@ public sealed record SituacaoFinanceira(
     bool RendaVariavel,
     bool ContasAtrasadas,
     IReadOnlyList<DividaPlano> Dividas,
-    OrigemDosNumeros Origem)
+    OrigemDosNumeros Origem,
+    decimal EconomiasEscolhidas = 0)
 {
     /// <summary>Renda menos custo de vida e dívidas: negativo é o que faltou no mês.</summary>
     public decimal ResultadoMensal => RendaMensal - CustoDeVidaMensal - PagamentoDividasMensal;
 
-    /// <summary>Quanto sobra para as dívidas por mês: o que já vai para elas mais o que sobra.</summary>
-    public decimal CapacidadeParaDividas => Math.Max(0, RendaMensal - CustoDeVidaMensal);
+    /// <summary>
+    /// Quanto dá para pôr nas dívidas por mês: o que já vai para elas, o que sobra
+    /// e as economias que o usuário escolheu fazer.
+    /// </summary>
+    public decimal CapacidadeParaDividas => Math.Max(0, RendaMensal - CustoDeVidaMensal + EconomiasEscolhidas);
+
+    /// <summary>Quanto dá para guardar por mês: a sobra mais as economias escolhidas.</summary>
+    public decimal GuardarPorMes => Math.Max(0, ResultadoMensal + EconomiasEscolhidas);
 
     public int MesesReservaMeta => RendaVariavel ? RegrasDoPlano.MesesReservaRendaVariavel : RegrasDoPlano.MesesReserva;
     public decimal MetaReserva => decimal.Round(CustoDeVidaMensal * MesesReservaMeta, 2);

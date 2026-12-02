@@ -754,6 +754,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ia/leitura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Última leitura do diagnóstico feita pela IA */
+        get: operations["ObterLeituraIA"];
+        put?: never;
+        /** Faz (ou refaz) a leitura do diagnóstico */
+        post: operations["GerarLeituraIA"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ia/economias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Economias sugeridas e as escolhidas */
+        get: operations["ListarEconomias"];
+        put?: never;
+        /** A IA analisa os gastos e sugere onde economizar */
+        post: operations["GerarEconomias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ia/economias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Marca se o usuário quer tentar a economia */
+        put: operations["EscolherEconomia"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transacoes/pendentes/sugerir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A IA sugere a categoria das transações pendentes (o usuário confirma) */
+        post: operations["SugerirCategorias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ia/perguntar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pergunte à IA: dúvidas sobre dinheiro, sem indicação de produtos */
+        post: operations["PerguntarIA"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Análises mensais da IA */
+        get: operations["ListarAnalises"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/analises/gerar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gera agora a análise de um mês (padrão: o último completo) */
+        post: operations["GerarAnalise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ia/uso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uso e custo estimado da IA no mês */
+        get: operations["ObterUsoIA"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -776,6 +914,17 @@ export interface components {
             valorParcela: number | string;
             /** Format: double */
             totalPago: number | string;
+        };
+        AnaliseResposta: {
+            /** Format: uuid */
+            id: string;
+            mes: string;
+            titulo: string;
+            texto: string;
+            mudancas: string[];
+            proximoMes: string;
+            /** Format: date-time */
+            geradaEm: string;
         };
         AtualizarEuRequisicao: {
             nome: null | string;
@@ -830,6 +979,7 @@ export interface components {
             edicao: components["schemas"]["Edicao"];
             precisaCriarConta: boolean;
             openFinanceConfigurado: boolean;
+            iaConfigurada: boolean;
             funcionalidades: components["schemas"]["FuncionalidadesResposta"];
         };
         ContaResposta: {
@@ -865,6 +1015,8 @@ export interface components {
             /** Format: date-time */
             atualizadoEm: string;
         };
+        /** @enum {unknown} */
+        Dificuldade: "Facil" | "Medio" | "Dificil";
         /** @enum {unknown} */
         Direcao: "Entrada" | "Saida";
         DividaNoPlano: {
@@ -914,8 +1066,31 @@ export interface components {
             /** Format: date-time */
             atualizadaEm: string;
         };
+        EconomiaResposta: {
+            /** Format: uuid */
+            id: string;
+            categoriaId: string;
+            titulo: string;
+            detalhe: string;
+            /** Format: double */
+            valorAtual: number | string;
+            /** Format: double */
+            economiaMensal: number | string;
+            dificuldade: components["schemas"]["Dificuldade"];
+            escolhida: boolean;
+        };
+        EconomiasResposta: {
+            sugestoes: components["schemas"]["EconomiaResposta"][];
+            /** Format: double */
+            totalEscolhido: number | string;
+            /** Format: date-time */
+            geradasEm: null | string;
+        };
         /** @enum {unknown} */
         Edicao: "Pessoal" | "Comercial";
+        EscolherEconomiaRequisicao: {
+            escolhida: boolean;
+        };
         /** @enum {unknown} */
         EstrategiaQuitacao: "MaiorJuros" | "MenorDivida";
         EuResposta: {
@@ -952,6 +1127,9 @@ export interface components {
             cadastroAberto: boolean;
             conexaoPorWidget: boolean;
         };
+        GerarAnaliseRequisicao: {
+            mes: null | string;
+        };
         GrupoResposta: {
             id: string;
             nome: string;
@@ -978,6 +1156,15 @@ export interface components {
         InfoResponse: {
             email: string;
             isEmailConfirmed: boolean;
+        };
+        LeituraResposta: {
+            titulo: string;
+            resumo: string;
+            pontosDeAtencao: string[];
+            oQueEstaBom: string[];
+            primeiroPasso: string;
+            /** Format: date-time */
+            geradaEm: string;
         };
         LoginRequest: {
             email: string;
@@ -1029,6 +1216,13 @@ export interface components {
         OrigemDosNumeros: "OpenFinance" | "Diagnostico";
         /** @enum {unknown} */
         PerfilInvestidor: "Conservador" | "Moderado" | "Arrojado";
+        PerguntaRequisicao: {
+            pergunta: string;
+            sobre: null | string;
+        };
+        PerguntaResposta: {
+            resposta: string;
+        };
         PlanoCarteira: {
             perfil: components["schemas"]["PerfilInvestidor"];
             /** Format: double */
@@ -1192,6 +1386,12 @@ export interface components {
             origem: components["schemas"]["OrigemDosNumeros"];
             /** Format: int32 */
             mesesComDados: number | string;
+            /** Format: double */
+            economiasEscolhidas: number | string;
+        };
+        SugestoesResposta: {
+            /** Format: int32 */
+            sugeridas: number | string;
         };
         TaxaInstituicao: {
             instituicao: string;
@@ -1223,6 +1423,8 @@ export interface components {
             origemCategoria: null | components["schemas"]["OrigemCategoria"];
             categoriaAgregador: null | string;
             confirmada: boolean;
+            sugestaoCategoriaId: null | string;
+            sugestaoPorque: null | string;
         };
         TwoFactorRequest: {
             enable?: null | boolean;
@@ -1238,6 +1440,19 @@ export interface components {
             recoveryCodes?: null | string[];
             isTwoFactorEnabled: boolean;
             isMachineRemembered: boolean;
+        };
+        UsoResposta: {
+            mes: string;
+            /** Format: int32 */
+            chamadas: number | string;
+            /** Format: int64 */
+            tokensEntrada: number | string;
+            /** Format: int64 */
+            tokensSaida: number | string;
+            /** Format: int64 */
+            tokensCacheLidos: number | string;
+            /** Format: double */
+            custoEstimadoEmDolares: number | string;
         };
     };
     responses: never;
@@ -1840,6 +2055,378 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ObterLeituraIA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeituraResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GerarLeituraIA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeituraResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarEconomias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomiasResposta"];
+                };
+            };
+        };
+    };
+    GerarEconomias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomiasResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EscolherEconomia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EscolherEconomiaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EconomiaResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SugerirCategorias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SugestoesResposta"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PerguntarIA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PerguntaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerguntaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarAnalises: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnaliseResposta"][];
+                };
+            };
+        };
+    };
+    GerarAnalise: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GerarAnaliseRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnaliseResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ObterUsoIA: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsoResposta"];
+                };
             };
         };
     };

@@ -75,6 +75,19 @@ dotnet user-secrets set Pluggy:ClientSecret "SEU_CLIENT_SECRET" --project src/Pr
 
 A sincronização roda no cadastro, pelo botão "Sincronizar agora" e todos os dias às 7h. O painel dos jobs fica em http://localhost:5080/hangfire e só abre na própria máquina.
 
+### Ligar a IA (Claude API)
+
+A leitura do diagnóstico, as sugestões de categoria e de economia, as análises mensais e o "Pergunte à IA" usam a Claude API. Sem a chave, o app funciona normalmente e mostra como ligar a IA.
+
+1. No [Console da Anthropic](https://console.anthropic.com), crie uma chave de API.
+2. Grave a chave na API. Ela fica fora do Git:
+
+```powershell
+dotnet user-secrets set Anthropic:ApiKey "SUA_CHAVE" --project src/PragFy.Api
+```
+
+3. Reinicie a API. O custo estimado do mês aparece em `GET /api/ia/uso`.
+
 Para rodar os testes:
 
 ```bash
