@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { api, detalheDoProblema, errosDeValidacao, type Conexao } from '@/api/client';
 import { recarregarDadosBancarios, useConexoes, useConfig } from '@/api/consultas';
-import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { Cabecalho } from '@/componentes/blocos';
+import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 import { confirmar } from '@/util/confirmar';
 import { dataHora } from '@/util/datas';
 
@@ -61,8 +62,8 @@ export default function Conexoes() {
   };
 
   return (
-    <Tela rodape={<Botao titulo="Voltar" tipo="secundario" onPress={() => router.back()} />}>
-      <Titulo sub="Seus bancos entram pelo Meu Pluggy, o app gratuito da Pluggy para uso pessoal.">Bancos conectados</Titulo>
+    <Tela>
+      <Cabecalho voltar titulo="Bancos conectados" sub="Seus bancos entram pelo Meu Pluggy, o app gratuito da Pluggy para uso pessoal." />
 
       {!config.data?.openFinanceConfigurado ? (
         <Aviso>
@@ -76,17 +77,17 @@ export default function Conexoes() {
       {conexoes.data?.length === 0 ? <Texto fraco>Nenhum banco conectado ainda.</Texto> : null}
       {conexoes.data?.map((c) => (
         <Cartao key={c.id} cor={c.corBanco ? `#${c.corBanco.replace('#', '')}` : cores.destaque}>
-          <Text style={{ fontSize: 17, fontWeight: '700', color: cores.texto }}>{c.banco}</Text>
+          <Text style={{ ...fonte(), fontSize: 17, ...fonte('700'), color: cores.texto }}>{c.banco}</Text>
           <Texto fraco>
             {Number(c.contas)} {Number(c.contas) === 1 ? 'conta' : 'contas'} · sincronizado {dataHora(c.sincronizadoEm)}
           </Texto>
           {c.autorizacaoExpiraEm ? (
-            <Text style={{ color: c.autorizacaoVencendo ? cores.ambar : cores.texto2, fontSize: 14 }}>
+            <Text style={{ ...fonte(), color: c.autorizacaoVencendo ? cores.ambar : cores.texto2, fontSize: 14 }}>
               Autorização até {new Date(c.autorizacaoExpiraEm).toLocaleDateString('pt-BR')}
               {c.autorizacaoVencendo ? ' · renove no Dashboard da Pluggy' : ''}
             </Text>
           ) : null}
-          {c.erro ? <Text style={{ color: cores.vermelho, fontSize: 14 }}>{c.erro}</Text> : null}
+          {c.erro ? <Text style={{ ...fonte(), color: cores.vermelho, fontSize: 14 }}>{c.erro}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
             <View style={{ flex: 1 }}>
               <Botao titulo="Sincronizar agora" tipo="secundario" carregando={ocupado === c.id} onPress={() => sincronizar(c)} />
@@ -102,7 +103,7 @@ export default function Conexoes() {
       {erro ? <Aviso>{erro}</Aviso> : null}
 
       <Cartao>
-        <Text style={{ fontSize: 16, fontWeight: '700', color: cores.texto }}>Conectar um banco</Text>
+        <Text style={{ ...fonte(), fontSize: 16, ...fonte('700'), color: cores.texto }}>Conectar um banco</Text>
         <Texto fraco>
           1. No meu.pluggy.ai, conecte o banco pelo Open Finance.{'\n'}
           2. No Dashboard da Pluggy, na página Demo da sua aplicação, clique em &quot;Connect Account&quot; → MeuPluggy.{'\n'}

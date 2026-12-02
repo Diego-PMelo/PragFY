@@ -30,13 +30,18 @@ public sealed class EnvioDePushJob(IServiceScopeFactory escopos, TimeProvider re
             .ToListAsync(ct);
         if (pendentes.Count == 0) return;
 
-        var usuarios = pendentes.Select(n => n.UsuarioId).Distinct().ToList();
+        // Quem desligou as notificações nas configurações não recebe push: o aviso fica só no app
+        var comAviso = pendentes.Select(n => n.UsuarioId).Distinct().ToList();
+        var usuarios = await db.Users.AsNoTracking()
+            .Where(u => comAviso.Contains(u.Id) && u.NotificacoesAtivadas)
+            .Select(u => u.Id).ToListAsync(ct);
         var dispositivos = await db.Dispositivos.IgnoreQueryFilters().Where(d => usuarios.Contains(d.UsuarioId)).ToListAsync(ct);
 
         var envios = new List<(MensagemPush Mensagem, Dispositivo Dispositivo)>();
         foreach (var n in pendentes)
         {
-            // Aviso lido ou velho não vira push; sem celular registrado, fica só no app
+            // Aviso lido ou velho não vira push; sem celular registrado (ou com as notificações desligadas), fica só no app.
+            // Marcado como enviado mesmo assim, para não acumular nem disparar tudo quando a pessoa religar
             if (n.MerecePush(agora))
                 envios.AddRange(dispositivos.Where(d => d.UsuarioId == n.UsuarioId)
                     .Select(d => (new MensagemPush(d.Token, n.Titulo, n.Texto, n.Link), d)));

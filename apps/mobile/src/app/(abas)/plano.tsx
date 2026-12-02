@@ -4,21 +4,25 @@ import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { api, type Plano } from '@/api/client';
-import { usePlano } from '@/api/consultas';
+import { useIA, usePlano } from '@/api/consultas';
+import { AvisoPendente, Cabecalho, ItemAcao, Secao } from '@/componentes/blocos';
+import { SeloIA } from '@/componentes/ia';
 import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useCores, type Paleta } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 import { mesDaqui, porcento } from '@/util/datas';
 import { formatarReais, lerReais, paraCampo } from '@/util/dinheiro';
 
 const FASES = {
-  SairDoVermelho: { numero: 1, nome: 'Sair do vermelho' },
-  CriarUmColchao: { numero: 2, nome: 'Criar um colchão' },
-  FazerODinheiroCrescer: { numero: 3, nome: 'Fazer o dinheiro crescer' },
+  SairDoVermelho: { numero: 1, nome: 'Sair do vermelho', tom: 'vermelho', icone: 'pause-circle-outline', titulo: 'Agora não é hora de investir, e tudo bem.' },
+  CriarUmColchao: { numero: 2, nome: 'Criar um colchão', tom: 'ambar', icone: 'umbrella-outline', titulo: 'Antes de investir, um colchão para os imprevistos.' },
+  FazerODinheiroCrescer: { numero: 3, nome: 'Fazer o dinheiro crescer', tom: 'verde', icone: 'trending-up', titulo: 'Hora de fazer o dinheiro crescer.' },
 } as const;
 
 export default function PlanoTela() {
   const cores = useCores();
   const plano = usePlano();
+  const ia = useIA();
 
   if (plano.isPending) return <Carregando />;
   if (plano.isError) return <Tela><Aviso>Não foi possível montar o plano: {plano.error.message}</Aviso></Tela>;
@@ -33,15 +37,23 @@ export default function PlanoTela() {
 
   const p = plano.data;
   const fase = FASES[p.fase as keyof typeof FASES];
-  const corFase = fase.numero === 1 ? cores.vermelho : fase.numero === 2 ? cores.ambar : cores.verde;
   const s = p.situacao;
+  const perguntar = () => router.push({ pathname: '/perguntar', params: { sobre: `meu plano (fase ${fase.numero}: ${fase.nome})` } });
 
   return (
-    <Tela rodape={<Botao titulo="Voltar" tipo="secundario" onPress={() => router.back()} />}>
-      <Titulo sub={`Fase ${fase.numero} de 3 · ${fase.nome}`}>Seu plano</Titulo>
-      <Cartao cor={corFase}>
-        <Texto>{p.motivoFase}</Texto>
-      </Cartao>
+    <Tela>
+      <Cabecalho
+        titulo="Seu plano"
+        sub={`Fase ${fase.numero} de 3 · ${fase.nome}`}
+        direita={
+          ia.ligada ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Pergunte à IA sobre o seu plano" onPress={perguntar} hitSlop={8}>
+              <SeloIA />
+            </Pressable>
+          ) : null
+        }
+      />
+      <AvisoPendente tom={fase.tom} icone={fase.icone} titulo={fase.titulo} texto={p.motivoFase} />
 
       <Cartao>
         <Texto fraco>
@@ -58,8 +70,8 @@ export default function PlanoTela() {
         {Number(s.economiasEscolhidas) > 0 ? (
           <Linha rotulo="+ Economias que você escolheu" valor={formatarReais(s.economiasEscolhidas)} cor={cores.verde} />
         ) : null}
-        {s.origem === 'OpenFinance' ? (
-          <Botao titulo="Onde dá para economizar" tipo="secundario" onPress={() => router.push('/economias')} />
+        {s.origem === 'OpenFinance' && ia.ligada ? (
+          <Botao titulo="✦ Onde dá para economizar" tipo="suave" onPress={() => router.push('/economias')} />
         ) : null}
       </Cartao>
 
@@ -67,16 +79,19 @@ export default function PlanoTela() {
       {p.carteira ? <PlanoCarteira plano={p} /> : null}
       {p.reserva ? <PlanoReserva plano={p} /> : null}
 
-      <Botao titulo="✦ Pergunte à IA sobre o seu plano" tipo="secundario" onPress={() => router.push({ pathname: '/perguntar', params: { sobre: `meu plano (fase ${fase.numero}: ${fase.nome})` } })} />
+      {ia.ligada ? (
+        <ItemAcao ia icone="chatbubbles-outline" tom="violeta" titulo="Pergunte à IA sobre o seu plano" texto="Tire dúvidas em palavras simples" onPress={perguntar} />
+      ) : null}
 
-      <Text style={{ fontSize: 16, fontWeight: '700', color: cores.texto, marginTop: 6 }}>As 3 fases</Text>
+      <Secao titulo="As 3 fases" />
       {Object.values(FASES).map((f) => (
-        <View key={f.numero} style={{ opacity: f.numero === fase.numero ? 1 : 0.55 }}>
-          <Cartao>
-            <Text style={{ color: cores.texto, fontWeight: '700' }}>
-              {f.numero < fase.numero ? '✓ ' : f.numero > fase.numero ? '🔒 ' : '→ '}Fase {f.numero} · {f.nome}
-            </Text>
-          </Cartao>
+        <View key={f.numero} style={{ opacity: f.numero === fase.numero ? 1 : 0.6 }}>
+          <ItemAcao
+            icone={f.numero < fase.numero ? 'checkmark-circle-outline' : f.numero > fase.numero ? 'lock-closed-outline' : f.icone}
+            tom={f.numero < fase.numero ? 'verde' : f.numero > fase.numero ? 'azul' : f.tom}
+            titulo={`Fase ${f.numero} · ${f.nome}`}
+            texto={f.numero < fase.numero ? 'Concluída' : f.numero > fase.numero ? 'Abre quando a fase anterior terminar' : 'Você está aqui'}
+          />
         </View>
       ))}
     </Tela>
@@ -117,32 +132,39 @@ function PlanoDividas({ plano }: { plano: Plano }) {
 
   return (
     <>
-      <Cartao cor={cores.vermelho}>
-        <Text style={{ color: cores.texto, fontWeight: '800', fontSize: 16 }}>Agora não é hora de investir, e tudo bem.</Text>
-        <Texto fraco>Nenhum investimento rende o que o rotativo e o cheque especial cobram. Quitar a dívida cara é o melhor uso do seu dinheiro agora.</Texto>
-      </Cartao>
-
       <Cartao>
         <Texto fraco>Livre das dívidas em</Texto>
-        <Text style={{ color: cores.texto, fontSize: 28, fontWeight: '800' }}>
+        <Text style={{ ...fonte(), color: cores.texto, fontSize: 40, letterSpacing: -1, ...fonte('800') }}>
           {d.meses ? `~${d.meses} ${Number(d.meses) === 1 ? 'mês' : 'meses'}` : 'mais de 4 anos'}
         </Text>
         <Texto fraco>
-          {d.meses ? `em ${mesDaqui(Number(d.meses))} · ` : ''}pagando {formatarReais(d.pagamentoMensal)} por mês · {formatarReais(d.jurosTotais)} de juros no caminho
+          {d.meses ? `em ${mesDaqui(Number(d.meses))} · ` : ''}pagando {formatarReais(d.pagamentoMensal)} por mês{d.meses ? ` · ${formatarReais(d.jurosTotais)} de juros no caminho` : ''}
         </Texto>
         {!d.meses ? <Aviso>Com esse valor, os juros crescem mais rápido do que você paga. Renegociar a dívida cara é o primeiro passo.</Aviso> : null}
 
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 90, marginTop: 8 }}>
           {d.saldoPorMes.filter((_, i) => i % passo === 0).map((v, i) => (
-            <View key={i} style={{ flex: 1, height: `${Math.max(2, (Number(v) / maximo) * 100)}%`, backgroundColor: i === 0 ? cores.vermelho : cores.destaque, borderRadius: 3 }} />
+            <View
+              key={i}
+              style={{
+                flex: 1,
+                height: `${Math.max(2, (Number(v) / maximo) * 100)}%`,
+                backgroundColor: Number(v) <= 0 ? cores.verde : cores.vermelho,
+                backgroundImage: Number(v) <= 0 ? undefined : 'linear-gradient(180deg, #e05252, #f59e0b)',
+                borderTopLeftRadius: 5,
+                borderTopRightRadius: 5,
+                borderBottomLeftRadius: 2,
+                borderBottomRightRadius: 2,
+              }}
+            />
           ))}
         </View>
         <Texto fraco>Saldo das dívidas mês a mês, de hoje até zerar.</Texto>
       </Cartao>
 
       <Cartao>
-        <Text style={{ color: cores.texto, fontWeight: '700' }}>Como pagar</Text>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Como pagar</Text>
+        <View style={{ flexDirection: 'row', gap: 6, padding: 6, borderRadius: 16, backgroundColor: cores.input }}>
           <Segmento ativo={pref.estrategia === 'MaiorJuros'} titulo="Maior juros primeiro" sub="economiza mais" onPress={() => salvar({ estrategia: 'MaiorJuros' })} cores={cores} />
           <Segmento ativo={pref.estrategia === 'MenorDivida'} titulo="Menor dívida primeiro" sub="motiva mais" onPress={() => salvar({ estrategia: 'MenorDivida' })} cores={cores} />
         </View>
@@ -163,7 +185,12 @@ function PlanoDividas({ plano }: { plano: Plano }) {
             <Texto>Usar um dinheiro extra no 1º mês</Texto>
             <Texto fraco>Como a 1ª parcela do 13º.{d.mesesSemOExtra ? ` Sem ele: ~${d.mesesSemOExtra} meses.` : ''}</Texto>
           </View>
-          <Switch value={pref.usarExtra} onValueChange={(v) => salvar({ usarExtra: v })} />
+          <Switch
+            value={pref.usarExtra}
+            onValueChange={(v) => salvar({ usarExtra: v })}
+            trackColor={{ false: 'rgba(122, 119, 154, 0.35)', true: cores.destaqueForte }}
+            thumbColor="#fff"
+          />
         </View>
         {pref.usarExtra ? (
           <Campo rotulo="Valor do extra" keyboardType="decimal-pad" placeholder="R$ 0,00" value={extra} onChangeText={setExtra} onBlur={() => salvar({})} />
@@ -171,12 +198,12 @@ function PlanoDividas({ plano }: { plano: Plano }) {
         {erro ? <Aviso>{erro}</Aviso> : null}
       </Cartao>
 
-      <Text style={{ fontSize: 16, fontWeight: '700', color: cores.texto }}>Ordem de pagamento · {formatarReais(d.totalDividas)} hoje</Text>
+      <Secao titulo={`Ordem de pagamento · ${formatarReais(d.totalDividas)} hoje`} />
       {d.dividas.map((x) => (
         <Cartao key={x.id} cor={x.cara ? cores.vermelho : cores.ambar}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={{ color: cores.texto, fontWeight: '700', flexShrink: 1 }}>{x.ordem}. {x.nome}</Text>
-            <Text style={{ color: cores.texto, fontWeight: '700' }}>{formatarReais(x.saldo)}</Text>
+            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700'), flexShrink: 1 }}>{x.ordem}. {x.nome}</Text>
+            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>{formatarReais(x.saldo)}</Text>
           </View>
           <Texto fraco>
             {x.banco ? `${x.banco} · ` : ''}~{porcento(x.taxaMensal)} ao mês{x.taxaEstimada ? ' (média do mercado: o banco não informou)' : ''}
@@ -193,7 +220,7 @@ function PlanoDividas({ plano }: { plano: Plano }) {
       ))}
 
       <Cartao>
-        <Text style={{ color: cores.texto, fontWeight: '700' }}>Os 3 passos</Text>
+        <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Os 3 passos</Text>
         <Texto>1. Parar de aumentar a dívida: guarde o cartão e use Pix ou débito.</Texto>
         <Texto>2. Trocar a dívida cara por uma mais barata (veja &quot;Como renegociar&quot;).</Texto>
         <Texto>3. Quitar na ordem: cada dívida quitada libera dinheiro para a próxima.</Texto>
@@ -209,23 +236,20 @@ function PlanoReserva({ plano }: { plano: Plano }) {
   return (
     <>
       {naFase2 ? (
-        <Cartao cor={cores.ambar}>
-          <Text style={{ color: cores.texto, fontWeight: '800', fontSize: 16 }}>Antes de investir, um colchão para os imprevistos.</Text>
-          <Texto fraco>Sem reserva, qualquer emergência vira dívida no cartão. A reserva é o que te protege de voltar para o vermelho.</Texto>
-        </Cartao>
+        <Texto fraco>Sem reserva, qualquer emergência vira dívida no cartão. A reserva é o que te protege de voltar para o vermelho.</Texto>
       ) : (
-        <Text style={{ fontSize: 16, fontWeight: '700', color: cores.texto }}>Reserva de emergência</Text>
+        <Secao titulo="Reserva de emergência" />
       )}
       <Cartao>
         <Texto fraco>Guardar por mês</Texto>
-        <Text style={{ color: cores.texto, fontSize: 26, fontWeight: '800' }}>{formatarReais(r.guardarPorMes)}</Text>
+        <Text style={{ ...fonte(), color: cores.texto, fontSize: 26, ...fonte('800') }}>{formatarReais(r.guardarPorMes)}</Text>
         <Texto fraco>{formatarReais(r.reservaAtual)} guardados hoje</Texto>
       </Cartao>
       {r.metas.map((m) => (
         <Cartao key={m.nome}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ color: cores.texto, fontWeight: '700' }}>{m.nome}</Text>
-            <Text style={{ color: cores.texto, fontWeight: '700' }}>{formatarReais(m.valor)}</Text>
+            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>{m.nome}</Text>
+            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>{formatarReais(m.valor)}</Text>
           </View>
           <View style={{ height: 8, borderRadius: 4, backgroundColor: cores.elevado, overflow: 'hidden' }}>
             <View style={{ height: 8, width: `${Number(m.progresso) * 100}%`, backgroundColor: cores.verde }} />
@@ -249,12 +273,12 @@ function PlanoCarteira({ plano }: { plano: Plano }) {
     <>
       <Cartao cor={cores.verde}>
         <Texto fraco>Sobra do mês</Texto>
-        <Text style={{ color: cores.texto, fontSize: 26, fontWeight: '800' }}>{formatarReais(c.sobraDoMes)}</Text>
+        <Text style={{ ...fonte(), color: cores.texto, fontSize: 26, ...fonte('800') }}>{formatarReais(c.sobraDoMes)}</Text>
         <Linha rotulo="Para a reserva" valor={formatarReais(c.aporteReserva)} />
         <Linha rotulo="Para a carteira" valor={formatarReais(c.aporteCarteira)} />
       </Cartao>
       <Cartao>
-        <Text style={{ color: cores.texto, fontWeight: '700' }}>Carteira de longo prazo · perfil {perfis[c.perfil] ?? c.perfil}</Text>
+        <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Carteira de longo prazo · perfil {perfis[c.perfil] ?? c.perfil}</Text>
         <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden' }}>
           {c.fatias.map((f) => (
             <View key={f.classe.id} style={{ flex: Number(f.percentual), backgroundColor: f.classe.cor }} />
@@ -263,9 +287,9 @@ function PlanoCarteira({ plano }: { plano: Plano }) {
         {c.fatias.map((f) => (
           <View key={f.classe.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: f.classe.cor }} />
-            <Text style={{ color: cores.texto, flex: 1 }}>{f.classe.nome}</Text>
-            <Text style={{ color: cores.texto2, width: 44, textAlign: 'right' }}>{f.percentual}%</Text>
-            <Text style={{ color: cores.texto, fontWeight: '600', width: 110, textAlign: 'right' }}>{formatarReais(f.valorDoMes)}</Text>
+            <Text style={{ ...fonte(), color: cores.texto, flex: 1 }}>{f.classe.nome}</Text>
+            <Text style={{ ...fonte(), color: cores.texto2, width: 44, textAlign: 'right' }}>{f.percentual}%</Text>
+            <Text style={{ ...fonte(), color: cores.texto, ...fonte('600'), width: 110, textAlign: 'right' }}>{formatarReais(f.valorDoMes)}</Text>
           </View>
         ))}
       </Cartao>
@@ -283,9 +307,9 @@ function Segmento({ ativo, titulo, sub, onPress, cores }: { ativo: boolean; titu
       accessibilityRole="button"
       accessibilityState={{ selected: ativo }}
       onPress={onPress}
-      style={{ flex: 1, padding: 10, borderRadius: 12, borderWidth: 1, borderColor: ativo ? cores.destaque : cores.borda, backgroundColor: ativo ? cores.destaque : cores.cartao }}>
-      <Text style={{ color: ativo ? '#fff' : cores.texto, fontWeight: '700', fontSize: 14 }}>{titulo}</Text>
-      <Text style={{ color: ativo ? '#dfe3ff' : cores.apagado, fontSize: 12 }}>{sub}</Text>
+      style={{ flex: 1, padding: 10, borderRadius: 12, alignItems: 'center', backgroundColor: ativo ? cores.destaqueForte : cores.input }}>
+      <Text style={{ ...fonte(), color: ativo ? '#fff' : cores.texto, ...fonte('700'), fontSize: 14 }}>{titulo}</Text>
+      <Text style={{ ...fonte(), color: ativo ? '#dfe3ff' : cores.apagado, fontSize: 12 }}>{sub}</Text>
     </Pressable>
   );
 }
@@ -294,8 +318,8 @@ function Linha({ rotulo, valor, cor }: { rotulo: string; valor: string; cor?: st
   const cores = useCores();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-      <Text style={{ color: cores.texto2, fontSize: 14 }}>{rotulo}</Text>
-      <Text style={{ color: cor ?? cores.texto, fontSize: 14, fontWeight: '600' }}>{valor}</Text>
+      <Text style={{ ...fonte(), color: cores.texto2, fontSize: 14 }}>{rotulo}</Text>
+      <Text style={{ ...fonte(), color: cor ?? cores.texto, fontSize: 14, ...fonte('600') }}>{valor}</Text>
     </View>
   );
 }

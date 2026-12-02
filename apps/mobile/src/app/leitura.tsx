@@ -4,22 +4,24 @@ import { useState } from 'react';
 import { Text } from 'react-native';
 
 import { api, detalheDoProblema } from '@/api/client';
-import { useConfig, useLeitura } from '@/api/consultas';
+import { useIA, useLeitura } from '@/api/consultas';
 import { AvisoIaDesligada, SeloIA } from '@/componentes/ia';
+import { Cabecalho } from '@/componentes/blocos';
 import { Aviso, Botao, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 import { dataHora } from '@/util/datas';
 
 /** Leitura do diagnóstico pela IA: o que os números e as palavras da pessoa dizem. */
 export default function LeituraTela() {
   const cores = useCores();
   const qc = useQueryClient();
-  const config = useConfig();
+  const iaEstado = useIA();
   const leitura = useLeitura();
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  if (leitura.isPending || config.isPending) return <Carregando />;
+  if (leitura.isPending || iaEstado.carregando) return <Carregando />;
 
   const gerar = async () => {
     setErro(null);
@@ -31,7 +33,7 @@ export default function LeituraTela() {
   };
 
   const l = leitura.data;
-  const ia = config.data?.iaConfigurada;
+  const ia = iaEstado.ligada;
 
   return (
     <Tela
@@ -42,7 +44,7 @@ export default function LeituraTela() {
           <Botao titulo="Ir para o início" tipo="secundario" onPress={() => router.replace('/inicio')} />
         </>
       }>
-      <SeloIA texto="Leitura da IA" />
+      <Cabecalho voltar titulo="Leitura da IA" direita={<SeloIA />} />
       <AvisoIaDesligada />
       {erro ? <Aviso>{erro}</Aviso> : null}
 
@@ -56,7 +58,7 @@ export default function LeituraTela() {
           </Cartao>
           {l.pontosDeAtencao.length ? (
             <Cartao cor={cores.vermelho}>
-              <Text style={{ color: cores.texto, fontWeight: '700' }}>Pontos de atenção</Text>
+              <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Pontos de atenção</Text>
               {l.pontosDeAtencao.map((p) => (
                 <Texto key={p}>• {p}</Texto>
               ))}
@@ -64,14 +66,14 @@ export default function LeituraTela() {
           ) : null}
           {l.oQueEstaBom.length ? (
             <Cartao cor={cores.verde}>
-              <Text style={{ color: cores.texto, fontWeight: '700' }}>O que já está bom</Text>
+              <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>O que já está bom</Text>
               {l.oQueEstaBom.map((p) => (
                 <Texto key={p}>• {p}</Texto>
               ))}
             </Cartao>
           ) : null}
           <Cartao cor={cores.destaque}>
-            <Text style={{ color: cores.texto, fontWeight: '700' }}>Primeiro passo</Text>
+            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Primeiro passo</Text>
             <Texto>{l.primeiroPasso}</Texto>
           </Cartao>
         </>

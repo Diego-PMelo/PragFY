@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 
 import { api } from '@/api/client';
+import { useEu } from '@/api/consultas';
 import { useSessao } from '@/sessao/sessao';
 
 /** Mesmo canal que a API usa ao mandar o push (ExpoPush.Canal). Sem ele, o Android não mostra a notificação. */
@@ -41,11 +42,26 @@ async function obterToken(): Promise<string | null> {
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
 }
 
-async function registrar() {
+async function registrar(): Promise<boolean> {
   const token = await obterToken();
-  if (!token) return;
+  if (!token) return false;
   const { response } = await api.PUT('/api/dispositivos', { body: { token, plataforma: Platform.OS === 'ios' ? 'ios' : 'android' } });
   if (response.ok) tokenRegistrado = token;
+  return response.ok;
+}
+
+/** O push só existe no app instalado (APK), num celular de verdade; no Expo Go e no emulador, não. */
+export function pushDisponivel(): boolean {
+  return Device.isDevice && !isRunningInExpoGo();
+}
+
+/**
+ * Ao ligar as notificações na aba Conta: pede a permissão e registra este celular.
+ * Devolve false se o usuário negou a permissão ou se o push não existe aqui.
+ */
+export async function ligarPush(): Promise<boolean> {
+  if (!pushDisponivel()) return false;
+  return registrar().catch(() => false);
 }
 
 /**
@@ -55,17 +71,19 @@ async function registrar() {
 export function usePush() {
   const logado = useSessao((s) => !!s.tokens);
   const resposta = Notifications.useLastNotificationResponse();
+  // Desligadas na aba Conta: o celular não se registra (e a API também não manda)
+  const ativadas = useEu().data?.preferencias?.notificacoesAtivadas ?? true;
 
   useEffect(() => {
     // No Expo Go do Android o push remoto não existe, e o expo-notifications lança erro ao tentar usá-lo.
     // No Expo Go o app roda sem push (para testar telas); o push vem no APK.
-    if (!logado || isRunningInExpoGo()) return;
+    if (!logado || ativadas !== true || isRunningInExpoGo()) return;
     // Sem push o app funciona igual: os avisos continuam no início
     registrar().catch(() => undefined);
     // O token do FCM pode mudar; aí o token do Expo é pedido e registrado de novo
     const assinatura = Notifications.addPushTokenListener(() => registrar().catch(() => undefined));
     return () => assinatura.remove();
-  }, [logado]);
+  }, [logado, ativadas]);
 
   useEffect(() => {
     if (!logado || !resposta || resposta.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
@@ -75,7 +93,7 @@ export function usePush() {
   }, [logado, resposta]);
 }
 
-/** Ao sair da conta: este celular para de receber os avisos dela. */
+/** Ao sair da conta ou desligar as notificações: este celular para de receber os avisos dela. */
 export async function removerDispositivo() {
   if (!tokenRegistrado) return;
   await api.POST('/api/dispositivos/remover', { body: { token: tokenRegistrado } }).catch(() => undefined);

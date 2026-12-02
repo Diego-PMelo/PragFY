@@ -20,7 +20,16 @@ public sealed class UsuarioAtual(IHttpContextAccessor http) : IUsuarioAtual
     public void DefinirParaTarefa(string usuarioId) => _definidoPelaTarefa = usuarioId;
 }
 
-public sealed record EuResposta(string Id, string Email, string? Nome);
+public sealed record EuResposta(string Id, string Email, string? Nome, Preferencias Preferencias)
+{
+    public static EuResposta De(Usuario u) => new(u.Id, u.Email!, u.Nome, new Preferencias(u.IaAtivada, u.NotificacoesAtivadas));
+}
+
+/// <summary>Funções que cada usuário liga ou desliga nas configurações do app (a API também respeita).</summary>
+public sealed record Preferencias(bool IaAtivada, bool NotificacoesAtivadas);
+
+/// <summary>Só os campos enviados mudam.</summary>
+public sealed record AtualizarPreferenciasRequisicao(bool? IaAtivada = null, bool? NotificacoesAtivadas = null);
 public sealed record AtualizarEuRequisicao(string? Nome);
 public sealed record ApagarContaRequisicao(string Senha);
 
@@ -37,6 +46,8 @@ public static class ContaEndpoints
         var eu = app.MapGroup("/api/eu").WithTags("Conta").RequireAuthorization();
         eu.MapGet("/", ObterAsync).WithName("ObterEu").WithSummary("Dados da conta logada");
         eu.MapPut("/", AtualizarAsync).WithName("AtualizarEu").WithSummary("Atualiza o nome da conta logada");
+        eu.MapPut("/preferencias", AtualizarPreferenciasAsync).WithName("AtualizarPreferencias")
+            .WithSummary("Liga ou desliga a IA e as notificações no celular (só os campos enviados mudam)");
         eu.MapPost("/apagar", ApagarAsync).WithName("ApagarEu")
             .WithSummary("Apaga a conta e todos os dados dela (bancos, transações, plano, IA). Pede a senha.");
         return app;
@@ -62,7 +73,7 @@ public static class ContaEndpoints
     private static async Task<Results<Ok<EuResposta>, UnauthorizedHttpResult>> ObterAsync(ClaimsPrincipal principal, UserManager<Usuario> usuarios)
     {
         var u = await usuarios.GetUserAsync(principal);
-        return u is null ? TypedResults.Unauthorized() : TypedResults.Ok(new EuResposta(u.Id, u.Email!, u.Nome));
+        return u is null ? TypedResults.Unauthorized() : TypedResults.Ok(EuResposta.De(u));
     }
 
     private static async Task<Results<Ok<EuResposta>, ValidationProblem, UnauthorizedHttpResult>> AtualizarAsync(
@@ -78,6 +89,21 @@ public static class ContaEndpoints
 
         u.Nome = string.IsNullOrEmpty(nome) ? null : nome;
         await usuarios.UpdateAsync(u);
-        return TypedResults.Ok(new EuResposta(u.Id, u.Email!, u.Nome));
+        return TypedResults.Ok(EuResposta.De(u));
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult>> AtualizarPreferenciasAsync(
+        AtualizarPreferenciasRequisicao req, ClaimsPrincipal principal, UserManager<Usuario> usuarios)
+    {
+        var u = await usuarios.GetUserAsync(principal);
+        if (u is null)
+            return TypedResults.Unauthorized();
+
+        if (req.IaAtivada is { } ia) u.IaAtivada = ia;
+        if (req.NotificacoesAtivadas is { } notificacoes) u.NotificacoesAtivadas = notificacoes;
+        var r = await usuarios.UpdateAsync(u);
+        if (!r.Succeeded)
+            throw new InvalidOperationException("Não foi possível salvar as preferências: " + string.Join("; ", r.Errors.Select(e => e.Description)));
+        return TypedResults.NoContent();
     }
 }

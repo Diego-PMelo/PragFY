@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useCores, type Paleta } from '@/tema/cores';
+import { RAIO, useCores, type Paleta } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 
 /** Tela com rolagem, margens e largura máxima (para a versão web). */
 export function Tela({ children, rodape }: { children: ReactNode; rodape?: ReactNode }) {
@@ -66,7 +67,7 @@ export function Botao({
 }: {
   titulo: string;
   onPress: () => void;
-  tipo?: 'principal' | 'secundario';
+  tipo?: 'principal' | 'secundario' | 'suave';
   carregando?: boolean;
   desativado?: boolean;
 }) {
@@ -80,14 +81,14 @@ export function Botao({
       disabled={inativo}
       style={({ pressed }) => [
         s.botao,
-        tipo === 'secundario' ? s.botaoSecundario : null,
+        tipo === 'secundario' ? s.botaoSecundario : tipo === 'suave' ? s.botaoSuave : null,
         inativo ? { opacity: 0.5 } : null,
         pressed ? { opacity: 0.8 } : null,
       ]}>
       {carregando ? (
-        <ActivityIndicator color={tipo === 'principal' ? '#fff' : cores.destaque} />
+        <ActivityIndicator color={tipo === 'principal' ? '#fff' : cores.link} />
       ) : (
-        <Text style={[s.botaoTexto, tipo === 'secundario' ? { color: cores.texto } : null]}>{titulo}</Text>
+        <Text style={[s.botaoTexto, tipo === 'secundario' ? { color: cores.texto } : tipo === 'suave' ? { color: cores.link } : null]}>{titulo}</Text>
       )}
     </Pressable>
   );
@@ -199,32 +200,43 @@ const estilos = (c: Paleta) =>
   StyleSheet.create({
     tela: { flex: 1, backgroundColor: c.fundo },
     centro: { alignItems: 'center', justifyContent: 'center' },
-    conteudo: { padding: 16, gap: 12, maxWidth: 560, width: '100%', alignSelf: 'center', flexGrow: 1 },
-    rodape: { padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
-    titulo: { fontSize: 24, fontWeight: '800', color: c.texto },
-    texto: { fontSize: 15, color: c.texto, lineHeight: 21 },
-    texto2: { fontSize: 14, color: c.texto2, lineHeight: 20 },
-    rotulo: { fontSize: 13, fontWeight: '700', color: c.texto2 },
-    erro: { fontSize: 13, color: c.vermelho },
-    cartao: { backgroundColor: c.cartao, borderRadius: 18, padding: 16, gap: 8, borderWidth: 1, borderColor: c.borda },
+    conteudo: { padding: 20, paddingTop: 12, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center', flexGrow: 1 },
+    rodape: { padding: 20, paddingTop: 8, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
+    titulo: { ...fonte('800'), fontSize: 24, letterSpacing: -0.4, color: c.texto },
+    texto: { ...fonte(), fontSize: 15, color: c.texto, lineHeight: 21 },
+    texto2: { ...fonte(), fontSize: 14, color: c.texto2, lineHeight: 20 },
+    rotulo: { ...fonte('600'), fontSize: 13, color: c.texto2 },
+    erro: { ...fonte(), fontSize: 13, color: c.vermelho },
+    cartao: { backgroundColor: c.cartao, borderRadius: RAIO, padding: 16, gap: 8, borderWidth: 1, borderColor: c.borda, boxShadow: c.sombra },
     input: {
-      backgroundColor: c.cartao,
+      ...fonte(),
+      backgroundColor: c.input,
       borderWidth: 1,
       borderColor: c.borda,
-      borderRadius: 12,
+      borderRadius: 14,
       paddingHorizontal: 14,
+      minHeight: 52,
       paddingVertical: 12,
-      fontSize: 16,
+      fontSize: 15,
       color: c.texto,
     },
-    botao: { backgroundColor: c.destaque, paddingVertical: 14, borderRadius: 14, alignItems: 'center' },
-    botaoSecundario: { backgroundColor: 'transparent', borderWidth: 1, borderColor: c.borda },
-    botaoTexto: { color: '#fff', fontWeight: '700', fontSize: 16 },
+    botao: {
+      backgroundColor: c.destaqueForte,
+      minHeight: 52,
+      paddingHorizontal: 16,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+      boxShadow: '0px 8px 20px rgba(4, 38, 176, 0.35)',
+    },
+    botaoSecundario: { backgroundColor: 'transparent', borderWidth: 1, borderColor: c.borda, boxShadow: 'none' },
+    botaoSuave: { backgroundColor: c.destaqueSuave, boxShadow: 'none' },
+    botaoTexto: { ...fonte('600'), color: '#fff', fontSize: 15 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    chip: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.borda, backgroundColor: c.cartao },
-    chipMarcado: { backgroundColor: c.destaque, borderColor: c.destaque },
-    chipTexto: { fontSize: 14, color: c.texto, fontWeight: '600' },
-    chipDetalhe: { fontSize: 12, color: c.apagado },
+    chip: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: c.borda, backgroundColor: c.cartao },
+    chipMarcado: { backgroundColor: c.destaqueForte, borderColor: c.destaqueForte },
+    chipTexto: { ...fonte('500'), fontSize: 13, color: c.texto2 },
+    chipDetalhe: { ...fonte(), fontSize: 12, color: c.apagado },
     linhaOpcao: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -235,8 +247,8 @@ const estilos = (c: Paleta) =>
       borderColor: c.borda,
       backgroundColor: c.cartao,
     },
-    radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: c.apagado },
-    aviso: { borderWidth: 1, borderRadius: 12, padding: 12, backgroundColor: c.cartao },
-    barra: { flex: 1, height: 6, borderRadius: 3, backgroundColor: c.elevado, overflow: 'hidden' },
-    barraCheia: { height: 6, borderRadius: 3, backgroundColor: c.destaque },
+    radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: c.apagado },
+    aviso: { borderWidth: 1, borderRadius: 14, padding: 14, backgroundColor: c.cartao },
+    barra: { flex: 1, height: 6, borderRadius: 3, backgroundColor: c.input, overflow: 'hidden' },
+    barraCheia: { height: 6, borderRadius: 3, backgroundColor: c.destaque, backgroundImage: 'linear-gradient(90deg, #3355ff, #8b5cf6)' },
   });

@@ -50,6 +50,9 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
         {
             e.ToTable("usuarios");
             e.Property(u => u.Nome).HasMaxLength(120);
+            // As contas que já existem ficam com as duas preferências ligadas (sentinela true: um false é sempre gravado)
+            e.Property(u => u.IaAtivada).HasDefaultValue(true).HasSentinel(true);
+            e.Property(u => u.NotificacoesAtivadas).HasDefaultValue(true).HasSentinel(true);
         });
         modelBuilder.Entity<IdentityRole>().ToTable("papeis");
         modelBuilder.Entity<IdentityUserRole<string>>().ToTable("usuarios_papeis");

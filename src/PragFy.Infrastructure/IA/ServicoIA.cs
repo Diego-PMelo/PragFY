@@ -26,6 +26,22 @@ public sealed class ServicoIA(
 
     public bool Configurado => ia.Configurado;
 
+    /// <summary>
+    /// A IA pode ser usada para o usuário atual: o servidor tem a chave e o usuário não desligou a IA nas configurações.
+    /// Os caminhos automáticos (sincronização, lote mensal) conferem isto antes de chamar a IA.
+    /// </summary>
+    public async Task<bool> LigadaAsync(CancellationToken ct) => ia.Configurado && await UsuarioQuerIAAsync(ct);
+
+    /// <summary>Toda ação que chama a IA passa por aqui: com a IA desligada pelo usuário, nada é enviado.</summary>
+    private async Task GarantirQueUsuarioQuerIAAsync(CancellationToken ct)
+    {
+        if (!await UsuarioQuerIAAsync(ct))
+            throw new IaDesligadaException();
+    }
+
+    private async Task<bool> UsuarioQuerIAAsync(CancellationToken ct) =>
+        usuario.Id is { } id && await db.Users.AsNoTracking().Where(u => u.Id == id).Select(u => u.IaAtivada).SingleOrDefaultAsync(ct);
+
     // ── Leitura do diagnóstico ───────────────────────────────────────────
 
     public async Task<(LeituraDiagnostico Leitura, DateTimeOffset GeradaEm)?> ObterLeituraAsync(CancellationToken ct)
@@ -37,6 +53,7 @@ public sealed class ServicoIA(
     /// <returns>Nulo quando o usuário ainda não respondeu o diagnóstico.</returns>
     public async Task<(LeituraDiagnostico Leitura, DateTimeOffset GeradaEm)?> GerarLeituraAsync(CancellationToken ct)
     {
+        await GarantirQueUsuarioQuerIAAsync(ct);
         var contexto = await ContextoGeralAsync(incluirTextoLivre: true, ct);
         if (contexto is null) return null;
 
@@ -65,6 +82,7 @@ public sealed class ServicoIA(
     /// <returns>Nulo sem diagnóstico; lista vazia quando ainda não há gastos do Open Finance para analisar.</returns>
     public async Task<IReadOnlyList<EconomiaSugerida>?> GerarEconomiasAsync(CancellationToken ct)
     {
+        await GarantirQueUsuarioQuerIAAsync(ct);
         var contexto = await ContextoGeralAsync(incluirTextoLivre: false, ct);
         if (contexto is null) return null;
 
@@ -116,6 +134,7 @@ public sealed class ServicoIA(
     /// <returns>Quantas pendentes ganharam sugestão.</returns>
     public async Task<int> SugerirCategoriasAsync(CancellationToken ct)
     {
+        await GarantirQueUsuarioQuerIAAsync(ct);
         var pendentes = await db.Transacoes
             .Where(t => t.CategoriaId == null && t.SugestaoCategoriaId == null)
             .OrderByDescending(t => t.Data).Take(MaximoPendentesPorVez)
@@ -138,6 +157,7 @@ public sealed class ServicoIA(
 
     public async Task<string> ResponderAsync(string pergunta, string? sobre, CancellationToken ct)
     {
+        await GarantirQueUsuarioQuerIAAsync(ct);
         var contexto = await ContextoGeralAsync(incluirTextoLivre: false, ct) ?? "A pessoa ainda não respondeu o diagnóstico.";
         if (!string.IsNullOrWhiteSpace(sobre))
             contexto += $"\n\nA pergunta é sobre: {ValidacaoIA.Cortar(sobre, 200)}";
@@ -153,6 +173,7 @@ public sealed class ServicoIA(
     /// <summary>Gera agora a análise do mês informado (ou do último mês completo) do usuário logado.</summary>
     public async Task<AnaliseMensal?> GerarAnaliseAsync(string? mes, CancellationToken ct)
     {
+        await GarantirQueUsuarioQuerIAAsync(ct);
         mes ??= MesAnterior();
         var contexto = await ContextoDaAnaliseAsync(mes, ct);
         if (contexto is null) return null;

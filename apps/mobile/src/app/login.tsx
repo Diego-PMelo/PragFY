@@ -10,6 +10,7 @@ import { useConfig } from '@/api/consultas';
 import { Aviso, Botao, Campo, Tela, Titulo } from '@/componentes/ui';
 import { useSessao } from '@/sessao/sessao';
 import { useCores } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 
 const esquema = z.object({
   email: z.email('Informe um e-mail válido.'),
@@ -42,7 +43,7 @@ export default function Login() {
 
   return (
     <Tela>
-      <Text style={{ fontSize: 34, fontWeight: '800', color: cores.texto, marginTop: 24 }}>
+      <Text style={{ fontSize: 36, letterSpacing: -0.8, ...fonte('800'), color: cores.texto, marginTop: 32 }}>
         Prag<Text style={{ color: cores.destaque }}>Fy</Text>
       </Text>
       <Titulo sub="Entre para ver como está o seu mês.">Bem-vindo de volta</Titulo>

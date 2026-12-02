@@ -45,3 +45,12 @@ export function dataHora(iso: string | null | undefined): string {
   const d = new Date(iso);
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
+
+const DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/** "2026-11-20" → "sexta-feira, 20 de nov." (para agrupar o extrato por dia). */
+export function diaPorExtenso(data: string): string {
+  const [a, m, d] = data.slice(0, 10).split('-').map(Number);
+  const dia = new Date(a, m - 1, d);
+  return `${DIAS[dia.getDay()]}, ${d} de ${MESES[m - 1].slice(0, 3)}.`;
+}

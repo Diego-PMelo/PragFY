@@ -5,3 +5,11 @@
 export function usePush() {}
 
 export async function removerDispositivo() {}
+
+export function pushDisponivel(): boolean {
+  return false;
+}
+
+export async function ligarPush(): Promise<boolean> {
+  return false;
+}

@@ -499,6 +499,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/eu/preferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Liga ou desliga a IA e as notificações no celular (só os campos enviados mudam) */
+        put: operations["AtualizarPreferencias"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/eu/apagar": {
         parameters: {
             query?: never;
@@ -983,6 +1000,10 @@ export interface components {
         AtualizarEuRequisicao: {
             nome: null | string;
         };
+        AtualizarPreferenciasRequisicao: {
+            iaAtivada?: null | boolean;
+            notificacoesAtivadas?: null | boolean;
+        };
         CadastrarConexaoRequisicao: {
             itemId: string;
         };
@@ -1152,6 +1173,7 @@ export interface components {
             id: string;
             email: string;
             nome: null | string;
+            preferencias: components["schemas"]["Preferencias"];
         };
         ExtratoResposta: {
             mes: string;
@@ -1325,6 +1347,10 @@ export interface components {
             dividas: null | components["schemas"]["PlanoDividasResposta"];
             reserva: null | components["schemas"]["PlanoReserva"];
             carteira: null | components["schemas"]["PlanoCarteira"];
+        };
+        Preferencias: {
+            iaAtivada: boolean;
+            notificacoesAtivadas: boolean;
         };
         PreferenciasRequisicao: {
             estrategia: components["schemas"]["EstrategiaQuitacao"];
@@ -1657,6 +1683,28 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    AtualizarPreferencias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AtualizarPreferenciasRequisicao"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2249,6 +2297,15 @@ export interface operations {
                     "application/json": components["schemas"]["LeituraResposta"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -2314,6 +2371,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EconomiasResposta"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */
@@ -2405,6 +2471,15 @@ export interface operations {
                     "application/json": components["schemas"]["SugestoesResposta"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Unprocessable Entity */
             422: {
                 headers: {
@@ -2454,6 +2529,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unprocessable Entity */
@@ -2525,6 +2609,15 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Not Found */

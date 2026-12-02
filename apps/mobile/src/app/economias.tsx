@@ -1,13 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 
 import { api, detalheDoProblema } from '@/api/client';
-import { useCategorias, useConfig, useEconomias } from '@/api/consultas';
+import { useCategorias, useEconomias, useIA } from '@/api/consultas';
 import { AvisoIaDesligada, SeloIA } from '@/componentes/ia';
-import { Aviso, Botao, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { Cabecalho } from '@/componentes/blocos';
+import { Aviso, Botao, Carregando, Cartao, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 import { formatarReais } from '@/util/dinheiro';
 
 const DIFICULDADE = { Facil: 'Fácil', Medio: 'Médio', Dificil: 'Difícil' } as Record<string, string>;
@@ -16,7 +17,7 @@ const DIFICULDADE = { Facil: 'Fácil', Medio: 'Médio', Dificil: 'Difícil' } as
 export default function EconomiasTela() {
   const cores = useCores();
   const qc = useQueryClient();
-  const config = useConfig();
+  const ia = useIA();
   const economias = useEconomias();
   const { indice } = useCategorias();
   const [gerando, setGerando] = useState(false);
@@ -45,14 +46,12 @@ export default function EconomiasTela() {
     <Tela
       rodape={
         <>
-          {config.data?.iaConfigurada ? (
+          {ia.ligada ? (
             <Botao titulo={e?.sugestoes.length ? 'Pedir novas sugestões' : 'Pedir sugestões à IA'} tipo={e?.sugestoes.length ? 'secundario' : 'principal'} carregando={gerando} onPress={gerar} />
           ) : null}
-          <Botao titulo="Voltar" tipo="secundario" onPress={() => router.back()} />
         </>
       }>
-      <SeloIA />
-      <Titulo sub="Sem mexer no essencial. Marque o que você quer tentar: o valor entra no seu plano.">Onde dá para economizar</Titulo>
+      <Cabecalho voltar titulo="Onde dá para economizar" sub="Sem mexer no essencial. Marque o que você quer tentar: o valor entra no seu plano." direita={<SeloIA />} />
       <AvisoIaDesligada />
       {erro ? <Aviso>{erro}</Aviso> : null}
       {gerando ? <Texto fraco>A IA está olhando seus gastos dos últimos meses…</Texto> : null}
@@ -60,7 +59,7 @@ export default function EconomiasTela() {
       {e && e.sugestoes.length > 0 ? (
         <Cartao cor={cores.verde}>
           <Texto fraco>Você escolheu economizar</Texto>
-          <Text style={{ color: cores.texto, fontSize: 26, fontWeight: '800' }}>{formatarReais(e.totalEscolhido)} por mês</Text>
+          <Text style={{ ...fonte(), color: cores.texto, fontSize: 26, ...fonte('800') }}>{formatarReais(e.totalEscolhido)} por mês</Text>
         </Cartao>
       ) : null}
 
@@ -69,7 +68,7 @@ export default function EconomiasTela() {
         return (
           <Cartao key={s.id} cor={categoria?.cor}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-              <Text style={{ color: cores.texto, fontWeight: '700', flexShrink: 1 }}>{s.titulo}</Text>
+              <Text style={{ ...fonte(), color: cores.texto, ...fonte('700'), flexShrink: 1 }}>{s.titulo}</Text>
               <Switch value={s.escolhida} onValueChange={(v) => escolher(s.id, v)} />
             </View>
             <Texto fraco>{s.detalhe}</Texto>
@@ -86,7 +85,7 @@ export default function EconomiasTela() {
         );
       })}
 
-      {e && e.sugestoes.length === 0 && !gerando && config.data?.iaConfigurada ? (
+      {e && e.sugestoes.length === 0 && !gerando && ia.ligada ? (
         <Texto fraco>Ainda sem sugestões. A IA precisa dos gastos de pelo menos um mês completo das contas conectadas.</Texto>
       ) : null}
     </Tela>

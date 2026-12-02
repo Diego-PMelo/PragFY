@@ -3,9 +3,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { useRenegociacao } from '@/api/consultas';
-import { Aviso, Botao, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { useIA, useRenegociacao } from '@/api/consultas';
+import { AvisoPendente, Cabecalho, CartaoDestaque, ItemAcao, Secao } from '@/componentes/blocos';
+import { Aviso, Botao, Carregando, Cartao, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
+import { fonte } from '@/tema/tipografia';
 import { porcento } from '@/util/datas';
 import { formatarReais } from '@/util/dinheiro';
 
@@ -16,20 +18,29 @@ const PASSOS = [
   ['Seus direitos', 'O rotativo só pode durar até a fatura seguinte. Juros do rotativo e do parcelamento não passam de 100% da dívida original. Cheque especial: no máximo 8% ao mês.'],
 ] as const;
 
+const ICONES_PASSOS = ['location-outline', 'swap-horizontal-outline', 'help-circle-outline', 'shield-checkmark-outline'] as const;
+
 export default function Renegociar() {
   const cores = useCores();
   const { id } = useLocalSearchParams<{ id: string }>();
   const r = useRenegociacao(id);
+  const ia = useIA();
   const [copiado, setCopiado] = useState(false);
 
   if (r.isPending) return <Carregando />;
-  if (r.isError) return <Tela><Aviso>Não foi possível simular: {r.error.message}</Aviso></Tela>;
+  if (r.isError)
+    return (
+      <Tela>
+        <Cabecalho voltar titulo="Como renegociar" />
+        <Aviso>Não foi possível simular: {r.error.message}</Aviso>
+      </Tela>
+    );
   const x = r.data;
   const melhor = x.alternativas[0];
 
   return (
-    <Tela rodape={<Botao titulo="Voltar" tipo="secundario" onPress={() => router.back()} />}>
-      <Titulo sub={`${x.divida.nome} · ${formatarReais(x.divida.saldo)}`}>Como renegociar</Titulo>
+    <Tela>
+      <Cabecalho voltar titulo="Como renegociar" sub={`${x.divida.nome} · ${formatarReais(x.divida.saldo)}`} />
 
       <Cartao>
         <Linha rotulo="Sua taxa" valor={`${porcento(x.divida.taxaMensal)} ao mês${x.divida.taxaEstimada ? ' (estimada)' : ''}`} cor={cores.vermelho} />
@@ -43,23 +54,20 @@ export default function Renegociar() {
       </Cartao>
 
       {melhor ? (
-        <Cartao cor={cores.verde}>
-          <Texto fraco>Acordo que cabe no plano</Texto>
-          <Text style={{ color: cores.texto, fontSize: 26, fontWeight: '800' }}>
-            {melhor.parcelas}× {formatarReais(melhor.valorParcela)}
-          </Text>
-          <Texto fraco>
-            {melhor.nome}: juros de ~{porcento(melhor.taxaMensal)} em vez de ~{porcento(x.divida.taxaMensal)}. Na taxa atual, seriam {melhor.parcelas}× {formatarReais(x.parcelaNaTaxaAtual)}
-            {x.economiaComAMelhor ? `: ${formatarReais(x.economiaComAMelhor)} a menos no total.` : '.'}
-          </Texto>
-        </Cartao>
+        <CartaoDestaque
+          degrade="verde"
+          rotulo="Acordo que cabe no plano"
+          valor={`${melhor.parcelas}× ${formatarReais(melhor.valorParcela)}`}
+          nota={`${melhor.nome}: juros de ~${porcento(melhor.taxaMensal)} em vez de ~${porcento(x.divida.taxaMensal)}. Na taxa atual, seriam ${melhor.parcelas}× ${formatarReais(x.parcelaNaTaxaAtual)}${x.economiaComAMelhor ? `: ${formatarReais(x.economiaComAMelhor)} a menos no total.` : '.'}`}
+        />
       ) : null}
 
+      <Secao titulo="Opções para pedir" />
       {x.alternativas.map((a) => (
         <Cartao key={a.nome}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={{ color: cores.texto, fontWeight: '700', flexShrink: 1 }}>{a.nome}</Text>
-            <Text style={{ color: cores.texto2 }}>~{porcento(a.taxaMensal)} a.m.</Text>
+            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700'), flexShrink: 1 }}>{a.nome}</Text>
+            <Text style={{ ...fonte(), color: cores.texto2 }}>~{porcento(a.taxaMensal)} a.m.</Text>
           </View>
           <Texto fraco>{a.comoPedir}</Texto>
           <Texto fraco>
@@ -68,15 +76,13 @@ export default function Renegociar() {
         </Cartao>
       ))}
 
-      {PASSOS.map(([titulo, texto]) => (
-        <Cartao key={titulo}>
-          <Text style={{ color: cores.texto, fontWeight: '700' }}>{titulo}</Text>
-          <Texto fraco>{texto}</Texto>
-        </Cartao>
+      <Secao titulo="Passo a passo" />
+      {PASSOS.map(([titulo, texto], i) => (
+        <ItemAcao key={titulo} icone={ICONES_PASSOS[i]} tom="azul" titulo={titulo} texto={texto} />
       ))}
 
       <Cartao>
-        <Text style={{ color: cores.texto, fontWeight: '700' }}>Mensagem pronta</Text>
+        <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Mensagem pronta</Text>
         <Texto>{x.mensagem}</Texto>
         <Botao
           titulo={copiado ? 'Copiada!' : 'Copiar mensagem'}
@@ -88,13 +94,23 @@ export default function Renegociar() {
         />
       </Cartao>
 
-      <Botao
-        titulo="✦ Pergunte à IA sobre esta dívida"
-        tipo="secundario"
-        onPress={() => router.push({ pathname: '/perguntar', params: { sobre: `${x.divida.nome}, ~${porcento(x.divida.taxaMensal)} ao mês` } })}
-      />
+      {ia.ligada ? (
+        <ItemAcao
+          ia
+          icone="chatbubbles-outline"
+          tom="violeta"
+          titulo="Pergunte à IA sobre esta dívida"
+          texto="Tire dúvidas antes de falar com o banco"
+          onPress={() => router.push({ pathname: '/perguntar', params: { sobre: `${x.divida.nome}, ~${porcento(x.divida.taxaMensal)} ao mês` } })}
+        />
+      ) : null}
 
-      <Aviso>Cuidado com golpes: ninguém &quot;limpa seu nome&quot; cobrando taxa antes. Só pague boletos de acordo gerados no canal oficial do banco.</Aviso>
+      <AvisoPendente
+        tom="vermelho"
+        icone="shield-checkmark-outline"
+        titulo="Cuidado com golpes"
+        texto="Ninguém “limpa seu nome” cobrando taxa antes. Só pague boletos de acordo gerados no canal oficial do banco."
+      />
     </Tela>
   );
 }
@@ -103,8 +119,8 @@ function Linha({ rotulo, valor, cor }: { rotulo: string; valor: string; cor?: st
   const cores = useCores();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
-      <Text style={{ color: cores.texto2, fontSize: 14, flexShrink: 1 }}>{rotulo}</Text>
-      <Text style={{ color: cor ?? cores.texto, fontSize: 14, fontWeight: '700' }}>{valor}</Text>
+      <Text style={{ ...fonte(), color: cores.texto2, fontSize: 14, flexShrink: 1 }}>{rotulo}</Text>
+      <Text style={{ ...fonte(), color: cor ?? cores.texto, fontSize: 14, ...fonte('700') }}>{valor}</Text>
     </View>
   );
 }
