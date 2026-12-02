@@ -49,7 +49,21 @@ public static class CatalogoCategorias
         D("tarifas",     "Tarifas bancárias",   CustoDinheiro, "#f87171", "bi-bank", 31),
         D("apostas",     "Apostas",             Risco,         "#be185d", "bi-dice-5", 40),
         D("parcelas",    "Parcelas de dívidas", Divida,        "#7c3aed", "bi-credit-card", 50),
+
+        // Transferências: não são receita nem despesa
+        T(EntreContas,    "Entre suas contas",          "#64748b", "bi-arrow-left-right", 60),
+        T(FaturaCartao,   "Pagamento da fatura",        "#64748b", "bi-credit-card-2-back", 61),
+        T(Investimentos,  "Aplicações e resgates",      "#64748b", "bi-safe", 62),
     ];
+
+    public const string EntreContas = "entre-contas";
+    public const string FaturaCartao = "fatura-cartao";
+    public const string Investimentos = "investimentos";
+
+    public static Categoria? Obter(string id) => Categorias.FirstOrDefault(c => c.Id == id);
+
+    private static Categoria T(string id, string nome, string cor, string icone, int ordem) =>
+        new() { Id = id, Nome = nome, Tipo = TipoMovimento.Transferencia, Cor = cor, Icone = icone, Ordem = ordem };
 
     private static Grupo G(string id, string nome, string cor, string descricao, int ordem) =>
         new() { Id = id, Nome = nome, Cor = cor, Descricao = descricao, Ordem = ordem };

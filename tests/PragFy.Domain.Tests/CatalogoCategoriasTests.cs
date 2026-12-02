@@ -31,11 +31,19 @@ public class CatalogoCategoriasTests
     }
 
     [Fact]
-    public void Receitas_nao_tem_grupo()
+    public void Receitas_e_transferencias_nao_tem_grupo()
     {
         Assert.All(
-            Categorias.Where(c => c.Tipo == TipoMovimento.Receita),
+            Categorias.Where(c => c.Tipo is TipoMovimento.Receita or TipoMovimento.Transferencia),
             c => Assert.Null(c.GrupoId));
+    }
+
+    [Fact]
+    public void Pagamento_de_fatura_e_transferencia_entre_contas_nao_sao_gasto()
+    {
+        Assert.Equal(TipoMovimento.Transferencia, CatalogoCategorias.Obter(CatalogoCategorias.FaturaCartao)!.Tipo);
+        Assert.Equal(TipoMovimento.Transferencia, CatalogoCategorias.Obter(CatalogoCategorias.EntreContas)!.Tipo);
+        Assert.Equal(TipoMovimento.Transferencia, CatalogoCategorias.Obter(CatalogoCategorias.Investimentos)!.Tipo);
     }
 
     [Fact]

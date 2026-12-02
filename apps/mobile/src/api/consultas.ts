@@ -1,8 +1,20 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 
 import { useSessao } from '@/sessao/sessao';
 
-import { api, type Config, type Diagnostico, type Eu, type OpcoesDiagnostico } from './client';
+import {
+  api,
+  type Catalogo,
+  type CategoriaInfo,
+  type Conexao,
+  type Config,
+  type Diagnostico,
+  type Eu,
+  type Extrato,
+  type Notificacao,
+  type OpcoesDiagnostico,
+  type Transacao,
+} from './client';
 
 async function exigir<T>(promessa: Promise<{ data?: T; response: Response }>): Promise<T> {
   const { data, response } = await promessa;
@@ -15,7 +27,60 @@ export const chaves = {
   eu: ['eu'] as const,
   diagnostico: ['diagnostico'] as const,
   opcoes: ['diagnostico', 'opcoes'] as const,
+  categorias: ['categorias'] as const,
+  conexoes: ['conexoes'] as const,
+  extrato: (mes: string) => ['extrato', mes] as const,
+  pendentes: ['pendentes'] as const,
+  notificacoes: ['notificacoes'] as const,
 };
+
+/** Recarrega tudo o que muda quando chegam dados do banco ou uma transação é classificada. */
+export async function recarregarDadosBancarios(qc: QueryClient) {
+  await Promise.all(['conexoes', 'extrato', 'pendentes', 'notificacoes'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+}
+
+function useLogado() {
+  return useSessao((s) => !!s.tokens);
+}
+
+/** Catálogo de categorias e um índice por id (nome, cor). */
+export function useCategorias() {
+  const consulta = useQuery({
+    queryKey: chaves.categorias,
+    staleTime: Infinity,
+    queryFn: (): Promise<Catalogo> => exigir(api.GET('/api/categorias')),
+  });
+  const indice = new Map<string, CategoriaInfo>();
+  consulta.data?.receitas.forEach((c) => indice.set(c.id, c));
+  consulta.data?.grupos.forEach((g) => g.categorias.forEach((c) => indice.set(c.id, c)));
+  consulta.data?.transferencias.forEach((c) => indice.set(c.id, c));
+  return { ...consulta, indice };
+}
+
+export function useConexoes() {
+  return useQuery({ queryKey: chaves.conexoes, enabled: useLogado(), queryFn: (): Promise<Conexao[]> => exigir(api.GET('/api/conexoes')) });
+}
+
+/** Mês no formato AAAA-MM. */
+export function useExtrato(mes: string) {
+  return useQuery({
+    queryKey: chaves.extrato(mes),
+    enabled: useLogado(),
+    queryFn: (): Promise<Extrato> => exigir(api.GET('/api/transacoes', { params: { query: { mes } } })),
+  });
+}
+
+export function usePendentes() {
+  return useQuery({ queryKey: chaves.pendentes, enabled: useLogado(), queryFn: (): Promise<Transacao[]> => exigir(api.GET('/api/transacoes/pendentes')) });
+}
+
+export function useNotificacoes() {
+  return useQuery({
+    queryKey: chaves.notificacoes,
+    enabled: useLogado(),
+    queryFn: (): Promise<Notificacao[]> => exigir(api.GET('/api/notificacoes')),
+  });
+}
 
 /** Edição em execução e funcionalidades ligadas. */
 export function useConfig() {

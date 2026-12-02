@@ -517,6 +517,175 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conexoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bancos conectados */
+        get: operations["ListarConexoes"];
+        put?: never;
+        /** Cadastra um item do Meu Pluggy pelo itemId e já sincroniza (edição Pessoal) */
+        post: operations["CadastrarConexao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conexoes/{id}/sincronizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sincroniza agora */
+        post: operations["SincronizarConexao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conexoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a conexão e os dados que vieram dela */
+        delete: operations["RemoverConexao"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/contas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListarContas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transações e resumo de um mês (?mes=2026-11) */
+        get: operations["ObterExtrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transacoes/pendentes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transações sem categoria ("A classificar") */
+        get: operations["ListarPendentes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transacoes/{id}/categoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Define a categoria; com "lembrar", vale para as próximas com a mesma descrição */
+        put: operations["ClassificarTransacao"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dividas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dívidas encontradas pelo Open Finance */
+        get: operations["ListarDividas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notificacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Últimos 30 avisos, os não lidos primeiro */
+        get: operations["ListarNotificacoes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notificacoes/{id}/lida": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MarcarNotificacaoLida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -531,9 +700,13 @@ export interface components {
         AtualizarEuRequisicao: {
             nome: null | string;
         };
+        CadastrarConexaoRequisicao: {
+            itemId: string;
+        };
         CatalogoResposta: {
             receitas: components["schemas"]["CategoriaResposta"][];
             grupos: components["schemas"]["GrupoResposta"][];
+            transferencias: components["schemas"]["CategoriaResposta"][];
         };
         CategoriaResposta: {
             id: string;
@@ -541,10 +714,50 @@ export interface components {
             cor: string;
             icone: string;
         };
+        ClassificacaoResposta: {
+            transacao: components["schemas"]["TransacaoResposta"];
+            /** Format: int32 */
+            outrasClassificadas: number | string;
+        };
+        ClassificarRequisicao: {
+            categoriaId: string;
+            lembrar: boolean;
+        };
+        ConexaoResposta: {
+            /** Format: uuid */
+            id: string;
+            itemId: string;
+            banco: string;
+            corBanco: null | string;
+            status: string;
+            /** Format: date-time */
+            sincronizadoEm: null | string;
+            /** Format: date-time */
+            autorizacaoExpiraEm: null | string;
+            autorizacaoVencendo: boolean;
+            erro: null | string;
+            /** Format: int32 */
+            contas: number | string;
+        };
         ConfigResposta: {
             edicao: components["schemas"]["Edicao"];
             precisaCriarConta: boolean;
+            openFinanceConfigurado: boolean;
             funcionalidades: components["schemas"]["FuncionalidadesResposta"];
+        };
+        ContaResposta: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conexaoId: string;
+            banco: string;
+            tipo: components["schemas"]["TipoConta"];
+            nome: string;
+            numero: null | string;
+            /** Format: double */
+            saldo: number | string;
+            /** Format: double */
+            limiteCredito: null | number | string;
         };
         DiagnosticoResposta: {
             vinculo: string;
@@ -566,11 +779,41 @@ export interface components {
             atualizadoEm: string;
         };
         /** @enum {unknown} */
+        Direcao: "Entrada" | "Saida";
+        DividaResposta: {
+            /** Format: uuid */
+            id: string;
+            banco: string;
+            tipo: components["schemas"]["TipoDivida"];
+            nome: string;
+            /** Format: double */
+            saldo: number | string;
+            /** Format: double */
+            taxaMensal: null | number | string;
+            /** Format: int32 */
+            parcelasRestantes: null | number | string;
+            /** Format: date-time */
+            atualizadaEm: string;
+        };
+        /** @enum {unknown} */
         Edicao: "Pessoal" | "Comercial";
         EuResposta: {
             id: string;
             email: string;
             nome: null | string;
+        };
+        ExtratoResposta: {
+            mes: string;
+            /** Format: double */
+            entradas: number | string;
+            /** Format: double */
+            saidas: number | string;
+            /** Format: double */
+            resultado: number | string;
+            /** Format: int32 */
+            pendentes: number | string;
+            saidasPorCategoria: components["schemas"]["TotalPorCategoria"][];
+            transacoes: components["schemas"]["TransacaoResposta"][];
         };
         ForgotPasswordRequest: {
             email: string;
@@ -612,6 +855,17 @@ export interface components {
             twoFactorCode?: null | string;
             twoFactorRecoveryCode?: null | string;
         };
+        NotificacaoResposta: {
+            /** Format: uuid */
+            id: string;
+            tipo: string;
+            titulo: string;
+            texto: string;
+            link: null | string;
+            /** Format: date-time */
+            criadaEm: string;
+            lida: boolean;
+        };
         Opcao: {
             id: string;
             rotulo: string;
@@ -628,6 +882,16 @@ export interface components {
             experiencia: components["schemas"]["Opcao"][];
             /** Format: int32 */
             tamanhoMaximoTextoLivre: number | string;
+        };
+        /** @enum {unknown} */
+        OrigemCategoria: "Agregador" | "Regra" | "Usuario" | null;
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number | string;
+            detail?: null | string;
+            instance?: null | string;
         };
         RefreshRequest: {
             refreshToken: string;
@@ -660,6 +924,41 @@ export interface components {
             /** Format: double */
             reservaAtual: null | number | string;
             textoLivre: null | string;
+        };
+        SincronizacaoResposta: {
+            conexao: components["schemas"]["ConexaoResposta"];
+            /** Format: int32 */
+            transacoesNovas: number | string;
+            /** Format: int32 */
+            pendentes: number | string;
+            /** Format: int32 */
+            dividas: number | string;
+        };
+        /** @enum {unknown} */
+        TipoConta: "Corrente" | "Poupanca" | "Cartao";
+        /** @enum {unknown} */
+        TipoDivida: "CartaoRotativo" | "ChequeEspecial" | "Emprestimo" | "Financiamento" | "Outra";
+        TotalPorCategoria: {
+            categoriaId: string;
+            /** Format: double */
+            total: number | string;
+        };
+        TransacaoResposta: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            contaId: string;
+            conta: string;
+            /** Format: date */
+            data: string;
+            descricao: string;
+            /** Format: double */
+            valor: number | string;
+            direcao: components["schemas"]["Direcao"];
+            categoriaId: null | string;
+            origemCategoria: null | components["schemas"]["OrigemCategoria"];
+            categoriaAgregador: null | string;
+            confirmada: boolean;
         };
         TwoFactorRequest: {
             enable?: null | boolean;
@@ -877,6 +1176,304 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    ListarConexoes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConexaoResposta"][];
+                };
+            };
+        };
+    };
+    CadastrarConexao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CadastrarConexaoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SincronizacaoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SincronizarConexao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SincronizacaoResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RemoverConexao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListarContas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaResposta"][];
+                };
+            };
+        };
+    };
+    ObterExtrato: {
+        parameters: {
+            query?: {
+                mes?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtratoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ListarPendentes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransacaoResposta"][];
+                };
+            };
+        };
+    };
+    ClassificarTransacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClassificarRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificacaoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ListarDividas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DividaResposta"][];
+                };
+            };
+        };
+    };
+    ListarNotificacoes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificacaoResposta"][];
+                };
+            };
+        };
+    };
+    MarcarNotificacaoLida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

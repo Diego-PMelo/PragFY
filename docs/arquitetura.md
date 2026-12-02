@@ -112,7 +112,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
   Essas regras hoje estão em JavaScript no protótipo (`prototipo/js/screens.js` e `prototipo/js/data.js`) e vão para cá com testes.
 - **`PragFy.Infrastructure`:**
   - `PragFyDbContext` (EF Core + Npgsql) e as migrations;
-  - cliente da Pluggy, com o SDK oficial `Pluggy.SDK`, atrás de `IOpenFinanceProvider`:
+  - cliente HTTP da Pluggy (`ClientePluggy`), escrito a partir do [OpenAPI oficial](https://docs.pluggy.ai/openapi/pluggy-api.json), atrás de `IOpenFinanceProvider`. Foi preferido ao `Pluggy.SDK` porque a API usada é pequena e o SDK não documenta a renovação da API key nem as transações v2 com cursor:
     - `MeuPluggyProvider` na edição Pessoal;
     - mais tarde, `PluggyConnectProvider` na Comercial;
     - a escolha é feita na inicialização, pela configuração `Edicao`;
@@ -198,14 +198,18 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 ## Categorização
 
-Toda transação passa pelas etapas abaixo, em ordem, até ter uma categoria:
+Toda transação passa pelas etapas abaixo, em ordem, até ter uma categoria (`Categorizador`, no domínio):
 
-1. **Categoria da Pluggy**, convertida para a categoria do PragFy por uma tabela de mapeamento.
-2. **Regras do usuário**, criadas com "lembrar para as próximas".
+1. **Regras do usuário**, criadas com "lembrar para as próximas". Vêm primeiro porque o usuário sabe mais que o banco. A chave é a descrição normalizada (sem números, acentos e caixa): "PIX RECEBIDO J SILVA 21/11" e "Pix recebido J Silva 05/12" casam com a mesma regra.
+2. **Categoria da Pluggy**, convertida pela descrição (`MapeamentoCategoriaAgregador`). Só o que é inequívoco: "Transfers" genérico (um Pix de terceiros pode ser bico, venda ou presente) e "Shopping" ficam pendentes. A categoria original fica gravada em cada transação, para ajustar o mapeamento com os dados reais.
 3. **Sobrou sem categoria:**
-   - a IA sugere uma categoria e explica o porquê;
-   - a transação fica `pendente`;
-   - o usuário recebe um push, por exemplo: "Chegou um Pix de R$ 150. O que é essa entrada?".
+   - a transação fica pendente (`categoria_id` nulo) e aparece em "A classificar";
+   - o usuário recebe um aviso, por exemplo: "3 transações para classificar". Hoje o aviso aparece dentro do app; o push no celular entra com o build do EAS (Marco 6);
+   - a IA passa a sugerir a categoria e o porquê no Marco 5.
+
+**Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e aplicação ou resgate têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes.
+
+Ao classificar, a categoria precisa combinar com o sentido: entrada só pode ser receita ou transferência, e saída só pode ser despesa ou transferência. A escolha do usuário nunca é sobrescrita por uma nova sincronização.
 
 A IA só sugere. A categoria final é sempre do usuário ou de uma regra que ele mesmo criou.
 
@@ -267,7 +271,11 @@ dotnet test                                  # testes
    - onboarding e diagnóstico (formulário e texto livre).
    
    As estimativas de renda, custo de vida e reserva dão lugar aos dados do Open Finance no Marco 3.
-3. **Open Finance:** cliente da Pluggy com as credenciais do Meu Pluggy → cadastro dos `itemId` → sincronização diária → categorização → "A classificar" com push. Inclui a confirmação, com dados reais, de quais produtos o Meu Pluggy entrega.
+3. **Open Finance:** cliente da Pluggy com as credenciais do Meu Pluggy → cadastro dos `itemId` → sincronização (no cadastro, pelo botão e todo dia às 7h no Hangfire) → contas, transações, dívidas → categorização → "A classificar" com aviso no app.
+   - **Falta confirmar com dados reais:**
+     - quais produtos o Meu Pluggy entrega (faturas, empréstimos);
+     - os nomes das categorias da Pluggy no mapeamento;
+     - se o saldo do cartão é o melhor valor para o rotativo.
 4. **Regras do domínio:** fases, plano de dívidas, Renegociar (com os juros médios do Bacen), reserva em metas e carteira por proporção.
 5. **IA:** leitura do diagnóstico, economias, análise mensal e "Pergunte à IA".
 6. **Produção da edição Pessoal:** API no Azure com Key Vault, webhooks do Meu Pluggy, monitoramento e o app instalado no celular pelo EAS.

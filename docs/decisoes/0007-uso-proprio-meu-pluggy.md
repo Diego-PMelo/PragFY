@@ -9,7 +9,7 @@ A Pluggy oferece o **Meu Pluggy**, um app gratuito para pessoas físicas conecta
 
 ## Decisão
 - **Integração:** o back-end usa a API da Pluggy com as **credenciais pessoais** do dono (Client ID e Client Secret de uma aplicação no Dashboard da Pluggy), lendo os items criados pelo conector **MeuPluggy**.
-- **Cliente:** SDK oficial **`Pluggy.SDK`**, atrás de `IOpenFinanceProvider`.
+- **Cliente:** cliente HTTP próprio (`ClientePluggy`), escrito a partir do OpenAPI oficial da Pluggy, atrás de `IOpenFinanceProvider`. O `Pluggy.SDK` foi avaliado no Marco 3, mas não documenta a renovação da API key nem as transações v2 com cursor.
 - **Segredos:** as credenciais ficam no `dotnet user-secrets` no desenvolvimento e no Key Vault em produção.
 - **Conexões:** os bancos são conectados no meu.pluggy.ai, não dentro do app. Os `itemId` são cadastrados no PragFy, porque a API não lista os items de uma conta Meu Pluggy.
 - **Sincronização:** um job diário. Os webhooks entram quando a API tiver uma URL HTTPS pública.

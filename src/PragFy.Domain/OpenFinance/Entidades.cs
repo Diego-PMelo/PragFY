@@ -1,0 +1,260 @@
+using PragFy.Domain.Usuarios;
+
+namespace PragFy.Domain.OpenFinance;
+
+/// <summary>Um banco conectado. Na edição Pessoal, um item do Meu Pluggy cadastrado pelo usuário.</summary>
+public sealed class Conexao : IDadoDoUsuario
+{
+    public const string OrigemMeuPluggy = "meu-pluggy";
+    public const string OrigemPluggyConnect = "pluggy-connect";
+
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public string ItemId { get; private set; } = null!;
+    public string Origem { get; private set; } = null!;
+    public string Banco { get; private set; } = null!;
+    public string? CorBanco { get; private set; }
+    public string Status { get; private set; } = null!;
+    public string? StatusExecucao { get; private set; }
+    public DateTimeOffset? AtualizadoNoBancoEm { get; private set; }
+    public DateTimeOffset? AutorizacaoExpiraEm { get; private set; }
+    public DateTimeOffset? SincronizadoEm { get; private set; }
+    public string? ErroSincronizacao { get; private set; }
+    public DateTimeOffset CriadoEm { get; private set; }
+
+    private Conexao() { }
+
+    public static Conexao Criar(string usuarioId, ItemExterno item, string origem, DateTimeOffset agora)
+    {
+        var c = new Conexao { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, ItemId = item.Id, Origem = origem, CriadoEm = agora };
+        c.AtualizarItem(item);
+        return c;
+    }
+
+    public void AtualizarItem(ItemExterno item)
+    {
+        Banco = item.Banco;
+        CorBanco = item.CorBanco;
+        Status = item.Status;
+        StatusExecucao = item.StatusExecucao;
+        AtualizadoNoBancoEm = item.AtualizadoNoBancoEm;
+        AutorizacaoExpiraEm = item.AutorizacaoExpiraEm;
+    }
+
+    public void MarcarSincronizada(DateTimeOffset agora)
+    {
+        SincronizadoEm = agora;
+        ErroSincronizacao = null;
+    }
+
+    public void MarcarErro(string erro) => ErroSincronizacao = erro.Length > 500 ? erro[..500] : erro;
+
+    /// <summary>Autorização vence em até <paramref name="dias"/> dias (ou já venceu).</summary>
+    public bool AutorizacaoVencendo(DateTimeOffset agora, int dias = 30) =>
+        AutorizacaoExpiraEm is { } expira && expira - agora <= TimeSpan.FromDays(dias);
+}
+
+public sealed class Conta : IDadoDoUsuario
+{
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public Guid ConexaoId { get; private set; }
+    public string IdExterno { get; private set; } = null!;
+    public TipoConta Tipo { get; private set; }
+    public string Nome { get; private set; } = null!;
+    public string? Numero { get; private set; }
+    public decimal Saldo { get; private set; }
+    public decimal? LimiteCredito { get; private set; }
+    public decimal? ChequeEspecialUsado { get; private set; }
+    public DateTimeOffset AtualizadaEm { get; private set; }
+
+    private Conta() { }
+
+    public static Conta Criar(Conexao conexao, ContaExterna externa, DateTimeOffset agora)
+    {
+        var c = new Conta { Id = Guid.CreateVersion7(), UsuarioId = conexao.UsuarioId, ConexaoId = conexao.Id, IdExterno = externa.Id };
+        c.Atualizar(externa, agora);
+        return c;
+    }
+
+    public void Atualizar(ContaExterna e, DateTimeOffset agora)
+    {
+        Tipo = e.Tipo;
+        Nome = e.Nome;
+        Numero = e.Numero;
+        Saldo = e.Saldo;
+        LimiteCredito = e.LimiteCredito;
+        ChequeEspecialUsado = e.ChequeEspecialUsado;
+        AtualizadaEm = agora;
+    }
+}
+
+/// <summary>De onde veio a categoria de uma transação.</summary>
+public enum OrigemCategoria
+{
+    /// <summary>Mapeada da categoria do agregador.</summary>
+    Agregador = 1,
+
+    /// <summary>Regra "lembrar para as próximas" do usuário.</summary>
+    Regra = 2,
+
+    /// <summary>Escolhida pelo usuário.</summary>
+    Usuario = 3,
+}
+
+public sealed class Transacao : IDadoDoUsuario
+{
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public Guid ContaId { get; private set; }
+    public string IdExterno { get; private set; } = null!;
+    public DateOnly Data { get; private set; }
+    public string Descricao { get; private set; } = null!;
+    public string? DescricaoOriginal { get; private set; }
+    public decimal Valor { get; private set; }
+    public Direcao Direcao { get; private set; }
+    public bool Confirmada { get; private set; }
+
+    /// <summary>Categoria original do agregador, guardada para ajustar o mapeamento.</summary>
+    public string? CategoriaAgregador { get; private set; }
+    public string? CategoriaAgregadorId { get; private set; }
+
+    public string? CategoriaId { get; private set; }
+    public OrigemCategoria? OrigemCategoria { get; private set; }
+
+    /// <summary>Sem categoria: aparece em "A classificar".</summary>
+    public bool Pendente => CategoriaId is null;
+
+    public DateTimeOffset CriadaEm { get; private set; }
+    public DateTimeOffset AtualizadaEm { get; private set; }
+
+    private Transacao() { }
+
+    public static Transacao Criar(Conta conta, TransacaoExterna e, DateTimeOffset agora)
+    {
+        var t = new Transacao { Id = Guid.CreateVersion7(), UsuarioId = conta.UsuarioId, ContaId = conta.Id, IdExterno = e.Id, CriadaEm = agora };
+        t.Atualizar(e, agora);
+        return t;
+    }
+
+    public void Atualizar(TransacaoExterna e, DateTimeOffset agora)
+    {
+        Data = e.Data;
+        Descricao = e.Descricao;
+        DescricaoOriginal = e.DescricaoOriginal;
+        Valor = e.Valor;
+        Direcao = e.Direcao;
+        Confirmada = e.Confirmada;
+        CategoriaAgregador = e.CategoriaAgregador;
+        CategoriaAgregadorId = e.CategoriaAgregadorId;
+        ChaveDescricao = NormalizacaoDescricao.Chave(DescricaoOriginal ?? Descricao);
+        AtualizadaEm = agora;
+    }
+
+    /// <summary>Descrição normalizada, usada nas regras "lembrar para as próximas".</summary>
+    public string ChaveDescricao { get; private set; } = null!;
+
+    /// <summary>
+    /// Aplica a categoria do categorizador, sem sobrescrever o que o usuário decidiu.
+    /// </summary>
+    public void AplicarCategoriaAutomatica(string? categoriaId, OrigemCategoria? origem)
+    {
+        if (OrigemCategoria == Domain.OpenFinance.OrigemCategoria.Usuario) return;
+        CategoriaId = categoriaId;
+        OrigemCategoria = categoriaId is null ? null : origem;
+    }
+
+    public void ClassificarPeloUsuario(string categoriaId)
+    {
+        CategoriaId = categoriaId;
+        OrigemCategoria = Domain.OpenFinance.OrigemCategoria.Usuario;
+    }
+}
+
+/// <summary>"Lembrar para as próximas": descrição → categoria, por usuário e sentido.</summary>
+public sealed class RegraCategoria : IDadoDoUsuario
+{
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public string ChaveDescricao { get; private set; } = null!;
+    public Direcao Direcao { get; private set; }
+    public string CategoriaId { get; private set; } = null!;
+    public DateTimeOffset CriadaEm { get; private set; }
+
+    private RegraCategoria() { }
+
+    public static RegraCategoria Criar(string usuarioId, string chave, Direcao direcao, string categoriaId, DateTimeOffset agora) =>
+        new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, ChaveDescricao = chave, Direcao = direcao, CategoriaId = categoriaId, CriadaEm = agora };
+
+    public void Trocar(string categoriaId) => CategoriaId = categoriaId;
+}
+
+public enum TipoDivida
+{
+    CartaoRotativo = 1,
+    ChequeEspecial = 2,
+    Emprestimo = 3,
+    Financiamento = 4,
+    Outra = 5,
+}
+
+/// <summary>Dívida encontrada pelo Open Finance. O plano de quitação (Marco 4) parte daqui.</summary>
+public sealed class Divida : IDadoDoUsuario
+{
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public Guid ConexaoId { get; private set; }
+    public string IdExterno { get; private set; } = null!;
+    public TipoDivida Tipo { get; private set; }
+    public string Nome { get; private set; } = null!;
+    public decimal Saldo { get; private set; }
+
+    /// <summary>Juros ao mês como fração (0,13 = 13% a.m.). Nulo quando o banco não informa.</summary>
+    public decimal? TaxaMensal { get; private set; }
+    public int? ParcelasRestantes { get; private set; }
+    public DateTimeOffset AtualizadaEm { get; private set; }
+
+    private Divida() { }
+
+    public static Divida Criar(Conexao conexao, DividaEncontrada d, DateTimeOffset agora)
+    {
+        var x = new Divida { Id = Guid.CreateVersion7(), UsuarioId = conexao.UsuarioId, ConexaoId = conexao.Id, IdExterno = d.IdExterno };
+        x.Atualizar(d, agora);
+        return x;
+    }
+
+    public void Atualizar(DividaEncontrada d, DateTimeOffset agora)
+    {
+        Tipo = d.Tipo;
+        Nome = d.Nome;
+        Saldo = d.Saldo;
+        TaxaMensal = d.TaxaMensal;
+        ParcelasRestantes = d.ParcelasRestantes;
+        AtualizadaEm = agora;
+    }
+}
+
+public sealed class Notificacao : IDadoDoUsuario
+{
+    public const string TipoAClassificar = "a-classificar";
+    public const string TipoAutorizacaoVencendo = "autorizacao-vencendo";
+    public const string TipoErroConexao = "erro-conexao";
+
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public string Tipo { get; private set; } = null!;
+    public string Titulo { get; private set; } = null!;
+    public string Texto { get; private set; } = null!;
+
+    /// <summary>Rota do app que a notificação abre (ex.: /classificar).</summary>
+    public string? Link { get; private set; }
+    public DateTimeOffset CriadaEm { get; private set; }
+    public DateTimeOffset? LidaEm { get; private set; }
+
+    private Notificacao() { }
+
+    public static Notificacao Criar(string usuarioId, string tipo, string titulo, string texto, string? link, DateTimeOffset agora) =>
+        new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, Tipo = tipo, Titulo = titulo, Texto = texto, Link = link, CriadaEm = agora };
+
+    public void MarcarLida(DateTimeOffset agora) => LidaEm ??= agora;
+}

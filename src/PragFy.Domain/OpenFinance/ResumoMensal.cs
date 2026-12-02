@@ -1,0 +1,30 @@
+using PragFy.Domain.Categorias;
+
+namespace PragFy.Domain.OpenFinance;
+
+public sealed record TotalPorCategoria(string CategoriaId, decimal Total);
+
+public sealed record ResumoMensal(decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes, IReadOnlyList<TotalPorCategoria> SaidasPorCategoria);
+
+/// <summary>
+/// Resumo do mês. Transferências (fatura, entre contas, aplicações) ficam de fora para não contar
+/// o mesmo dinheiro duas vezes. Pendentes entram pelo sentido, até o usuário classificar.
+/// </summary>
+public static class CalculoResumoMensal
+{
+    public static ResumoMensal Calcular(IEnumerable<Transacao> transacoes)
+    {
+        var lista = transacoes.ToList();
+        var contam = lista.Where(t => t.CategoriaId is null || CatalogoCategorias.Obter(t.CategoriaId)?.Tipo != TipoMovimento.Transferencia).ToList();
+
+        var entradas = contam.Where(t => t.Direcao == Direcao.Entrada).Sum(t => t.Valor);
+        var saidas = contam.Where(t => t.Direcao == Direcao.Saida).Sum(t => t.Valor);
+        var porCategoria = contam.Where(t => t.Direcao == Direcao.Saida && t.CategoriaId is not null)
+            .GroupBy(t => t.CategoriaId!)
+            .Select(g => new TotalPorCategoria(g.Key, g.Sum(t => t.Valor)))
+            .OrderByDescending(x => x.Total)
+            .ToList();
+
+        return new ResumoMensal(entradas, saidas, entradas - saidas, lista.Count(t => t.Pendente), porCategoria);
+    }
+}

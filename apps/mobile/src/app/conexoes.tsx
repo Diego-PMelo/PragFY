@@ -1,0 +1,129 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { api, detalheDoProblema, errosDeValidacao, type Conexao } from '@/api/client';
+import { recarregarDadosBancarios, useConexoes, useConfig } from '@/api/consultas';
+import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { useCores } from '@/tema/cores';
+import { confirmar } from '@/util/confirmar';
+import { dataHora } from '@/util/datas';
+
+/** Edição Pessoal: os bancos são conectados no Meu Pluggy e o app só cadastra o itemId. */
+export default function Conexoes() {
+  const cores = useCores();
+  const config = useConfig();
+  const conexoes = useConexoes();
+  const qc = useQueryClient();
+  const [itemId, setItemId] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState<string | null>(null);
+
+  if (config.isPending || conexoes.isPending) return <Carregando />;
+
+  const conectar = async () => {
+    setErro(null);
+    setAviso(null);
+    setOcupado('novo');
+    const { data, error, response } = await api.POST('/api/conexoes', { body: { itemId: itemId.trim() } });
+    setOcupado(null);
+    if (!response.ok || !data) {
+      const campos = Object.values(errosDeValidacao(error)).flat();
+      setErro(campos[0] ?? detalheDoProblema(error) ?? `Não foi possível conectar (${response.status}).`);
+      return;
+    }
+    setItemId('');
+    setAviso(`${data.conexao.banco} conectado: ${data.transacoesNovas} transações, ${data.pendentes} para classificar.`);
+    await recarregarDadosBancarios(qc);
+  };
+
+  const sincronizar = async (c: Conexao) => {
+    setErro(null);
+    setAviso(null);
+    setOcupado(c.id);
+    const { data, error, response } = await api.POST('/api/conexoes/{id}/sincronizar', { params: { path: { id: c.id } } });
+    setOcupado(null);
+    if (!response.ok || !data) {
+      setErro(detalheDoProblema(error) ?? `Não foi possível sincronizar (${response.status}).`);
+    } else {
+      setAviso(`${c.banco}: ${data.transacoesNovas} transações novas.`);
+    }
+    await recarregarDadosBancarios(qc);
+  };
+
+  const remover = async (c: Conexao) => {
+    const ok = await confirmar(`Remover ${c.banco}?`, 'As contas, transações e dívidas que vieram deste banco serão apagadas do PragFy.', 'Remover');
+    if (!ok) return;
+    await api.DELETE('/api/conexoes/{id}', { params: { path: { id: c.id } } });
+    await recarregarDadosBancarios(qc);
+  };
+
+  return (
+    <Tela rodape={<Botao titulo="Voltar" tipo="secundario" onPress={() => router.back()} />}>
+      <Titulo sub="Seus bancos entram pelo Meu Pluggy, o app gratuito da Pluggy para uso pessoal.">Bancos conectados</Titulo>
+
+      {!config.data?.openFinanceConfigurado ? (
+        <Aviso>
+          A API ainda não tem as credenciais do Meu Pluggy. No computador, na pasta do PragFy, rode:{'\n\n'}
+          {'dotnet user-secrets set Pluggy:ClientId "SEU_CLIENT_ID" --project src/PragFy.Api\n'}
+          {'dotnet user-secrets set Pluggy:ClientSecret "SEU_CLIENT_SECRET" --project src/PragFy.Api\n\n'}
+          Depois reinicie a API.
+        </Aviso>
+      ) : null}
+
+      {conexoes.data?.length === 0 ? <Texto fraco>Nenhum banco conectado ainda.</Texto> : null}
+      {conexoes.data?.map((c) => (
+        <Cartao key={c.id} cor={c.corBanco ? `#${c.corBanco.replace('#', '')}` : cores.destaque}>
+          <Text style={{ fontSize: 17, fontWeight: '700', color: cores.texto }}>{c.banco}</Text>
+          <Texto fraco>
+            {Number(c.contas)} {Number(c.contas) === 1 ? 'conta' : 'contas'} · sincronizado {dataHora(c.sincronizadoEm)}
+          </Texto>
+          {c.autorizacaoExpiraEm ? (
+            <Text style={{ color: c.autorizacaoVencendo ? cores.ambar : cores.texto2, fontSize: 14 }}>
+              Autorização até {new Date(c.autorizacaoExpiraEm).toLocaleDateString('pt-BR')}
+              {c.autorizacaoVencendo ? ' · renove no Dashboard da Pluggy' : ''}
+            </Text>
+          ) : null}
+          {c.erro ? <Text style={{ color: cores.vermelho, fontSize: 14 }}>{c.erro}</Text> : null}
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 6 }}>
+            <View style={{ flex: 1 }}>
+              <Botao titulo="Sincronizar agora" tipo="secundario" carregando={ocupado === c.id} onPress={() => sincronizar(c)} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Botao titulo="Remover" tipo="secundario" onPress={() => remover(c)} />
+            </View>
+          </View>
+        </Cartao>
+      ))}
+
+      {aviso ? <Aviso tipo="info">{aviso}</Aviso> : null}
+      {erro ? <Aviso>{erro}</Aviso> : null}
+
+      <Cartao>
+        <Text style={{ fontSize: 16, fontWeight: '700', color: cores.texto }}>Conectar um banco</Text>
+        <Texto fraco>
+          1. No meu.pluggy.ai, conecte o banco pelo Open Finance.{'\n'}
+          2. No Dashboard da Pluggy, na página Demo da sua aplicação, clique em &quot;Connect Account&quot; → MeuPluggy.{'\n'}
+          3. Em &quot;Connected Items&quot;, copie o Item ID do banco e cole aqui.
+        </Texto>
+        <Campo
+          rotulo="Item ID"
+          placeholder="1a2b3c4d-..."
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={itemId}
+          onChangeText={setItemId}
+        />
+        <Botao
+          titulo="Conectar"
+          onPress={conectar}
+          carregando={ocupado === 'novo'}
+          desativado={!itemId.trim() || !config.data?.openFinanceConfigurado}
+        />
+        <Texto fraco>A primeira sincronização traz até 12 meses de transações. Depois, o PragFy atualiza sozinho todo dia às 7h.</Texto>
+      </Cartao>
+    </Tela>
+  );
+}

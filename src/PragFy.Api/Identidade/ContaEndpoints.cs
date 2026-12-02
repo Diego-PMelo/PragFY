@@ -7,10 +7,17 @@ using PragFy.Infrastructure.Identidade;
 
 namespace PragFy.Api.Identidade;
 
-/// <summary>Usuário da requisição, a partir do token. Usado pelo filtro por usuário do banco.</summary>
+/// <summary>
+/// Usuário da requisição, a partir do token. Usado pelo filtro por usuário do banco.
+/// Em tarefas de segundo plano (sem requisição), o job define o usuário explicitamente.
+/// </summary>
 public sealed class UsuarioAtual(IHttpContextAccessor http) : IUsuarioAtual
 {
-    public string? Id => http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+    private string? _definidoPelaTarefa;
+
+    public string? Id => _definidoPelaTarefa ?? http.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    public void DefinirParaTarefa(string usuarioId) => _definidoPelaTarefa = usuarioId;
 }
 
 public sealed record EuResposta(string Id, string Email, string? Nome);

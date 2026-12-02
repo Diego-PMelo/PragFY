@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using PragFy.Domain.Categorias;
 using PragFy.Domain.Diagnosticos;
+using PragFy.Domain.OpenFinance;
 using PragFy.Domain.Usuarios;
 using PragFy.Infrastructure.Identidade;
 
@@ -23,6 +24,12 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<Categoria> Categorias => Set<Categoria>();
     public DbSet<Diagnostico> Diagnosticos => Set<Diagnostico>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+    public DbSet<Conexao> Conexoes => Set<Conexao>();
+    public DbSet<Conta> Contas => Set<Conta>();
+    public DbSet<Transacao> Transacoes => Set<Transacao>();
+    public DbSet<RegraCategoria> RegrasCategoria => Set<RegraCategoria>();
+    public DbSet<Divida> Dividas => Set<Divida>();
+    public DbSet<Notificacao> Notificacoes => Set<Notificacao>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -59,7 +66,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.HasKey(c => c.Id);
             e.Property(c => c.Id).HasMaxLength(40);
             e.Property(c => c.Nome).HasMaxLength(80);
-            e.Property(c => c.Tipo).HasConversion<string>().HasMaxLength(10);
+            e.Property(c => c.Tipo).HasConversion<string>().HasMaxLength(15);
             e.Property(c => c.GrupoId).HasMaxLength(40);
             e.Property(c => c.Cor).HasMaxLength(7);
             e.Property(c => c.Icone).HasMaxLength(40);
@@ -82,8 +89,104 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(d => d.ReservaAtual).HasPrecision(14, 2);
         });
 
+        ConfigurarOpenFinance(modelBuilder);
+
         AplicarFiltroPorUsuario(modelBuilder);
         NomesEmSnakeCase.Aplicar(modelBuilder);
+    }
+
+    private static void ConfigurarOpenFinance(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Conexao>(e =>
+        {
+            e.ToTable("conexoes");
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => new { c.UsuarioId, c.ItemId }).IsUnique();
+            e.HasOne<Usuario>().WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.ItemId).HasMaxLength(64);
+            e.Property(c => c.Origem).HasMaxLength(20);
+            e.Property(c => c.Banco).HasMaxLength(120);
+            e.Property(c => c.CorBanco).HasMaxLength(16);
+            e.Property(c => c.Status).HasMaxLength(40);
+            e.Property(c => c.StatusExecucao).HasMaxLength(40);
+            e.Property(c => c.ErroSincronizacao).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<Conta>(e =>
+        {
+            e.ToTable("contas");
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => new { c.ConexaoId, c.IdExterno }).IsUnique();
+            e.HasIndex(c => c.UsuarioId);
+            e.HasOne<Conexao>().WithMany().HasForeignKey(c => c.ConexaoId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.IdExterno).HasMaxLength(64);
+            e.Property(c => c.Tipo).HasConversion<string>().HasMaxLength(20);
+            e.Property(c => c.Nome).HasMaxLength(120);
+            e.Property(c => c.Numero).HasMaxLength(40);
+            e.Property(c => c.Saldo).HasPrecision(14, 2);
+            e.Property(c => c.LimiteCredito).HasPrecision(14, 2);
+            e.Property(c => c.ChequeEspecialUsado).HasPrecision(14, 2);
+        });
+
+        modelBuilder.Entity<Transacao>(e =>
+        {
+            e.ToTable("transacoes");
+            e.HasKey(t => t.Id);
+            e.HasIndex(t => new { t.ContaId, t.IdExterno }).IsUnique();
+            e.HasIndex(t => new { t.UsuarioId, t.Data });
+            e.HasIndex(t => new { t.UsuarioId, t.ChaveDescricao });
+            e.HasOne<Conta>().WithMany().HasForeignKey(t => t.ContaId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Categoria>().WithMany().HasForeignKey(t => t.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(t => t.IdExterno).HasMaxLength(64);
+            e.Property(t => t.Descricao).HasMaxLength(300);
+            e.Property(t => t.DescricaoOriginal).HasMaxLength(300);
+            e.Property(t => t.ChaveDescricao).HasMaxLength(300);
+            e.Property(t => t.Valor).HasPrecision(14, 2);
+            e.Property(t => t.Direcao).HasConversion<string>().HasMaxLength(10);
+            e.Property(t => t.CategoriaAgregador).HasMaxLength(120);
+            e.Property(t => t.CategoriaAgregadorId).HasMaxLength(20);
+            e.Property(t => t.CategoriaId).HasMaxLength(40);
+            e.Property(t => t.OrigemCategoria).HasConversion<string>().HasMaxLength(12);
+            e.Ignore(t => t.Pendente);
+        });
+
+        modelBuilder.Entity<RegraCategoria>(e =>
+        {
+            e.ToTable("regras_categoria");
+            e.HasKey(r => r.Id);
+            e.HasIndex(r => new { r.UsuarioId, r.ChaveDescricao, r.Direcao }).IsUnique();
+            e.HasOne<Usuario>().WithMany().HasForeignKey(r => r.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Categoria>().WithMany().HasForeignKey(r => r.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            e.Property(r => r.ChaveDescricao).HasMaxLength(300);
+            e.Property(r => r.Direcao).HasConversion<string>().HasMaxLength(10);
+            e.Property(r => r.CategoriaId).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<Divida>(e =>
+        {
+            e.ToTable("dividas");
+            e.HasKey(d => d.Id);
+            e.HasIndex(d => new { d.ConexaoId, d.IdExterno }).IsUnique();
+            e.HasIndex(d => d.UsuarioId);
+            e.HasOne<Conexao>().WithMany().HasForeignKey(d => d.ConexaoId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(d => d.IdExterno).HasMaxLength(100);
+            e.Property(d => d.Tipo).HasConversion<string>().HasMaxLength(20);
+            e.Property(d => d.Nome).HasMaxLength(160);
+            e.Property(d => d.Saldo).HasPrecision(14, 2);
+            e.Property(d => d.TaxaMensal).HasPrecision(9, 6);
+        });
+
+        modelBuilder.Entity<Notificacao>(e =>
+        {
+            e.ToTable("notificacoes");
+            e.HasKey(n => n.Id);
+            e.HasIndex(n => new { n.UsuarioId, n.LidaEm });
+            e.HasOne<Usuario>().WithMany().HasForeignKey(n => n.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(n => n.Tipo).HasMaxLength(30);
+            e.Property(n => n.Titulo).HasMaxLength(120);
+            e.Property(n => n.Texto).HasMaxLength(300);
+            e.Property(n => n.Link).HasMaxLength(120);
+        });
     }
 
     /// <summary>Toda entidade <see cref="IDadoDoUsuario"/> só mostra as linhas do usuário logado.</summary>

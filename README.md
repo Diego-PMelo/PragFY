@@ -54,6 +54,27 @@ No terminal do Expo, a tecla `w` abre o app no navegador. Para abrir no celular,
 > - Se aparecer "a execução de scripts foi desabilitada neste sistema", use `npx.cmd` e `npm.cmd` no lugar de `npx` e `npm`.
 > - Se `npx` não for reconhecido logo depois de instalar o Node, abra um terminal novo.
 
+### Conectar os bancos (Meu Pluggy)
+
+A edição Pessoal lê os seus bancos pelo [Meu Pluggy](https://meu.pluggy.ai), que é gratuito para uso pessoal.
+
+1. No meu.pluggy.ai, conecte seus bancos pelo Open Finance.
+2. No [Dashboard da Pluggy](https://dashboard.pluggy.ai), crie uma aplicação e ative o conector **MeuPluggy** (Customization → Connectors).
+3. Na página **Demo** da aplicação, clique em "Connect Account", escolha **MeuPluggy** e entre com a sua conta.
+4. Grave as credenciais da aplicação na API. Elas ficam fora do Git:
+
+```powershell
+dotnet user-secrets set Pluggy:ClientId "SEU_CLIENT_ID" --project src/PragFy.Api
+```
+
+```powershell
+dotnet user-secrets set Pluggy:ClientSecret "SEU_CLIENT_SECRET" --project src/PragFy.Api
+```
+
+5. Reinicie a API. No app, em **Bancos conectados**, cole o Item ID de cada banco, que aparece em "Connected Items" na página Demo.
+
+A sincronização roda no cadastro, pelo botão "Sincronizar agora" e todos os dias às 7h. O painel dos jobs fica em http://localhost:5080/hangfire e só abre na própria máquina.
+
 Para rodar os testes:
 
 ```bash

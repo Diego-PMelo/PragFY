@@ -75,6 +75,18 @@ export type Diagnostico = S['DiagnosticoResposta'];
 export type RespostasDiagnostico = S['RespostasDiagnostico'];
 export type OpcoesDiagnostico = S['OpcoesDiagnosticoResposta'];
 export type Opcao = S['Opcao'];
+export type Catalogo = S['CatalogoResposta'];
+export type CategoriaInfo = S['CategoriaResposta'];
+export type Conexao = S['ConexaoResposta'];
+export type Extrato = S['ExtratoResposta'];
+export type Transacao = S['TransacaoResposta'];
+export type Notificacao = S['NotificacaoResposta'];
+export type Divida = S['DividaResposta'];
+
+/** Mensagem de um ProblemDetails da API (campo "detail"), quando houver. */
+export function detalheDoProblema(corpo: unknown): string | null {
+  return corpo && typeof corpo === 'object' && 'detail' in corpo && typeof corpo.detail === 'string' ? corpo.detail : null;
+}
 
 /** Erros de validação no formato ProblemDetails da API: { campo: [mensagens] }. */
 export function errosDeValidacao(corpo: unknown): Record<string, string[]> {

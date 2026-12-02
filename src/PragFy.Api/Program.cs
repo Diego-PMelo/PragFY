@@ -1,5 +1,12 @@
 using System.Text.Json.Serialization;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
+using PragFy.Api.OpenFinance;
+using PragFy.Domain.OpenFinance;
+using PragFy.Infrastructure.OpenFinance;
+using PragFy.Infrastructure.OpenFinance.Pluggy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.FeatureManagement;
 using PragFy.Api.Categorias;
@@ -23,7 +30,8 @@ builder.Services.AddFeatureManagement();
 // PostgreSQL: a string de conexão "pragfydb" vem do Aspire no desenvolvimento e do Key Vault em produção.
 // Sem pool de DbContext: o contexto recebe o usuário da requisição para filtrar os dados por usuário.
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<IUsuarioAtual, UsuarioAtual>();
+builder.Services.AddScoped<UsuarioAtual>();
+builder.Services.AddScoped<IUsuarioAtual>(sp => sp.GetRequiredService<UsuarioAtual>());
 builder.Services.AddDbContext<PragFyDbContext>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("pragfydb")));
 builder.EnrichNpgsqlDbContext<PragFyDbContext>();
@@ -50,6 +58,25 @@ builder.Services.AddDataProtection()
 builder.Services.AddSingleton<ProtecaoDeTexto>();
 builder.Services.AddSingleton(TimeProvider.System);
 
+// Open Finance: Meu Pluggy com as credenciais pessoais (Pluggy:ClientId / Pluggy:ClientSecret, ADR 0007)
+builder.Services.Configure<OpcoesPluggy>(builder.Configuration.GetSection(OpcoesPluggy.Secao));
+builder.Services.AddSingleton<ChaveApiPluggy>();
+builder.Services.AddHttpClient<ClientePluggy>((sp, http) =>
+    http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<OpcoesPluggy>>().Value.UrlBase));
+builder.Services.AddScoped<IOpenFinanceProvider, MeuPluggyProvider>();
+builder.Services.AddScoped<SincronizadorOpenFinance>();
+builder.Services.AddSingleton<SincronizacaoJob>();
+
+// Sincronização diária com Hangfire (desligável por configuração, como nos testes)
+var jobsHabilitados = builder.Configuration.GetValue("Jobs:Habilitados", true);
+if (jobsHabilitados)
+{
+    builder.Services.AddHangfire(h => h
+        .UseRecommendedSerializerSettings()
+        .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(builder.Configuration.GetConnectionString("pragfydb"))));
+    builder.Services.AddHangfireServer();
+}
+
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -75,5 +102,17 @@ app.MapConfig();
 app.MapConta();
 app.MapCategorias();
 app.MapDiagnostico();
+app.MapOpenFinance();
+app.MapNotificacoes();
+
+if (jobsHabilitados)
+{
+    if (app.Environment.IsDevelopment())
+        app.UseHangfireDashboard("/hangfire");   // só acessível da própria máquina
+
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<SincronizacaoJob>(
+        SincronizacaoJob.Id, j => j.SincronizarTodasAsync(CancellationToken.None), SincronizacaoJob.Cron,
+        new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo") });
+}
 
 app.Run();
