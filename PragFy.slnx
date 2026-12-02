@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PragFy.Api/PragFy.Api.csproj" />
+    <Project Path="src/PragFy.AppHost/PragFy.AppHost.csproj" />
+    <Project Path="src/PragFy.Domain/PragFy.Domain.csproj" />
+    <Project Path="src/PragFy.Infrastructure/PragFy.Infrastructure.csproj" />
+    <Project Path="src/PragFy.ServiceDefaults/PragFy.ServiceDefaults.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PragFy.Api.Tests/PragFy.Api.Tests.csproj" />
+    <Project Path="tests/PragFy.Domain.Tests/PragFy.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,67 +1,64 @@
 # PragFy — Seu dinheiro, sem mistério
 
-Protótipo navegável da startup **PragFy** (Startup One · FIAP 2TDS · Fase 4).
-
-**Acesse:** https://tiny-squirrel-c134ec.netlify.app
+Startup **PragFy** (Startup One · FIAP 2TDS).
 
 ## O problema
 
-A maioria dos brasileiros não tem sobra no fim do mês, e muitos estão endividados no cartão, no cheque especial ou no carnê. Apps de finanças costumam partir de quem já tem dinheiro para investir.
+A maioria dos brasileiros não tem sobra no fim do mês, e muitos estão endividados no cartão, no cheque especial ou no carnê. Os apps de finanças costumam partir de quem já tem dinheiro para investir.
 
 ## A solução
 
-O PragFy conecta as contas via **Open Finance**, usa **IA para entender a situação real** de cada pessoa, mostra **onde dá para economizar** e monta o plano da fase em que ela está:
+O PragFy conecta as contas pelo **Open Finance** e usa **IA para entender a situação real** de cada pessoa. Ele mostra **onde dá para economizar** e monta o plano da fase em que ela está:
 
 | Fase | Para quem | O que o app faz |
 |---|---|---|
 | 1 · Sair do vermelho | Quem tem dívidas caras | Diz que não é hora de investir e monta um plano de quitação: simulação mês a mês, estratégia (maior juros ou menor dívida), uso do 13º e guia para renegociar |
-| 2 · Criar um colchão | Quem não tem dívidas, mas também não tem reserva | Reserva em metas (R$ 500 → 1 mês → 3 meses de gastos), com prazo a partir das economias |
+| 2 · Criar um colchão | Quem não tem dívidas, mas também não tem reserva | Reserva em metas (R$ 500 → 1 mês → 3 meses de gastos), com prazo calculado a partir das economias |
 | 3 · Fazer o dinheiro crescer | Quem já tem sobra e reserva | Proporção da carteira por classe de investimento, ajustada pela IA |
-
-Em todas as fases:
-- **Todo gasto e toda receita têm categoria.** O que chega pelo Open Finance sem categoria vira uma notificação pedindo para o usuário classificar, com a sugestão da IA.
-- **A IA analisa os gastos** e sugere economias, separando o essencial (que não é cortado) do que dá para ajustar, do custo do dinheiro (juros e tarifas) e dos riscos, como as apostas.
-- **Aprender:** cada classe de investimento e cada tipo de dívida explicados em linguagem simples, com um "Pergunte à IA".
-- **Análises mensais:** a IA relê os dados todo mês e refina o plano.
 
 > O PragFy não indica produtos financeiros: mostra proporções, caminhos e explicações para o usuário decidir.
 
-## Perfis de exemplo
+## Repositório
 
-O protótipo traz 3 perfis fictícios, um em cada fase. Dá para trocar no painel ao lado do celular (no computador) ou em **Conta**:
+```
+apps/mobile/     app em React Native + Expo (Android, iOS e web)
+src/             API em .NET 10: Api, Domain, Infrastructure, AppHost (Aspire) e ServiceDefaults
+tests/           testes do domínio e da API
+prototipo/       protótipo navegável da fase de prototipação (no ar em https://tiny-squirrel-c134ec.netlify.app)
+docs/            arquitetura e decisões
+```
 
-- **Maria:** renda de R$ 2.350, rotativo do cartão e cheque especial (fase 1)
-- **Ana:** renda de R$ 3.100, sem dívidas, mas sobra só R$ 60 (fase 2)
-- **Diego:** renda de R$ 8.700, com sobra para investir (fase 3)
+A arquitetura, as tecnologias e o motivo de cada escolha estão em [docs/arquitetura.md](docs/arquitetura.md).
 
-Todos os dados e bancos são fictícios.
+## Como rodar
 
-## Como rodar localmente
+Pré-requisitos: [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node.js LTS](https://nodejs.org) e [Docker Desktop](https://www.docker.com/products/docker-desktop/) aberto.
 
-Não há build nem dependências: é HTML, CSS e JavaScript puro.
+Para subir o PostgreSQL e a API e abrir o painel do Aspire:
 
 ```bash
-python -m http.server 5510
+dotnet run --project src/PragFy.AppHost
 ```
 
-Depois abra http://localhost:5510. Abrir o `index.html` direto no navegador também funciona.
+Para rodar o app em outro terminal:
 
-## Estrutura
-
-```
-index.html            casca do app, moldura de celular e painel de apresentação
-css/                  app.css (base) · v2.css · v3.css (componentes por versão)
-js/data.js            categorias, bancos, classes de investimento e regras da carteira
-js/credito.js         conteúdo de "Dívidas e crédito"
-js/personas.js        os 3 perfis de exemplo (transações, dívidas, economias, análises)
-js/screens.js         todas as telas e as regras (simulação de dívidas, metas, carteira)
-js/app.js             roteador por hash, estado e eventos
-assets/               logo
-prints/               prints das telas usados na entrega
-ferramentas/          scripts para refazer os prints (shots.ps1) e o PDF da entrega em entrega/, fora do Git (fill_template.py)
+```bash
+cd apps/mobile
+npm install
+npx expo start
 ```
 
-**Modo de captura:** `?shot=1&p=maria#/plano` abre a tela sem moldura e sem animações. Parâmetros extras: `scroll`, `c`, `open` e `ask`.
+No terminal do Expo, a tecla `w` abre o app no navegador. Para abrir no celular, leia o QR code com o Expo Go.
+
+> **Windows PowerShell:**
+> - Se aparecer "a execução de scripts foi desabilitada neste sistema", use `npx.cmd` e `npm.cmd` no lugar de `npx` e `npm`.
+> - Se `npx` não for reconhecido logo depois de instalar o Node, abra um terminal novo.
+
+Para rodar os testes:
+
+```bash
+dotnet test
+```
 
 ---
 

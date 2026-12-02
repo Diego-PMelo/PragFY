@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  api:
+    name: API (.NET)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restaurar
+        run: dotnet restore
+      - name: Compilar
+        run: dotnet build --no-restore -c Release
+      - name: Testar (os testes da API sobem um PostgreSQL com Testcontainers)
+        run: dotnet test --no-build -c Release
+
+  app:
+    name: App (Expo)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - name: Instalar
+        run: npm ci
+      - name: Checar tipos
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx expo lint

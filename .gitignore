@@ -1,8 +1,31 @@
 # Arquivos da entrega (template, PDF e site) ficam só na máquina
 entrega/
 
+# .NET
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+*.trx
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+.env*.local
+
+# Segredos: nunca no Git (use dotnet user-secrets)
+appsettings.*.local.json
+*.pfx
+*.p12
+
 # Ambiente local
 .claude/
+.vs/
 .vscode/
 .idea/
 *.log
