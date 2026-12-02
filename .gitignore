@@ -18,8 +18,10 @@ expo-env.d.ts
 *.tsbuildinfo
 .env*.local
 
-# Segredos: nunca no Git (use dotnet user-secrets)
+# Segredos: nunca no Git (use dotnet user-secrets no desenvolvimento e o .env na edição Pessoal)
 appsettings.*.local.json
+deploy/pessoal/.env
+apps/mobile/google-services.json
 *.pfx
 *.p12
 

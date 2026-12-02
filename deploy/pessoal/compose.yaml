@@ -1,0 +1,68 @@
+# PragFy, edição Pessoal: API + PostgreSQL + painel de monitoramento no seu PC (ADR 0009).
+#
+#   cd deploy/pessoal
+#   .\configurar.ps1              # cria o .env com senha do banco e token de configuração aleatórios
+#   docker compose up -d --build  # sobe tudo (e volta sozinho quando o Docker Desktop abrir)
+#
+# Nada fica exposto na rede: as portas só abrem em 127.0.0.1. O celular chega pelo Tailscale
+# (tailscale serve --bg 5090), que dá um endereço HTTPS visível só para os seus aparelhos.
+
+name: pragfy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pragfy
+      POSTGRES_USER: pragfy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Rode o configurar.ps1 para criar o .env}
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pragfy -d pragfy"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ../..
+      dockerfile: src/PragFy.Api/Dockerfile
+    image: pragfy-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5090:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__pragfydb: "Host=postgres;Database=pragfy;Username=pragfy;Password=${POSTGRES_PASSWORD}"
+      Banco__AplicarMigrations: "true"
+      PragFy__TokenConfiguracaoInicial: ${TOKEN_CONFIGURACAO_INICIAL:-}
+      Pluggy__ClientId: ${PLUGGY_CLIENT_ID:-}
+      Pluggy__ClientSecret: ${PLUGGY_CLIENT_SECRET:-}
+      Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Push__TokenAcessoExpo: ${EXPO_TOKEN_ACESSO:-}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://painel:18889
+      OTEL_SERVICE_NAME: pragfy-api
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  # Painel do Aspire: logs, traces e métricas da API. Abre em http://localhost:18888
+  # com o token que aparece em: docker compose logs painel
+  painel:
+    image: mcr.microsoft.com/dotnet/aspire-dashboard:${VERSAO_PAINEL:-13.6}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18888:18888"
+    environment:
+      DASHBOARD__OTLP__AUTHMODE: Unsecured   # só a API, pela rede interna do Compose, manda telemetria
+
+volumes:
+  dados:

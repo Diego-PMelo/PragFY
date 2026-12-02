@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using PragFy.Domain.IA;
 using PragFy.Domain.OpenFinance;
 using PragFy.Domain.Plano;
+using PragFy.Domain.Push;
 using Testcontainers.PostgreSql;
 
 namespace PragFy.Api.Tests;
@@ -21,6 +22,7 @@ public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLif
 
     internal OpenFinanceFalso OpenFinance { get; } = new();
     internal IAFalsa IA { get; } = new();
+    internal PushFalso Push { get; } = new();
 
     public Task InitializeAsync() => _postgres.StartAsync();
 
@@ -41,6 +43,9 @@ public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLif
             s.RemoveAll<ILoteDeAnalises>();
             s.AddSingleton<IAssistenteIA>(IA);
             s.AddSingleton<ILoteDeAnalises>(IA);
+            // Nem o Expo Push
+            s.RemoveAll<IEnvioPush>();
+            s.AddSingleton<IEnvioPush>(Push);
         });
     }
 

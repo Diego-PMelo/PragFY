@@ -1,0 +1,19 @@
+# Só o necessário para a imagem da API (src/PragFy.Api/Dockerfile)
+**/bin/
+**/obj/
+**/node_modules/
+.git/
+.github/
+.claude/
+.vs/
+.vscode/
+.idea/
+apps/
+docs/
+prototipo/
+tests/
+entrega/
+deploy/
+**/*.user
+**/appsettings.*.local.json
+**/.env

@@ -24,6 +24,7 @@ O PragFy conecta as contas pelo **Open Finance** e usa **IA para entender a situ
 apps/mobile/     app em React Native + Expo (Android, iOS e web)
 src/             API em .NET 10: Api, Domain, Infrastructure, AppHost (Aspire) e ServiceDefaults
 tests/           testes do domínio e da API
+deploy/pessoal/  Docker Compose e scripts para usar a edição Pessoal no dia a dia
 prototipo/       protótipo navegável da fase de prototipação (no ar em https://tiny-squirrel-c134ec.netlify.app)
 docs/            arquitetura e decisões
 ```
@@ -87,6 +88,113 @@ dotnet user-secrets set Anthropic:ApiKey "SUA_CHAVE" --project src/PragFy.Api
 ```
 
 3. Reinicie a API. O custo estimado do mês aparece em `GET /api/ia/uso`.
+
+> No desenvolvimento, as chaves do Meu Pluggy e da Claude ficam no `dotnet user-secrets`. No uso do dia a dia (abaixo), ficam no `deploy/pessoal/.env`.
+
+## Usar no dia a dia (edição Pessoal)
+
+A edição Pessoal roda de graça no seu PC, em Docker Compose, e o celular chega nela pelo [Tailscale](https://tailscale.com), uma rede privada. Nada fica exposto na internet. O motivo de cada escolha está na [ADR 0009](docs/decisoes/0009-pessoal-no-pc-com-tailscale.md).
+
+### 1. Subir a API no PC
+
+No Docker Desktop, ligue **Settings → General → Start Docker Desktop when you sign in**. Depois:
+
+```powershell
+cd deploy/pessoal
+```
+
+```powershell
+.\configurar.ps1
+```
+
+O script cria o `.env`, com a senha do banco e um **token de configuração** aleatórios, e mostra o token. Guarde-o para o passo 4. Abra o `.env` e preencha `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `ANTHROPIC_API_KEY`. Depois suba tudo:
+
+```powershell
+docker compose up -d --build
+```
+
+- A API fica em http://localhost:5090. O banco é separado do de desenvolvimento.
+- O painel com logs e traces fica em http://localhost:18888. O token de login aparece em `docker compose logs painel`.
+- Tudo volta sozinho quando o Docker Desktop abre. Se o PC estiver desligado às 7h, a sincronização roda quando ele ligar.
+
+Para atualizar depois de um `git pull`, rode de novo o `docker compose up -d --build`.
+
+### 2. Ligar o celular pelo Tailscale
+
+1. Instale o Tailscale no PC e no celular Android e entre com a mesma conta nos dois.
+2. No [painel do Tailscale](https://login.tailscale.com/admin/dns), ative **MagicDNS** e **HTTPS Certificates**.
+3. No PC, publique a API só na sua rede do Tailscale:
+
+```powershell
+tailscale serve --bg 5090
+```
+
+O comando mostra o endereço, como `https://seu-pc.nome-da-rede.ts.net`. Ele é o endereço da API para o app.
+
+### 3. Gerar o app (APK) com o push
+
+1. **Firebase**, para o push no Android:
+   1. No [console do Firebase](https://console.firebase.google.com), crie um projeto e adicione um app Android com o pacote `br.com.pragfy.pessoal`.
+   2. Baixe o `google-services.json` para `apps/mobile/`. Ele fica fora do Git.
+   3. Em **Configurações → Contas de serviço**, gere uma chave privada (JSON). Ela será enviada ao Expo e nunca vai para o Git.
+2. **Expo**, com uma conta gratuita em [expo.dev](https://expo.dev). Em `apps/mobile`, entre na conta e crie o projeto:
+
+```powershell
+npx eas-cli@latest login
+```
+
+```powershell
+npx eas-cli@latest init
+```
+
+   O `init` mostra o `projectId`. Coloque-o em `PROJETO_EAS`, no `apps/mobile/app.config.ts`.
+
+3. **Chave do FCM** no Expo. Rode o comando abaixo e escolha Android → production → Google Service Account → FCM V1 → enviar a chave do passo 1.3:
+
+```powershell
+npx eas-cli@latest credentials
+```
+
+4. **Variáveis do build:**
+   - O endereço da API (o do passo 2):
+
+```powershell
+npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://seu-pc.nome-da-rede.ts.net --environment production --visibility plaintext
+```
+
+   - O `google-services.json`: em expo.dev, no projeto, abra **Environment variables**, crie a variável `GOOGLE_SERVICES_JSON` do tipo arquivo no ambiente production e envie o arquivo.
+
+5. **Gerar o APK.** Ao terminar, o EAS mostra um link e um QR code para baixar e instalar o APK no celular (permita "instalar apps desconhecidos"):
+
+```powershell
+npx eas-cli@latest build -p android --profile pessoal
+```
+
+### 4. Primeiro acesso
+
+Com o Tailscale ligado no celular, abra o PragFy e crie a sua conta. O app pede o **código de configuração**: é o token que o `configurar.ps1` mostrou. Depois dessa conta, o cadastro fecha. Ao entrar, o app pede permissão para notificações: os avisos ("3 para classificar", "sua análise está pronta") chegam por push.
+
+### Backup
+
+Para fazer um backup agora:
+
+```powershell
+.\backup.ps1
+```
+
+Os backups vão para `%USERPROFILE%\PragFy\backups`, e o script mantém os 14 mais novos. Use `-Pasta` para gravar em outro disco ou numa pasta sincronizada. Para agendar todo dia às 6h30, rode uma vez:
+
+```powershell
+Register-ScheduledTask -TaskName "PragFy backup" -Trigger (New-ScheduledTaskTrigger -Daily -At 6:30am) -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument '-NoProfile -ExecutionPolicy Bypass -File "C:\Fiap\PragFy\deploy\pessoal\backup.ps1"')
+```
+
+Para restaurar, use o comando abaixo. Ele substitui os dados atuais:
+
+```powershell
+.\restaurar.ps1 -Arquivo "$env:USERPROFILE\PragFy\backups\pragfy-AAAA-MM-DD_HHMMSS.dump" -Confirmar
+```
+
+## Testes
 
 Para rodar os testes:
 

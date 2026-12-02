@@ -265,7 +265,18 @@ public sealed class Notificacao : IDadoDoUsuario
     public DateTimeOffset CriadaEm { get; private set; }
     public DateTimeOffset? LidaEm { get; private set; }
 
+    /// <summary>Quando o push foi tratado (enviado, ou descartado por já estar lido ou velho). Nulo = ainda não.</summary>
+    public DateTimeOffset? PushEnviadoEm { get; private set; }
+
+    /// <summary>Push só vale para avisos recentes: depois disso o aviso fica só dentro do app.</summary>
+    public static readonly TimeSpan ValidadeDoPush = TimeSpan.FromHours(24);
+
     private Notificacao() { }
+
+    /// <summary>O aviso ainda merece ir para o celular?</summary>
+    public bool MerecePush(DateTimeOffset agora) => LidaEm is null && agora - CriadaEm <= ValidadeDoPush;
+
+    public void MarcarPushEnviado(DateTimeOffset agora) => PushEnviadoEm ??= agora;
 
     public static Notificacao Criar(string usuarioId, string tipo, string titulo, string texto, string? link, DateTimeOffset agora) =>
         new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, Tipo = tipo, Titulo = titulo, Texto = texto, Link = link, CriadaEm = agora };

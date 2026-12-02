@@ -22,6 +22,7 @@ public sealed class UsuarioAtual(IHttpContextAccessor http) : IUsuarioAtual
 
 public sealed record EuResposta(string Id, string Email, string? Nome);
 public sealed record AtualizarEuRequisicao(string? Nome);
+public sealed record ApagarContaRequisicao(string Senha);
 
 public static class ContaEndpoints
 {
@@ -36,7 +37,26 @@ public static class ContaEndpoints
         var eu = app.MapGroup("/api/eu").WithTags("Conta").RequireAuthorization();
         eu.MapGet("/", ObterAsync).WithName("ObterEu").WithSummary("Dados da conta logada");
         eu.MapPut("/", AtualizarAsync).WithName("AtualizarEu").WithSummary("Atualiza o nome da conta logada");
+        eu.MapPost("/apagar", ApagarAsync).WithName("ApagarEu")
+            .WithSummary("Apaga a conta e todos os dados dela (bancos, transações, plano, IA). Pede a senha.");
         return app;
+    }
+
+    private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult>> ApagarAsync(
+        ApagarContaRequisicao req, ClaimsPrincipal principal, UserManager<Usuario> usuarios, ILogger<ApagarContaRequisicao> log)
+    {
+        var u = await usuarios.GetUserAsync(principal);
+        if (u is null)
+            return TypedResults.Unauthorized();
+        if (string.IsNullOrEmpty(req.Senha) || !await usuarios.CheckPasswordAsync(u, req.Senha))
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["senha"] = ["Senha incorreta."] });
+
+        // Todas as tabelas do usuário apagam em cascata; os tokens antigos caem na ValidacaoDoToken
+        var r = await usuarios.DeleteAsync(u);
+        if (!r.Succeeded)
+            throw new InvalidOperationException("Não foi possível apagar a conta: " + string.Join("; ", r.Errors.Select(e => e.Description)));
+        log.LogInformation("Conta {UsuarioId} apagada a pedido do usuário", u.Id);
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<Ok<EuResposta>, UnauthorizedHttpResult>> ObterAsync(ClaimsPrincipal principal, UserManager<Usuario> usuarios)

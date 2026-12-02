@@ -4,7 +4,10 @@ using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using PragFy.Api.IA;
+using PragFy.Api.Notificacoes;
 using PragFy.Api.OpenFinance;
+using PragFy.Domain.Push;
+using PragFy.Infrastructure.Push;
 using PragFy.Domain.IA;
 using PragFy.Infrastructure.IA;
 using PragFy.Api.Plano;
@@ -34,7 +37,8 @@ builder.AddServiceDefaults();
 builder.Services.Configure<OpcoesPragFy>(builder.Configuration.GetSection(OpcoesPragFy.Secao));
 builder.Services.AddFeatureManagement();
 
-// PostgreSQL: a string de conexão "pragfydb" vem do Aspire no desenvolvimento e do Key Vault em produção.
+// PostgreSQL: a string de conexão "pragfydb" vem do Aspire no desenvolvimento e do .env do Docker Compose
+// na edição Pessoal (deploy/pessoal, ADR 0009).
 // Sem pool de DbContext: o contexto recebe o usuário da requisição para filtrar os dados por usuário.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<UsuarioAtual>();
@@ -91,6 +95,15 @@ builder.Services.AddScoped<ILoteDeAnalises, LoteDeAnalisesClaude>();
 builder.Services.AddScoped<ServicoIA>();
 builder.Services.AddSingleton<AnaliseMensalJob>();
 
+// Push no celular pelo serviço do Expo (gratuito; Push:TokenAcessoExpo só se a segurança reforçada estiver ligada)
+builder.Services.Configure<OpcoesPush>(builder.Configuration.GetSection(OpcoesPush.Secao));
+builder.Services.AddHttpClient<IEnvioPush, ExpoPush>(http =>
+{
+    http.BaseAddress = new Uri(ExpoPush.UrlBase);
+    http.Timeout = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddSingleton<EnvioDePushJob>();
+
 // Sincronização diária com Hangfire (desligável por configuração, como nos testes)
 var jobsHabilitados = builder.Configuration.GetValue("Jobs:Habilitados", true);
 if (jobsHabilitados)
@@ -111,10 +124,11 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(origens).All
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
-{
     app.MapOpenApi();
+
+// No desenvolvimento sempre; na edição Pessoal (uma instância só) o Compose liga Banco:AplicarMigrations
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Banco:AplicarMigrations", false))
     await app.Services.AplicarMigrationsAsync();
-}
 
 app.UseCors();
 app.UseAuthentication();
@@ -128,6 +142,7 @@ app.MapCategorias();
 app.MapDiagnostico();
 app.MapOpenFinance();
 app.MapNotificacoes();
+app.MapDispositivos();
 app.MapPlano();
 app.MapIA();
 
@@ -139,6 +154,7 @@ if (jobsHabilitados)
     var jobs = app.Services.GetRequiredService<IRecurringJobManager>();
     var brasilia = new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo") };
     jobs.AddOrUpdate<SincronizacaoJob>(SincronizacaoJob.Id, j => j.SincronizarTodasAsync(CancellationToken.None), SincronizacaoJob.Cron, brasilia);
+    jobs.AddOrUpdate<EnvioDePushJob>(EnvioDePushJob.Id, j => j.EnviarPendentesAsync(CancellationToken.None), EnvioDePushJob.Cron, brasilia);
 
     // Análise mensal só roda com a chave da IA configurada
     if (app.Services.GetRequiredService<IOptions<OpcoesAnthropic>>().Value.Configurado)

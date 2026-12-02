@@ -8,6 +8,7 @@ using PragFy.Domain.Diagnosticos;
 using PragFy.Domain.IA;
 using PragFy.Domain.OpenFinance;
 using PragFy.Domain.Plano;
+using PragFy.Domain.Push;
 using PragFy.Domain.Usuarios;
 using PragFy.Infrastructure.Identidade;
 
@@ -38,6 +39,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<AnaliseMensal> AnalisesMensais => Set<AnaliseMensal>();
     public DbSet<UsoIA> UsosIA => Set<UsoIA>();
     public DbSet<LoteAnalises> LotesAnalises => Set<LoteAnalises>();
+    public DbSet<Dispositivo> Dispositivos => Set<Dispositivo>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -110,6 +112,17 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(p => p.Estrategia).HasConversion<string>().HasMaxLength(20);
             e.Property(p => p.ValorExtra).HasPrecision(14, 2);
             e.Property(p => p.PagamentoMensal).HasPrecision(14, 2);
+        });
+
+        modelBuilder.Entity<Dispositivo>(e =>
+        {
+            e.ToTable("dispositivos");
+            e.HasKey(d => d.Id);
+            e.HasIndex(d => d.Token).IsUnique();
+            e.HasIndex(d => d.UsuarioId);
+            e.HasOne<Usuario>().WithMany().HasForeignKey(d => d.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(d => d.Token).HasMaxLength(Dispositivo.TamanhoMaximoToken);
+            e.Property(d => d.Plataforma).HasMaxLength(Dispositivo.TamanhoMaximoPlataforma);
         });
 
         AplicarFiltroPorUsuario(modelBuilder);
@@ -262,6 +275,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.ToTable("notificacoes");
             e.HasKey(n => n.Id);
             e.HasIndex(n => new { n.UsuarioId, n.LidaEm });
+            e.HasIndex(n => n.PushEnviadoEm).HasFilter("push_enviado_em IS NULL");   // o job de push só lê as pendentes
             e.HasOne<Usuario>().WithMany().HasForeignKey(n => n.UsuarioId).OnDelete(DeleteBehavior.Cascade);
             e.Property(n => n.Tipo).HasMaxLength(30);
             e.Property(n => n.Titulo).HasMaxLength(120);

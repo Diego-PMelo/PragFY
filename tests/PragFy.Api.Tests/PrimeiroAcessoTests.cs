@@ -19,6 +19,7 @@ public class PrimeiroAcessoTests(PragFyApiFactory factory) : IClassFixture<PragF
         var antes = await client.GetFromJsonAsync<ConfigResposta>("/api/config", JsonTeste.Opcoes);
         Assert.Equal(Edicao.Pessoal, antes!.Edicao);
         Assert.True(antes.PrecisaCriarConta);
+        Assert.False(antes.PrecisaTokenConfiguracao);   // no desenvolvimento, a conta do dono não pede token
         Assert.False(antes.Funcionalidades.CadastroAberto);
         Assert.False(antes.Funcionalidades.ConexaoPorWidget);
 

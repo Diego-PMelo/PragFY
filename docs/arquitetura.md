@@ -17,10 +17,10 @@ O PragFy terá duas edições, na **mesma base de código**:
 | Para quem | Só o dono | Qualquer pessoa |
 | Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais pessoais e os `itemId` cadastrados | Plano pago da Pluggy, com o widget Pluggy Connect dentro do app |
 | Cadastro | Fechado: só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
-| Distribuição | Expo Go ou build interno do EAS | App Store e Google Play |
+| Distribuição | APK de Android pelo build interno do EAS | App Store e Google Play |
 | Privacidade | Proteção técnica dos dados | A técnica e mais a parte formal da LGPD: termos, política, consentimentos, encarregado de dados |
 | Cobrança | Não há | Assinatura, a definir |
-| Hospedagem | Instância própria no Azure | Instância separada, com a mesma imagem da API |
+| Hospedagem | No PC do dono, em Docker Compose, acessada pelo Tailscale ([ADR 0009](decisoes/0009-pessoal-no-pc-com-tailscale.md)) | Azure, com a mesma imagem da API ([ADR 0006](decisoes/0006-azure-brasil.md)) |
 
 **Só a edição Pessoal é desenvolvida agora.** As regras abaixo já valem para ela, para que a Comercial reaproveite o máximo:
 
@@ -35,7 +35,7 @@ O PragFy terá duas edições, na **mesma base de código**:
    O domínio e as telas de dados (gastos, plano, IA) não sabem qual edição está rodando.
 4. **Login completo desde o início.** ASP.NET Core Identity, com o cadastro aberto desligado por configuração na Pessoal. Na Comercial, basta ligá-lo.
 5. **Base de privacidade pronta.** Já entram na Pessoal:
-   - exportar e apagar os dados de um usuário;
+   - apagar a conta e todos os dados dela pelo app. Na Pessoal, a exportação é o backup do banco; a exportação pelo app entra na Comercial;
    - logs sem dados pessoais;
    - criptografia dos campos sensíveis.
    
@@ -58,8 +58,8 @@ O PragFy terá duas edições, na **mesma base de código**:
         ▼
  API PragFy (.NET 10 · ASP.NET Core) ──► PostgreSQL
    │  domínio: fases, plano de dívidas, reserva, carteira
-   │  jobs em segundo plano (Hangfire): sincronizar, categorizar, análise mensal
-   ├──► Pluggy, via Meu Pluggy (Open Finance) ◄── webhooks (opcional)
+   │  jobs em segundo plano (Hangfire): sincronizar, categorizar, análise mensal, push
+   ├──► Pluggy, via Meu Pluggy (Open Finance) ◄── webhooks (só na Comercial)
    ├──► Claude API (IA)
    ├──► API aberta do Banco Central (Olinda: taxas de juros por instituição)
    └──► Expo Push (notificações)
@@ -71,12 +71,13 @@ O PragFy terá duas edições, na **mesma base de código**:
 
 ```
 apps/mobile/                 App Expo (Android, iOS e web)
-src/PragFy.Api/              Endpoints HTTP, autenticação, OpenAPI
+src/PragFy.Api/              Endpoints HTTP, autenticação, OpenAPI e o Dockerfile da API
 src/PragFy.Domain/           Regras puras, sem banco nem rede
-src/PragFy.Infrastructure/   EF Core + PostgreSQL e clientes externos (Pluggy, Claude, Bacen)
+src/PragFy.Infrastructure/   EF Core + PostgreSQL e clientes externos (Pluggy, Claude, Bacen, Expo Push)
 src/PragFy.AppHost/          .NET Aspire: sobe tudo no desenvolvimento
 src/PragFy.ServiceDefaults/  Telemetria, health checks e resiliência compartilhados
 tests/                       Testes do domínio e da API
+deploy/pessoal/              Docker Compose, .env e scripts de backup da edição Pessoal
 prototipo/                   Protótipo navegável usado na fase de prototipação
 docs/                        Este documento e as decisões
 ```
@@ -282,20 +283,43 @@ O código fica em `PragFy.Infrastructure/IA` (`AssistenteClaude`, `LoteDeAnalise
 
 ## Infra e operação
 
-- **Azure, região Brazil South:**
-  - Azure Container Apps para a API;
-  - Azure Database for PostgreSQL Flexible Server para o banco;
-  - Key Vault para os segredos;
-  - Application Insights para logs e erros.
-- **Segredos nunca entram no Git.** As credenciais do Meu Pluggy e a chave da Claude API ficam no `dotnet user-secrets` no desenvolvimento e no Key Vault em produção.
-- **CI/CD com GitHub Actions:**
-  - build e testes do .NET e checagem de tipos do app a cada PR;
-  - deploy da API no merge para a `main` (Marco 6);
-  - EAS Build para instalar o app no celular.
+**Edição Pessoal** ([ADR 0009](decisoes/0009-pessoal-no-pc-com-tailscale.md)), custo zero:
+
+```
+ Celular (APK)  ──HTTPS──►  Tailscale (rede privada, *.ts.net)
+                                │ tailscale serve → 127.0.0.1:5090
+                                ▼
+ PC do dono · Docker Compose (deploy/pessoal)
+   api      (imagem de src/PragFy.Api/Dockerfile, migrations na inicialização, Hangfire)
+   postgres (volume pragfy_dados; backup.ps1 → pg_dump)
+   painel   (painel do Aspire em 127.0.0.1:18888: logs, traces e métricas)
+```
+
+- **Rede:** nenhuma porta fica aberta para a internet. O celular e o PC estão na mesma rede do Tailscale, que dá o HTTPS.
+- **Segredos:** no `deploy/pessoal/.env`, fora do Git, criado pelo `configurar.ps1` (senha do banco e token de configuração aleatórios). No desenvolvimento, continuam no `dotnet user-secrets`.
+- **Primeira conta:** fora do desenvolvimento, o app pede o token de configuração inicial (`X-Token-Configuracao`). `GET /api/config` avisa quando ele é necessário (`precisaTokenConfiguracao`).
+- **Push:**
+  - O app registra o token do Expo em `PUT /api/dispositivos` e o remove ao sair.
+  - O `EnvioDePushJob` roda a cada minuto: cada aviso novo (não lido e com menos de 24 horas) vai uma vez para os celulares do usuário, pelo serviço do Expo, que entrega pelo FCM.
+  - Tokens recusados (app desinstalado) são apagados.
+  - Se o serviço estiver fora do ar, o envio é tentado de novo no minuto seguinte.
+- **Monitoramento:** o painel do Aspire recebe a telemetria por OpenTelemetry, e o `/health` alimenta o healthcheck do Compose. Os problemas nas conexões com os bancos (Meu Pluggy) viram aviso e push.
+- **Backup:** `backup.ps1` (todo dia, pelo Agendador de Tarefas do Windows) e `restaurar.ps1`.
+
+**Edição Comercial** ([ADR 0006](decisoes/0006-azure-brasil.md)), quando chegar a hora:
+- Azure, região Brazil South: Container Apps (a mesma imagem), PostgreSQL Flexible Server, Key Vault e Application Insights;
+- webhooks do Pluggy no lugar da sincronização diária.
+
+**Nas duas edições:**
+- **Segredos nunca entram no Git.**
+- **CI com GitHub Actions:**
+  - build e testes do .NET;
+  - build da imagem Docker da API;
+  - checagem de tipos e lint do app, a cada PR.
 - **Proteção dos dados:** mesmo na edição Pessoal, são dados financeiros reais.
   - Login obrigatório e HTTPS.
   - Logs sem dados pessoais.
-  - Exportar e apagar todos os dados.
+  - Apagar a conta e todos os dados pelo app.
   - A parte formal da LGPD (termos, política de privacidade, consentimentos registrados, encarregado de dados) entra na edição Comercial.
 
 ## Como rodar no desenvolvimento
@@ -326,14 +350,24 @@ dotnet test                                  # testes
 4. **Regras do domínio:** fases, plano de dívidas com simulação e preferências, Renegociar (com os juros do Bacen pela API Olinda), reserva em metas e carteira por proporção. As economias sugeridas, que aumentam o valor a pagar ou a guardar, chegam com a IA no Marco 5.
 5. **IA:** leitura do diagnóstico (abre ao salvar o diagnóstico), sugestão de categoria em "A classificar", economias que entram no plano, análise mensal pela Batch API e "Pergunte à IA" (com atalhos no plano e no Renegociar).
    - **Falta confirmar com a chave real:** a qualidade das respostas em português e o custo por mês com os dados reais.
-6. **Produção da edição Pessoal:** API no Azure com Key Vault, webhooks do Meu Pluggy, monitoramento e o app instalado no celular pelo EAS.
+6. **Produção da edição Pessoal** ([ADR 0009](decisoes/0009-pessoal-no-pc-com-tailscale.md)):
+   - imagem Docker da API e Docker Compose no PC, com painel do Aspire, backup e restauração;
+   - acesso pelo Tailscale;
+   - token de configuração inicial no app;
+   - push pelo Expo e FCM;
+   - apagar a conta;
+   - APK de Android pelo EAS.
+
+   Os webhooks ficaram para a Comercial, porque precisam de um endereço público.
+   - **Falta testar no celular de verdade:** o push e o APK. Dependem das contas do Expo e do Firebase.
 
 **Depois, a edição Comercial:**
 - `PluggyConnectProvider` e o widget no app;
 - cadastro aberto, com confirmação de e-mail;
 - a parte formal da LGPD;
 - cobrança;
-- instância própria no Azure;
+- hospedagem no Azure com Key Vault, Application Insights e webhooks do Pluggy;
+- exportar os dados pelo app;
 - publicação nas lojas.
 
 Tudo isso por cima da mesma base.

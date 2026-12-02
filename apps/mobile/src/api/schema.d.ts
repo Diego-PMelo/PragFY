@@ -499,6 +499,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/eu/apagar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apaga a conta e todos os dados dela (bancos, transações, plano, IA). Pede a senha. */
+        post: operations["ApagarEu"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/diagnostico/opcoes": {
         parameters: {
             query?: never;
@@ -697,6 +714,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MarcarNotificacaoLida"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dispositivos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Registra (ou confirma) o celular para receber push */
+        put: operations["RegistrarDispositivo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dispositivos/remover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Para de mandar push para este celular (ao sair da conta) */
+        post: operations["RemoverDispositivo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -926,6 +977,9 @@ export interface components {
             /** Format: date-time */
             geradaEm: string;
         };
+        ApagarContaRequisicao: {
+            senha: string;
+        };
         AtualizarEuRequisicao: {
             nome: null | string;
         };
@@ -978,6 +1032,7 @@ export interface components {
         ConfigResposta: {
             edicao: components["schemas"]["Edicao"];
             precisaCriarConta: boolean;
+            precisaTokenConfiguracao: boolean;
             openFinanceConfigurado: boolean;
             iaConfigurada: boolean;
             funcionalidades: components["schemas"]["FuncionalidadesResposta"];
@@ -1318,6 +1373,13 @@ export interface components {
             email: string;
             password: string;
         };
+        RegistrarDispositivoRequisicao: {
+            token: string;
+            plataforma: string;
+        };
+        RemoverDispositivoRequisicao: {
+            token: string;
+        };
         ResendConfirmationEmailRequest: {
             email: string;
         };
@@ -1586,6 +1648,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EuResposta"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ApagarEu: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApagarContaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -1969,6 +2062,59 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    RegistrarDispositivo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrarDispositivoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    RemoverDispositivo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemoverDispositivoRequisicao"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
