@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { api } from '@/api/client';
-import { chaves, useConexoes, useConfig, useDiagnostico, useEu, useExtrato, useNotificacoes, useOpcoesDiagnostico } from '@/api/consultas';
+import { chaves, useConexoes, useConfig, useDiagnostico, useEu, useExtrato, useNotificacoes, useOpcoesDiagnostico, usePlano } from '@/api/consultas';
 import { Botao, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useSessao } from '@/sessao/sessao';
 import { useCores } from '@/tema/cores';
@@ -22,6 +22,7 @@ export default function Inicio() {
   const mes = mesAtual();
   const extrato = useExtrato(mes);
   const notificacoes = useNotificacoes();
+  const plano = usePlano();
 
   if (eu.isPending || diagnostico.isPending || conexoes.isPending) return <Carregando />;
 
@@ -67,6 +68,30 @@ export default function Inicio() {
           </Cartao>
         </Pressable>
       ))}
+
+      {plano.data ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/plano')}>
+          <Cartao cor={plano.data.fase === 'SairDoVermelho' ? cores.vermelho : plano.data.fase === 'CriarUmColchao' ? cores.ambar : cores.verde}>
+            <Texto fraco>
+              {plano.data.fase === 'SairDoVermelho'
+                ? 'Fase 1 de 3 · Sair do vermelho'
+                : plano.data.fase === 'CriarUmColchao'
+                  ? 'Fase 2 de 3 · Criar um colchão'
+                  : 'Fase 3 de 3 · Fazer o dinheiro crescer'}
+            </Texto>
+            <Text style={{ color: cores.texto, fontWeight: '700', fontSize: 16 }}>
+              {plano.data.dividas
+                ? plano.data.dividas.meses
+                  ? `Livre das dívidas em ~${plano.data.dividas.meses} meses`
+                  : 'Monte seu plano para sair das dívidas'
+                : plano.data.carteira
+                  ? `Investir ${formatarReais(plano.data.carteira.aporteCarteira)} por mês`
+                  : `Guardar ${formatarReais(plano.data.reserva?.guardarPorMes)} por mês`}
+            </Text>
+            <Text style={{ color: cores.destaque, fontWeight: '700' }}>Ver meu plano ›</Text>
+          </Cartao>
+        </Pressable>
+      ) : null}
 
       {temBanco && extrato.data ? (
         <Cartao>

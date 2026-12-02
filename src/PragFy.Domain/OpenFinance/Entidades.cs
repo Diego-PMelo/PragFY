@@ -212,6 +212,9 @@ public sealed class Divida : IDadoDoUsuario
     /// <summary>Juros ao mês como fração (0,13 = 13% a.m.). Nulo quando o banco não informa.</summary>
     public decimal? TaxaMensal { get; private set; }
     public int? ParcelasRestantes { get; private set; }
+
+    /// <summary>Parcela de empréstimo ou pagamento mínimo do cartão, quando dá para saber.</summary>
+    public decimal? ParcelaMensal { get; private set; }
     public DateTimeOffset AtualizadaEm { get; private set; }
 
     private Divida() { }
@@ -230,6 +233,7 @@ public sealed class Divida : IDadoDoUsuario
         Saldo = d.Saldo;
         TaxaMensal = d.TaxaMensal;
         ParcelasRestantes = d.ParcelasRestantes;
+        ParcelaMensal = d.ParcelaMensal;
         AtualizadaEm = agora;
     }
 }

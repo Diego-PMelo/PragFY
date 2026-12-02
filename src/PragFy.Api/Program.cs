@@ -4,6 +4,10 @@ using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using PragFy.Api.OpenFinance;
+using PragFy.Api.Plano;
+using PragFy.Domain.Plano;
+using PragFy.Infrastructure.Bacen;
+using PragFy.Infrastructure.Plano;
 using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.OpenFinance;
 using PragFy.Infrastructure.OpenFinance.Pluggy;
@@ -67,6 +71,15 @@ builder.Services.AddScoped<IOpenFinanceProvider, MeuPluggyProvider>();
 builder.Services.AddScoped<SincronizadorOpenFinance>();
 builder.Services.AddSingleton<SincronizacaoJob>();
 
+// Juros de mercado (API Olinda do Banco Central, dados abertos) e o plano por fase
+builder.Services.AddSingleton<CacheJurosBacen>();
+builder.Services.AddHttpClient<IJurosDeMercado, JurosBacen>(http =>
+{
+    http.BaseAddress = new Uri("https://olinda.bcb.gov.br");
+    http.Timeout = TimeSpan.FromSeconds(30);
+});
+builder.Services.AddScoped<ServicoPlano>();
+
 // Sincronização diária com Hangfire (desligável por configuração, como nos testes)
 var jobsHabilitados = builder.Configuration.GetValue("Jobs:Habilitados", true);
 if (jobsHabilitados)
@@ -104,6 +117,7 @@ app.MapCategorias();
 app.MapDiagnostico();
 app.MapOpenFinance();
 app.MapNotificacoes();
+app.MapPlano();
 
 if (jobsHabilitados)
 {

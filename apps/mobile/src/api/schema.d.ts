@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/juros/referencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Medianas de juros de pessoa física publicadas pelo Banco Central */
+        get: operations["ObterReferenciaJuros"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/register": {
         parameters: {
             query?: never;
@@ -686,6 +703,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plano": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fase do usuário e o plano dela (dívidas, reserva ou carteira) */
+        get: operations["ObterPlano"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plano/preferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estratégia de quitação, uso de um extra (13º) e quanto pagar por mês */
+        put: operations["SalvarPreferenciasPlano"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dividas/{id}/renegociar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Compara a taxa da dívida com o mercado e o próprio banco e sugere alternativas */
+        get: operations["SimularRenegociacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -696,6 +764,18 @@ export interface components {
             /** Format: int64 */
             expiresIn: number | string;
             refreshToken: string;
+        };
+        AlternativaRenegociacao: {
+            nome: string;
+            comoPedir: string;
+            /** Format: double */
+            taxaMensal: number | string;
+            /** Format: int32 */
+            parcelas: number | string;
+            /** Format: double */
+            valorParcela: number | string;
+            /** Format: double */
+            totalPago: number | string;
         };
         AtualizarEuRequisicao: {
             nome: null | string;
@@ -713,6 +793,13 @@ export interface components {
             nome: string;
             cor: string;
             icone: string;
+        };
+        ClasseInvestimento: {
+            id: string;
+            nome: string;
+            cor: string;
+            /** Format: int32 */
+            risco: number | string;
         };
         ClassificacaoResposta: {
             transacao: components["schemas"]["TransacaoResposta"];
@@ -780,6 +867,38 @@ export interface components {
         };
         /** @enum {unknown} */
         Direcao: "Entrada" | "Saida";
+        DividaNoPlano: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            banco: string;
+            tipo: components["schemas"]["TipoDivida"];
+            /** Format: double */
+            saldo: number | string;
+            /** Format: double */
+            taxaMensal: number | string;
+            taxaEstimada: boolean;
+            cara: boolean;
+            /** Format: int32 */
+            ordem: number | string;
+            /** Format: int32 */
+            quitadaNoMes: null | number | string;
+            podeRenegociar: boolean;
+        };
+        DividaPlano: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            tipo: components["schemas"]["TipoDivida"];
+            /** Format: double */
+            saldo: number | string;
+            /** Format: double */
+            taxaMensal: number | string;
+            taxaEstimada: boolean;
+            /** Format: double */
+            parcelaMinima: number | string;
+            cara?: boolean;
+        };
         DividaResposta: {
             /** Format: uuid */
             id: string;
@@ -797,6 +916,8 @@ export interface components {
         };
         /** @enum {unknown} */
         Edicao: "Pessoal" | "Comercial";
+        /** @enum {unknown} */
+        EstrategiaQuitacao: "MaiorJuros" | "MenorDivida";
         EuResposta: {
             id: string;
             email: string;
@@ -814,6 +935,15 @@ export interface components {
             pendentes: number | string;
             saidasPorCategoria: components["schemas"]["TotalPorCategoria"][];
             transacoes: components["schemas"]["TransacaoResposta"][];
+        };
+        /** @enum {unknown} */
+        Fase: "SairDoVermelho" | "CriarUmColchao" | "FazerODinheiroCrescer";
+        FatiaCarteira: {
+            classe: components["schemas"]["ClasseInvestimento"];
+            /** Format: int32 */
+            percentual: number | string;
+            /** Format: double */
+            valorDoMes: number | string;
         };
         ForgotPasswordRequest: {
             email: string;
@@ -855,6 +985,16 @@ export interface components {
             twoFactorCode?: null | string;
             twoFactorRecoveryCode?: null | string;
         };
+        MetaReserva: {
+            nome: string;
+            /** Format: double */
+            valor: number | string;
+            descricao: string;
+            /** Format: double */
+            progresso: number | string;
+            /** Format: int32 */
+            mesesParaChegar: null | number | string;
+        };
         NotificacaoResposta: {
             /** Format: uuid */
             id: string;
@@ -885,6 +1025,74 @@ export interface components {
         };
         /** @enum {unknown} */
         OrigemCategoria: "Agregador" | "Regra" | "Usuario" | null;
+        /** @enum {unknown} */
+        OrigemDosNumeros: "OpenFinance" | "Diagnostico";
+        /** @enum {unknown} */
+        PerfilInvestidor: "Conservador" | "Moderado" | "Arrojado";
+        PlanoCarteira: {
+            perfil: components["schemas"]["PerfilInvestidor"];
+            /** Format: double */
+            sobraDoMes: number | string;
+            /** Format: double */
+            aporteReserva: number | string;
+            /** Format: double */
+            aporteCarteira: number | string;
+            fatias: components["schemas"]["FatiaCarteira"][];
+            ajustes: string[];
+        };
+        PlanoDividasResposta: {
+            /** Format: double */
+            totalDividas: number | string;
+            /** Format: double */
+            pagamentoMensal: number | string;
+            /** Format: double */
+            pagamentoSugerido: number | string;
+            /** Format: double */
+            extra: number | string;
+            /** Format: int32 */
+            meses: null | number | string;
+            /** Format: double */
+            jurosTotais: number | string;
+            saldoPorMes: (number | string)[];
+            dividas: components["schemas"]["DividaNoPlano"][];
+            /** Format: int32 */
+            mesesComOutraEstrategia: null | number | string;
+            /** Format: int32 */
+            mesesSemOExtra: null | number | string;
+            soOMinimo: components["schemas"]["ProjecaoSoOMinimo"][];
+        };
+        PlanoReserva: {
+            /** Format: double */
+            guardarPorMes: number | string;
+            /** Format: double */
+            reservaAtual: number | string;
+            metas: components["schemas"]["MetaReserva"][];
+        };
+        PlanoResposta: {
+            fase: components["schemas"]["Fase"];
+            motivoFase: string;
+            situacao: components["schemas"]["SituacaoResposta"];
+            preferencias: components["schemas"]["PreferenciasResposta"];
+            dividas: null | components["schemas"]["PlanoDividasResposta"];
+            reserva: null | components["schemas"]["PlanoReserva"];
+            carteira: null | components["schemas"]["PlanoCarteira"];
+        };
+        PreferenciasRequisicao: {
+            estrategia: components["schemas"]["EstrategiaQuitacao"];
+            usarExtra: boolean;
+            /** Format: double */
+            valorExtra: null | number | string;
+            /** Format: double */
+            pagamentoMensal: null | number | string;
+        };
+        PreferenciasResposta: {
+            estrategia: components["schemas"]["EstrategiaQuitacao"];
+            usarExtra: boolean;
+            /** Format: double */
+            valorExtra: null | number | string;
+            /** Format: double */
+            pagamentoMensal: null | number | string;
+        };
         ProblemDetails: {
             type?: null | string;
             title?: null | string;
@@ -892,6 +1100,22 @@ export interface components {
             status?: null | number | string;
             detail?: null | string;
             instance?: null | string;
+        };
+        ProjecaoSoOMinimo: {
+            nome: string;
+            /** Format: double */
+            hoje: number | string;
+            /** Format: double */
+            emSeisMeses: number | string;
+        };
+        ReferenciaJurosResposta: {
+            /** Format: date */
+            inicio: string;
+            /** Format: date */
+            fim: string;
+            medianas: {
+                [key: string]: number | string;
+            };
         };
         RefreshRequest: {
             refreshToken: string;
@@ -925,6 +1149,22 @@ export interface components {
             reservaAtual: null | number | string;
             textoLivre: null | string;
         };
+        SimulacaoRenegociacao: {
+            divida: components["schemas"]["DividaPlano"];
+            /** Format: double */
+            medianaDoMercado: null | number | string;
+            taxaDoSeuBanco: null | components["schemas"]["TaxaInstituicao"];
+            alternativas: components["schemas"]["AlternativaRenegociacao"][];
+            /** Format: double */
+            parcelaNaTaxaAtual: number | string;
+            /** Format: double */
+            economiaComAMelhor: null | number | string;
+            mensagem: string;
+            /** Format: date */
+            referenciaInicio: null | string;
+            /** Format: date */
+            referenciaFim: null | string;
+        };
         SincronizacaoResposta: {
             conexao: components["schemas"]["ConexaoResposta"];
             /** Format: int32 */
@@ -933,6 +1173,30 @@ export interface components {
             pendentes: number | string;
             /** Format: int32 */
             dividas: number | string;
+        };
+        SituacaoResposta: {
+            /** Format: double */
+            rendaMensal: number | string;
+            /** Format: double */
+            custoDeVidaMensal: number | string;
+            /** Format: double */
+            pagamentoDividasMensal: number | string;
+            /** Format: double */
+            resultadoMensal: number | string;
+            /** Format: double */
+            reservaAtual: number | string;
+            /** Format: double */
+            metaReserva: number | string;
+            /** Format: int32 */
+            mesesReservaMeta: number | string;
+            origem: components["schemas"]["OrigemDosNumeros"];
+            /** Format: int32 */
+            mesesComDados: number | string;
+        };
+        TaxaInstituicao: {
+            instituicao: string;
+            /** Format: double */
+            taxaMensal: number | string;
         };
         /** @enum {unknown} */
         TipoConta: "Corrente" | "Poupanca" | "Cartao";
@@ -1020,6 +1284,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogoResposta"];
+                };
+            };
+        };
+    };
+    ObterReferenciaJuros: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenciaJurosResposta"];
                 };
             };
         };
@@ -1467,6 +1751,88 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ObterPlano: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanoResposta"];
+                };
+            };
+        };
+    };
+    SalvarPreferenciasPlano: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferenciasRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferenciasResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    SimularRenegociacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulacaoRenegociacao"];
+                };
             };
             /** @description Not Found */
             404: {

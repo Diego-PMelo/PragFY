@@ -20,6 +20,19 @@ export function nomeDoMes(mes: string): string {
   return `${nome[0].toUpperCase()}${nome.slice(1)} de ${a}`;
 }
 
+/** Daqui a n meses, curto: 3 → "mar/2027". */
+export function mesDaqui(n: number): string {
+  const d = new Date();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + n);
+  return `${MESES[d.getMonth()].slice(0, 3)}/${d.getFullYear()}`;
+}
+
+/** Fração em porcentagem com vírgula: 0.1511 → "15,1%". */
+export function porcento(fracao: number | string, casas = 1): string {
+  return `${(Number(fracao) * 100).toFixed(casas).replace('.', ',')}%`;
+}
+
 /** "2026-11-21" → "21/11". */
 export function diaMes(data: string): string {
   const [, m, d] = data.split('-');

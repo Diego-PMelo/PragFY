@@ -860,6 +860,11 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(160)")
                         .HasColumnName("nome");
 
+                    b.Property<decimal?>("ParcelaMensal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("parcela_mensal");
+
                     b.Property<int?>("ParcelasRestantes")
                         .HasColumnType("integer")
                         .HasColumnName("parcelas_restantes");
@@ -1102,6 +1107,48 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                     b.ToTable("transacoes", (string)null);
                 });
 
+            modelBuilder.Entity("PragFy.Domain.Plano.PreferenciasPlano", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Estrategia")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("estrategia");
+
+                    b.Property<decimal?>("PagamentoMensal")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("pagamento_mensal");
+
+                    b.Property<bool>("UsarExtra")
+                        .HasColumnType("boolean")
+                        .HasColumnName("usar_extra");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<decimal?>("ValorExtra")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor_extra");
+
+                    b.HasKey("Id")
+                        .HasName("pk_preferencias_plano");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_preferencias_plano_usuario_id");
+
+                    b.ToTable("preferencias_plano", (string)null);
+                });
+
             modelBuilder.Entity("PragFy.Infrastructure.Identidade.Usuario", b =>
                 {
                     b.Property<string>("Id")
@@ -1338,6 +1385,16 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_transacoes_contas_conta_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.Plano.PreferenciasPlano", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_preferencias_plano_usuarios_usuario_id");
                 });
 #pragma warning restore 612, 618
         }

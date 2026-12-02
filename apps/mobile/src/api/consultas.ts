@@ -13,6 +13,8 @@ import {
   type Extrato,
   type Notificacao,
   type OpcoesDiagnostico,
+  type Plano,
+  type Renegociacao,
   type Transacao,
 } from './client';
 
@@ -36,7 +38,7 @@ export const chaves = {
 
 /** Recarrega tudo o que muda quando chegam dados do banco ou uma transação é classificada. */
 export async function recarregarDadosBancarios(qc: QueryClient) {
-  await Promise.all(['conexoes', 'extrato', 'pendentes', 'notificacoes'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  await Promise.all(['conexoes', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 function useLogado() {
@@ -72,6 +74,28 @@ export function useExtrato(mes: string) {
 
 export function usePendentes() {
   return useQuery({ queryKey: chaves.pendentes, enabled: useLogado(), queryFn: (): Promise<Transacao[]> => exigir(api.GET('/api/transacoes/pendentes')) });
+}
+
+/** Plano da fase do usuário; `null` enquanto ele não responde o diagnóstico. */
+export function usePlano() {
+  return useQuery({
+    queryKey: ['plano'],
+    enabled: useLogado(),
+    queryFn: async (): Promise<Plano | null> => {
+      const { data, response } = await api.GET('/api/plano');
+      if (response.status === 404) return null;
+      if (!response.ok || !data) throw new Error(`A API respondeu ${response.status}`);
+      return data;
+    },
+  });
+}
+
+export function useRenegociacao(id: string) {
+  return useQuery({
+    queryKey: ['renegociar', id],
+    enabled: useLogado(),
+    queryFn: (): Promise<Renegociacao> => exigir(api.GET('/api/dividas/{id}/renegociar', { params: { path: { id } } })),
+  });
 }
 
 export function useNotificacoes() {
