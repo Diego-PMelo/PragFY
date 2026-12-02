@@ -170,7 +170,11 @@ npx eas-cli@latest credentials
 npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://seu-pc.nome-da-rede.ts.net --environment production --visibility plaintext
 ```
 
-   - O `google-services.json`: em expo.dev, no projeto, abra **Environment variables**, crie a variável `GOOGLE_SERVICES_JSON` do tipo arquivo no ambiente production e envie o arquivo.
+   - O `google-services.json`, como variável secreta do tipo arquivo:
+
+```powershell
+npx eas-cli@latest env:set --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --environment production --visibility secret
+```
 
 5. **Gerar o APK.** Ao terminar, o EAS mostra um link e um QR code para baixar e instalar o APK no celular (permita "instalar apps desconhecidos"):
 
@@ -178,9 +182,35 @@ npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://seu-pc.nom
 npx eas-cli@latest build -p android --profile pessoal
 ```
 
+> No plano gratuito do EAS, o build espera numa fila que pode passar de uma hora em horário de pico (veja em https://expo.dev/eas-build-status). Por isso, só gere APK novo quando precisar (abaixo).
+
 ### 4. Primeiro acesso
 
 Com o Tailscale ligado no celular, abra o PragFy e crie a sua conta. O app pede o **código de configuração**: é o token que o `configurar.ps1` mostrou. Depois dessa conta, o cadastro fecha. Ao entrar, o app pede permissão para notificações: os avisos ("3 para classificar", "sua análise está pronta") chegam por push.
+
+### Mudanças no app sem esperar a fila do EAS
+
+**Testar na hora, sem build (Expo Go).** Instale o **Expo Go** no celular, ligue o Tailscale e, em `apps/mobile`, rode o comando abaixo. Depois leia o QR code com o Expo Go:
+
+```powershell
+npm run celular
+```
+
+- O celular carrega o código direto do PC e usa a mesma API do APK.
+- Cada arquivo salvo aparece no celular em segundos.
+- Só o push não funciona no Expo Go do Android.
+- Se o Windows perguntar, permita o Node.js na rede.
+
+**Mandar a correção para o APK instalado (EAS Update).** Quando a mudança é só de código (telas, lógica, textos), não precisa de APK novo:
+
+```powershell
+npm run publicar
+```
+
+- A atualização vai para o canal `pessoal` em um ou dois minutos, sem fila.
+- O app instalado baixa a atualização ao abrir e a aplica na próxima vez que for aberto.
+
+**Quando gerar APK novo.** Só quando mudar algo nativo: uma biblioteca com código nativo, um plugin, uma permissão ou o pacote. Nesse caso, suba a `version` em `apps/mobile/app.config.ts` e rode o `eas build` do passo 3.5. O APK só recebe atualizações feitas para a mesma `version`.
 
 ### Backup
 

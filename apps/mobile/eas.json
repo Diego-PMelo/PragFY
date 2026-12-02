@@ -5,6 +5,7 @@
   },
   "build": {
     "pessoal": {
+      "channel": "pessoal",
       "distribution": "internal",
       "environment": "production",
       "autoIncrement": true,

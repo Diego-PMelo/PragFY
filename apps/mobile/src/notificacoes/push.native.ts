@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -56,7 +57,9 @@ export function usePush() {
   const resposta = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
-    if (!logado) return;
+    // No Expo Go do Android o push remoto não existe, e o expo-notifications lança erro ao tentar usá-lo.
+    // No Expo Go o app roda sem push (para testar telas); o push vem no APK.
+    if (!logado || isRunningInExpoGo()) return;
     // Sem push o app funciona igual: os avisos continuam no início
     registrar().catch(() => undefined);
     // O token do FCM pode mudar; aí o token do Expo é pedido e registrado de novo
