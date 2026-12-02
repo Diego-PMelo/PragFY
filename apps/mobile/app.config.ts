@@ -10,6 +10,12 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * - PROJETO_EAS: o "projectId" que o `eas init` mostra. Não é segredo. Sem ele, o app roda sem push.
  * - GOOGLE_SERVICES_JSON: caminho do google-services.json do Firebase. No EAS, vem de uma variável do tipo arquivo;
  *   na máquina, o padrão é ./google-services.json (fora do Git).
+ *
+ * Atualizações sem APK novo (EAS Update): o app instalado busca, ao abrir, a última atualização do canal do
+ * build ("pessoal", no eas.json) e a aplica na próxima vez que for aberto.
+ * - runtimeVersion segue a "version": só recebe atualização um APK com a mesma versão. Ao mudar algo nativo
+ *   (biblioteca nativa, plugin, permissão, pacote), suba a "version" e gere um APK novo. Não é "fingerprint"
+ *   porque o caminho do google-services.json muda entre o build no EAS e a máquina, e o fingerprint mudaria junto.
  */
 const PROJETO_EAS: string | undefined = '8aac628f-f076-4619-93e7-541a17f47702';
 
@@ -30,6 +36,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: './assets/images/icon.png',
   scheme: 'pragfy',
   userInterfaceStyle: 'automatic',
+  runtimeVersion: { policy: 'appVersion' },
+  ...(projetoEas ? { updates: { url: `https://u.expo.dev/${projetoEas}` } } : {}),
   android: {
     package: variante.pacote,
     googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
