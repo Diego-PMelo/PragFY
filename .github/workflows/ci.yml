@@ -21,6 +21,18 @@ jobs:
       - name: Testar (os testes da API sobem um PostgreSQL com Testcontainers)
         run: dotnet test --no-build -c Release
 
+  imagem:
+    name: Imagem Docker (API)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar o Compose da edição Pessoal
+        run: docker compose -f deploy/pessoal/compose.yaml config --quiet
+        env:
+          POSTGRES_PASSWORD: so-para-validar
+      - name: Construir a imagem da API
+        run: docker build -f src/PragFy.Api/Dockerfile -t pragfy-api:ci .
+
   app:
     name: App (Expo)
     runs-on: ubuntu-latest

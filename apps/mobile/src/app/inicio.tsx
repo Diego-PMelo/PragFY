@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { api } from '@/api/client';
 import { chaves, useConexoes, useConfig, useDiagnostico, useEu, useExtrato, useLeitura, useNotificacoes, useOpcoesDiagnostico, usePlano } from '@/api/consultas';
 import { Botao, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { removerDispositivo, usePush } from '@/notificacoes/push';
 import { useSessao } from '@/sessao/sessao';
 import { useCores } from '@/tema/cores';
 import { mesAtual, nomeDoMes } from '@/util/datas';
@@ -24,6 +25,7 @@ export default function Inicio() {
   const notificacoes = useNotificacoes();
   const plano = usePlano();
   const leitura = useLeitura();
+  usePush();
 
   if (eu.isPending || diagnostico.isPending || conexoes.isPending) return <Carregando />;
 
@@ -41,14 +43,18 @@ export default function Inicio() {
   return (
     <Tela
       rodape={
-        <Botao
-          titulo="Sair"
-          tipo="secundario"
-          onPress={async () => {
-            await sair();
-            router.replace('/');
-          }}
-        />
+        <>
+          <Botao
+            titulo="Sair"
+            tipo="secundario"
+            onPress={async () => {
+              await removerDispositivo();
+              await sair();
+              router.replace('/');
+            }}
+          />
+          <Botao titulo="Apagar minha conta" tipo="secundario" onPress={() => router.push('/apagar-conta')} />
+        </>
       }>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
         <Text style={{ fontSize: 26, fontWeight: '800', color: cores.texto }}>

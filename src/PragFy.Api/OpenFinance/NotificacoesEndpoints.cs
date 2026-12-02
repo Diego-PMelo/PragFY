@@ -7,8 +7,8 @@ namespace PragFy.Api.OpenFinance;
 public sealed record NotificacaoResposta(Guid Id, string Tipo, string Titulo, string Texto, string? Link, DateTimeOffset CriadaEm, bool Lida);
 
 /// <summary>
-/// Avisos dentro do app ("A classificar", autorização vencendo, conexão com problema).
-/// O push no celular entra com o build do EAS (Marco 6); até lá, o app mostra estes avisos na tela inicial.
+/// Avisos dentro do app ("A classificar", autorização vencendo, conexão com problema, análise do mês).
+/// O app mostra estes avisos na tela inicial, e o <see cref="Notificacoes.EnvioDePushJob"/> leva os novos para o celular.
 /// </summary>
 public static class NotificacoesEndpoints
 {

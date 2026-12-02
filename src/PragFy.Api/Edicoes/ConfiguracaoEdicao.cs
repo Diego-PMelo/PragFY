@@ -19,7 +19,7 @@ public sealed class OpcoesPragFy
 
     /// <summary>
     /// Fora do desenvolvimento, a criação da primeira conta exige este token no header
-    /// <c>X-Token-Configuracao</c>. Fica no Key Vault, nunca no Git.
+    /// <c>X-Token-Configuracao</c> (o app tem um campo para ele). Fica no .env da máquina, nunca no Git.
     /// </summary>
     public string? TokenConfiguracaoInicial { get; set; }
 }
@@ -37,7 +37,9 @@ public static class Funcionalidades
 public sealed record FuncionalidadesResposta(bool CadastroAberto, bool ConexaoPorWidget);
 
 /// <summary>O que o app precisa saber para montar as telas da edição em execução.</summary>
-public sealed record ConfigResposta(Edicao Edicao, bool PrecisaCriarConta, bool OpenFinanceConfigurado, bool IaConfigurada, FuncionalidadesResposta Funcionalidades);
+/// <param name="PrecisaTokenConfiguracao">A criação da conta do dono pede o token de configuração inicial (fora do desenvolvimento).</param>
+public sealed record ConfigResposta(Edicao Edicao, bool PrecisaCriarConta, bool PrecisaTokenConfiguracao, bool OpenFinanceConfigurado, bool IaConfigurada,
+    FuncionalidadesResposta Funcionalidades);
 
 public static class ConfigEndpoints
 {
@@ -52,13 +54,15 @@ public static class ConfigEndpoints
     }
 
     private static async Task<ConfigResposta> ObterAsync(
-        IOptions<OpcoesPragFy> opcoes, IFeatureManager features, PragFyDbContext db, IOpenFinanceProvider openFinance, IAssistenteIA ia, CancellationToken ct)
+        IOptions<OpcoesPragFy> opcoes, IFeatureManager features, PragFyDbContext db, IOpenFinanceProvider openFinance, IAssistenteIA ia,
+        IHostEnvironment ambiente, CancellationToken ct)
     {
         var cadastroAberto = await features.IsEnabledAsync(Funcionalidades.CadastroAberto);
         var existeUsuario = await db.Users.AnyAsync(ct);
         return new ConfigResposta(
             opcoes.Value.Edicao,
             PrecisaCriarConta: !existeUsuario,
+            PrecisaTokenConfiguracao: !existeUsuario && !cadastroAberto && !ambiente.IsDevelopment(),
             OpenFinanceConfigurado: openFinance.Configurado,
             IaConfigurada: ia.Configurado,
             new FuncionalidadesResposta(cadastroAberto, await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget)));

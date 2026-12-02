@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 
-import { api, errosDeValidacao } from '@/api/client';
+import { api, detalheDoProblema, errosDeValidacao } from '@/api/client';
 import { chaves, useConfig } from '@/api/consultas';
 import { Aviso, Botao, Campo, Tela, Titulo } from '@/componentes/ui';
 import { useSessao } from '@/sessao/sessao';
@@ -25,19 +25,32 @@ export default function CriarConta() {
   const entrar = useSessao((s) => s.entrar);
   const queryClient = useQueryClient();
   const [erro, setErro] = useState<string | null>(null);
+  const [tokenConfiguracao, setTokenConfiguracao] = useState('');
   const { control, handleSubmit, formState } = useForm<Form>({
     resolver: zodResolver(esquema),
     defaultValues: { nome: '', email: '', senha: '', confirmacao: '' },
   });
 
   const primeiroAcesso = config.data?.precisaCriarConta && !config.data.funcionalidades.cadastroAberto;
+  const precisaToken = !!config.data?.precisaTokenConfiguracao;
 
   const enviar = handleSubmit(async ({ nome, email, senha }) => {
     setErro(null);
-    const cadastro = await api.POST('/api/auth/register', { body: { email, password: senha } });
+    if (precisaToken && !tokenConfiguracao.trim()) {
+      setErro('Informe o código de configuração que apareceu ao rodar o configurar.ps1 no computador.');
+      return;
+    }
+    const cadastro = await api.POST('/api/auth/register', {
+      body: { email, password: senha },
+      headers: precisaToken ? { 'X-Token-Configuracao': tokenConfiguracao.trim() } : undefined,
+    });
     if (!cadastro.response.ok) {
       if (cadastro.response.status === 403) {
-        setErro('O cadastro está fechado nesta edição. Entre com a conta já criada.');
+        setErro(
+          precisaToken
+            ? (detalheDoProblema(cadastro.error) ?? 'Código de configuração inválido.')
+            : 'O cadastro está fechado nesta edição. Entre com a conta já criada.',
+        );
       } else {
         const erros = Object.values(errosDeValidacao(cadastro.error)).flat();
         setErro(erros.length ? erros.join(' ') : `Não foi possível criar a conta (${cadastro.response.status}).`);
@@ -87,6 +100,16 @@ export default function CriarConta() {
           )}
         />
       ))}
+
+      {precisaToken ? (
+        <Campo
+          rotulo="Código de configuração (aparece ao rodar o configurar.ps1)"
+          value={tokenConfiguracao}
+          onChangeText={setTokenConfiguracao}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+      ) : null}
 
       <Aviso tipo="info">O PragFy nunca movimenta seu dinheiro e não indica produtos financeiros.</Aviso>
       {erro ? <Aviso>{erro}</Aviso> : null}

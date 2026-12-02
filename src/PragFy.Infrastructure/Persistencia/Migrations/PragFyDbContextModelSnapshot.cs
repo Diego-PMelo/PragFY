@@ -1174,6 +1174,10 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("link");
 
+                    b.Property<DateTimeOffset?>("PushEnviadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("push_enviado_em");
+
                     b.Property<string>("Texto")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -1199,6 +1203,10 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_notificacoes");
+
+                    b.HasIndex("PushEnviadoEm")
+                        .HasDatabaseName("ix_notificacoes_push_enviado_em")
+                        .HasFilter("push_enviado_em IS NULL");
 
                     b.HasIndex("UsuarioId", "LidaEm")
                         .HasDatabaseName("ix_notificacoes_usuario_id_lida_em");
@@ -1408,6 +1416,51 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasDatabaseName("ix_preferencias_plano_usuario_id");
 
                     b.ToTable("preferencias_plano", (string)null);
+                });
+
+            modelBuilder.Entity("PragFy.Domain.Push.Dispositivo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("Plataforma")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("plataforma");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("token");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.Property<DateTimeOffset>("VistoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("visto_em");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dispositivos");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_dispositivos_token");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_dispositivos_usuario_id");
+
+                    b.ToTable("dispositivos", (string)null);
                 });
 
             modelBuilder.Entity("PragFy.Infrastructure.Identidade.Usuario", b =>
@@ -1703,6 +1756,16 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_preferencias_plano_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.Push.Dispositivo", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dispositivos_usuarios_usuario_id");
                 });
 #pragma warning restore 612, 618
         }
