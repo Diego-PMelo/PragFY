@@ -1,5 +1,9 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PragFy.Domain.OpenFinance;
 using Testcontainers.PostgreSql;
 
 namespace PragFy.Api.Tests;
@@ -7,10 +11,13 @@ namespace PragFy.Api.Tests;
 /// <summary>
 /// Sobe a API de verdade contra um PostgreSQL real em Docker (Testcontainers).
 /// As migrations são aplicadas na inicialização, como no desenvolvimento.
+/// O Open Finance é substituído por <see cref="OpenFinanceFalso"/> e os jobs do Hangfire ficam desligados.
 /// </summary>
 public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+
+    internal OpenFinanceFalso OpenFinance { get; } = new();
 
     public Task InitializeAsync() => _postgres.StartAsync();
 
@@ -18,6 +25,12 @@ public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLif
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:pragfydb", _postgres.GetConnectionString());
+        builder.UseSetting("Jobs:Habilitados", "false");
+        builder.ConfigureTestServices(s =>
+        {
+            s.RemoveAll<IOpenFinanceProvider>();
+            s.AddSingleton<IOpenFinanceProvider>(OpenFinance);
+        });
     }
 
     async Task IAsyncLifetime.DisposeAsync()

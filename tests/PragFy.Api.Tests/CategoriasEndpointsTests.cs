@@ -28,5 +28,6 @@ public class CategoriasEndpointsTests(PragFyApiFactory factory) : IClassFixture<
             catalogo.Grupos.Select(g => g.Id));
         Assert.Equal(17, catalogo.Grupos.Sum(g => g.Categorias.Count));
         Assert.Contains(catalogo.Grupos.Single(g => g.Id == "risco").Categorias, c => c.Id == "apostas");
+        Assert.Equal(["entre-contas", "fatura-cartao", "investimentos"], catalogo.Transferencias.Select(c => c.Id));
     }
 }

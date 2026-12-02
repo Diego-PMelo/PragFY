@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.FeatureManagement;
 using PragFy.Domain.Edicoes;
+using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.Identidade;
 using PragFy.Infrastructure.Persistencia;
 
@@ -35,7 +36,7 @@ public static class Funcionalidades
 public sealed record FuncionalidadesResposta(bool CadastroAberto, bool ConexaoPorWidget);
 
 /// <summary>O que o app precisa saber para montar as telas da edição em execução.</summary>
-public sealed record ConfigResposta(Edicao Edicao, bool PrecisaCriarConta, FuncionalidadesResposta Funcionalidades);
+public sealed record ConfigResposta(Edicao Edicao, bool PrecisaCriarConta, bool OpenFinanceConfigurado, FuncionalidadesResposta Funcionalidades);
 
 public static class ConfigEndpoints
 {
@@ -50,13 +51,14 @@ public static class ConfigEndpoints
     }
 
     private static async Task<ConfigResposta> ObterAsync(
-        IOptions<OpcoesPragFy> opcoes, IFeatureManager features, PragFyDbContext db, CancellationToken ct)
+        IOptions<OpcoesPragFy> opcoes, IFeatureManager features, PragFyDbContext db, IOpenFinanceProvider openFinance, CancellationToken ct)
     {
         var cadastroAberto = await features.IsEnabledAsync(Funcionalidades.CadastroAberto);
         var existeUsuario = await db.Users.AnyAsync(ct);
         return new ConfigResposta(
             opcoes.Value.Edicao,
             PrecisaCriarConta: !existeUsuario,
+            OpenFinanceConfigurado: openFinance.Configurado,
             new FuncionalidadesResposta(cadastroAberto, await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget)));
     }
 }

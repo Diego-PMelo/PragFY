@@ -4,11 +4,18 @@ public enum TipoMovimento
 {
     Receita = 1,
     Despesa = 2,
+
+    /// <summary>
+    /// Dinheiro que só muda de lugar entre contas do próprio usuário (pagamento da fatura,
+    /// transferência entre contas, aplicação e resgate). Não conta como receita nem despesa,
+    /// senão a compra no cartão e o pagamento da fatura contariam duas vezes.
+    /// </summary>
+    Transferencia = 3,
 }
 
 /// <summary>
 /// Categoria de uma transação. Toda transação do PragFy precisa ter uma.
-/// Despesas sempre pertencem a um <see cref="Grupo"/>; receitas não têm grupo.
+/// Despesas sempre pertencem a um <see cref="Grupo"/>; receitas e transferências não têm grupo.
 /// </summary>
 public sealed class Categoria
 {

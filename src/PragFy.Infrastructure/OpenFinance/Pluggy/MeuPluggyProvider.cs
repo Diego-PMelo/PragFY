@@ -1,0 +1,130 @@
+using Microsoft.Extensions.Options;
+using PragFy.Domain.OpenFinance;
+
+namespace PragFy.Infrastructure.OpenFinance.Pluggy;
+
+/// <summary>
+/// Open Finance da edição Pessoal: lê, com as credenciais pessoais, os items que o dono
+/// conectou no Meu Pluggy (ADR 0007). A API não lista esses items; os itemId são cadastrados no PragFy.
+/// </summary>
+public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPluggy> opcoes) : IOpenFinanceProvider
+{
+    private const int TamanhoPagina = 500;
+    private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
+
+    public bool Configurado => opcoes.Value.Configurado;
+
+    public async Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct)
+    {
+        var item = await pluggy.GetAsync<PluggyItem>($"/items/{Uri.EscapeDataString(itemId)}", ct, nuloSe404: true);
+        return item is null
+            ? null
+            : new ItemExterno(item.Id, item.Connector?.Name ?? "Banco", item.Connector?.PrimaryColor, item.Status,
+                              item.ExecutionStatus, item.LastUpdatedAt, item.ConsentExpiresAt);
+    }
+
+    public async Task<IReadOnlyList<ContaExterna>> ListarContasAsync(string itemId, CancellationToken ct)
+    {
+        var contas = await TodasAsPaginasAsync<PluggyAccount>($"/accounts?itemId={Uri.EscapeDataString(itemId)}", ct);
+        return contas.Select(a => new ContaExterna(
+            a.Id,
+            a.Subtype switch
+            {
+                "CREDIT_CARD" => TipoConta.Cartao,
+                "SAVINGS_ACCOUNT" => TipoConta.Poupanca,
+                _ => a.Type == "CREDIT" ? TipoConta.Cartao : TipoConta.Corrente,
+            },
+            string.IsNullOrWhiteSpace(a.MarketingName) ? a.Name : a.MarketingName,
+            a.Number,
+            a.Balance,
+            a.CreditData?.CreditLimit,
+            a.BankData?.OverdraftUsedLimit,
+            a.CreditData?.MinimumPayment)).ToList();
+    }
+
+    public async Task<IReadOnlyList<TransacaoExterna>> ListarTransacoesAsync(string contaId, DateOnly desde, CancellationToken ct)
+    {
+        var resultado = new List<TransacaoExterna>();
+        var consulta = $"?accountId={Uri.EscapeDataString(contaId)}&dateFrom={desde:yyyy-MM-dd}";
+
+        // Paginação por cursor: "next" já é a query string da próxima página
+        for (var paginas = 0; consulta is not null && paginas < 200; paginas++)
+        {
+            var pagina = await pluggy.GetAsync<PluggyCursor<PluggyTransaction>>($"/v2/transactions{consulta}", ct);
+            foreach (var t in pagina?.Results ?? [])
+                resultado.Add(Converter(t));
+            consulta = string.IsNullOrEmpty(pagina?.Next) ? null : pagina.Next;
+        }
+        return resultado;
+    }
+
+    public async Task<IReadOnlyList<FaturaExterna>> ListarFaturasAsync(string contaId, CancellationToken ct)
+    {
+        var faturas = await TodasAsPaginasAsync<PluggyBill>($"/bills?accountId={Uri.EscapeDataString(contaId)}", ct);
+        return faturas.Select(b => new FaturaExterna(
+            b.Id,
+            DataLocal(b.DueDate),
+            b.TotalAmount,
+            b.MinimumPaymentAmount,
+            (b.FinanceCharges ?? []).Where(c => c.Type.StartsWith("LATE_PAYMENT", StringComparison.Ordinal)).Sum(c => c.Amount))).ToList();
+    }
+
+    public async Task<IReadOnlyList<EmprestimoExterno>> ListarEmprestimosAsync(string itemId, CancellationToken ct)
+    {
+        var emprestimos = await TodasAsPaginasAsync<PluggyLoan>($"/loans?itemId={Uri.EscapeDataString(itemId)}", ct);
+        return emprestimos.Select(l => new EmprestimoExterno(
+            l.Id,
+            l.ProductName,
+            l.Kind,
+            l.Payments?.ContractOutstandingBalance,
+            TaxaMensal(l.InterestRates),
+            l.Installments?.DueInstallments)).ToList();
+    }
+
+    internal static TransacaoExterna Converter(PluggyTransaction t)
+    {
+        // A Pluggy normaliza "type" (inclusive no cartão): CREDIT entrou, DEBIT saiu.
+        // Sem "type", vale o sinal do valor.
+        var direcao = t.Type switch
+        {
+            "CREDIT" => Direcao.Entrada,
+            "DEBIT" => Direcao.Saida,
+            _ => t.Amount < 0 ? Direcao.Saida : Direcao.Entrada,
+        };
+        return new TransacaoExterna(
+            t.Id,
+            DataLocal(t.Date),
+            t.Description,
+            t.DescriptionRaw,
+            Math.Abs(t.Amount),
+            direcao,
+            t.Category,
+            t.CategoryId,
+            Confirmada: t.Status != "PENDING");
+    }
+
+    /// <summary>Taxa pré-fixada do contrato, convertida para mensal (a Pluggy usa 1 = 100%).</summary>
+    internal static decimal? TaxaMensal(IEnumerable<PluggyInterestRate>? taxas)
+    {
+        var taxa = taxas?.FirstOrDefault(t => t.PreFixedRate is > 0);
+        if (taxa?.PreFixedRate is not { } valor) return null;
+        return taxa.TaxPeriodicity == "MONTHLY" ? valor : IdentificacaoDividas.AnualParaMensal(valor);
+    }
+
+    /// <summary>Data no fuso de Brasília (a Pluggy manda em UTC: 03:00Z é meia-noite aqui).</summary>
+    private static DateOnly DataLocal(DateTimeOffset instante) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instante, Brasilia).DateTime);
+
+    private async Task<List<T>> TodasAsPaginasAsync<T>(string caminho, CancellationToken ct)
+    {
+        var todos = new List<T>();
+        var separador = caminho.Contains('?') ? '&' : '?';
+        for (var pagina = 1; pagina <= 100; pagina++)
+        {
+            var resposta = await pluggy.GetAsync<PluggyPagina<T>>($"{caminho}{separador}pageSize={TamanhoPagina}&page={pagina}", ct);
+            todos.AddRange(resposta?.Results ?? []);
+            if (resposta is null || resposta.TotalPages <= pagina) break;
+        }
+        return todos;
+    }
+}

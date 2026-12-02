@@ -1,0 +1,190 @@
+using System.Net;
+using System.Net.Http.Json;
+using PragFy.Api.OpenFinance;
+using PragFy.Domain.OpenFinance;
+
+namespace PragFy.Api.Tests;
+
+public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture<PragFyApiFactory>
+{
+    private static readonly DateOnly Dia = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3);
+    private static string Mes => Dia.ToString("yyyy-MM");
+
+    /// <summary>Usuário novo, com o cenário da Maria cadastrado e sincronizado.</summary>
+    private async Task<(HttpClient Client, SincronizacaoResposta Sync, string ItemId)> MariaConectadaAsync(string email)
+    {
+        var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, email);
+        var itemId = Guid.NewGuid().ToString();
+        factory.OpenFinance.CenarioMaria(itemId, Dia);
+
+        var r = await client.PostAsJsonAsync("/api/conexoes", new { itemId });
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        return (client, (await r.Content.ReadFromJsonAsync<SincronizacaoResposta>(JsonTeste.Opcoes))!, itemId);
+    }
+
+    private static async Task<ExtratoResposta> ExtratoAsync(HttpClient client) =>
+        (await client.GetFromJsonAsync<ExtratoResposta>($"/api/transacoes?mes={Mes}", JsonTeste.Opcoes))!;
+
+    [Fact]
+    public async Task Cadastrar_o_item_sincroniza_contas_transacoes_dividas_e_avisa_o_que_classificar()
+    {
+        var (client, sync, _) = await MariaConectadaAsync("maria-of@pragfy.test");
+
+        Assert.Equal("Banco Horizonte", sync.Conexao.Banco);
+        Assert.Equal(2, sync.Conexao.Contas);
+        Assert.Equal(8, sync.TransacoesNovas);
+        Assert.Equal(3, sync.Pendentes);       // 2 Pix de terceiros + 1 compra genérica
+        Assert.Equal(3, sync.Dividas);         // crediário, cheque especial e cartão no rotativo
+
+        var extrato = await ExtratoAsync(client);
+        string? Categoria(string descricao) => extrato.Transacoes.Single(t => t.Descricao.StartsWith(descricao)).CategoriaId;
+        Assert.Equal("salario", Categoria("Salário"));
+        Assert.Equal("mercado", Categoria("Atacarejo"));
+        Assert.Equal("apostas", Categoria("Site de apostas"));
+        Assert.Equal("delivery", Categoria("Lanche"));
+        Assert.Equal("fatura-cartao", Categoria("Pagamento fatura"));
+        Assert.Null(Categoria("Compra deb"));
+
+        // Pagamento da fatura não conta como gasto (as compras do cartão já contam)
+        Assert.Equal(1850m + 250m + 250m, extrato.Entradas);
+        Assert.Equal(260m + 80m + 62m + 89m, extrato.Saidas);
+
+        var dividas = await client.GetFromJsonAsync<List<DividaResposta>>("/api/dividas", JsonTeste.Opcoes);
+        Assert.Equal(
+            [TipoDivida.CartaoRotativo, TipoDivida.ChequeEspecial, TipoDivida.Financiamento],
+            dividas!.Select(d => d.Tipo).Order());
+
+        var avisos = await client.GetFromJsonAsync<List<NotificacaoResposta>>("/api/notificacoes", JsonTeste.Opcoes);
+        var aviso = Assert.Single(avisos!);
+        Assert.Equal("3 transações para classificar", aviso.Titulo);
+        Assert.Equal("/classificar", aviso.Link);
+    }
+
+    [Fact]
+    public async Task Sincronizar_de_novo_nao_duplica_nada()
+    {
+        var (client, sync, _) = await MariaConectadaAsync("idempotente@pragfy.test");
+
+        var r = await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+        var segunda = await r.Content.ReadFromJsonAsync<SincronizacaoResposta>(JsonTeste.Opcoes);
+
+        Assert.Equal(0, segunda!.TransacoesNovas);
+        Assert.Equal(3, segunda.Dividas);
+        Assert.Equal(8, (await ExtratoAsync(client)).Transacoes.Count);
+    }
+
+    [Fact]
+    public async Task Classificar_com_lembrar_vale_para_as_iguais_e_para_as_proximas()
+    {
+        var (client, sync, itemId) = await MariaConectadaAsync("lembrar@pragfy.test");
+        var pendentes = await client.GetFromJsonAsync<List<TransacaoResposta>>("/api/transacoes/pendentes", JsonTeste.Opcoes);
+        var pix = pendentes!.First(t => t.Descricao.StartsWith("Pix recebido J Silva"));
+
+        var r = await client.PutAsJsonAsync($"/api/transacoes/{pix.Id}/categoria", new { categoriaId = "bicos", lembrar = true });
+        var classificacao = await r.Content.ReadFromJsonAsync<ClassificacaoResposta>(JsonTeste.Opcoes);
+        Assert.Equal("bicos", classificacao!.Transacao.CategoriaId);
+        Assert.Equal(1, classificacao.OutrasClassificadas);   // o outro Pix do J Silva
+
+        // Um Pix novo do J Silva já chega classificado pela regra
+        var corrente = factory.OpenFinance.Itens[itemId].Contas[0].Id;
+        factory.OpenFinance.Itens[itemId].Transacoes[corrente].Add(
+            new($"{itemId[..8]}-t9", Dia, "Pix recebido J Silva 28/11", "PIX RECEBIDO J SILVA 28/11", 150m, Direcao.Entrada, "Transfers", null, true));
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+
+        var extrato = await ExtratoAsync(client);
+        Assert.All(extrato.Transacoes.Where(t => t.Descricao.StartsWith("Pix recebido J Silva")), t => Assert.Equal("bicos", t.CategoriaId));
+        Assert.Equal(1, extrato.Pendentes);
+    }
+
+    [Fact]
+    public async Task Classificar_a_ultima_pendente_encerra_o_aviso()
+    {
+        var (client, _, _) = await MariaConectadaAsync("aviso@pragfy.test");
+        var pendentes = await client.GetFromJsonAsync<List<TransacaoResposta>>("/api/transacoes/pendentes", JsonTeste.Opcoes);
+
+        foreach (var t in pendentes!)
+            await client.PutAsJsonAsync($"/api/transacoes/{t.Id}/categoria",
+                new { categoriaId = t.Direcao == Direcao.Entrada ? "bicos" : "vestuario", lembrar = false });
+
+        var avisos = await client.GetFromJsonAsync<List<NotificacaoResposta>>("/api/notificacoes", JsonTeste.Opcoes);
+        Assert.All(avisos!, n => Assert.True(n.Lida));
+    }
+
+    [Fact]
+    public async Task Escolha_do_usuario_sobrevive_a_sincronizacao()
+    {
+        var (client, sync, _) = await MariaConectadaAsync("escolha@pragfy.test");
+        var atacarejo = (await ExtratoAsync(client)).Transacoes.Single(t => t.Descricao == "Atacarejo");
+
+        await client.PutAsJsonAsync($"/api/transacoes/{atacarejo.Id}/categoria", new { categoriaId = "outros", lembrar = false });
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+
+        Assert.Equal("outros", (await ExtratoAsync(client)).Transacoes.Single(t => t.Id == atacarejo.Id).CategoriaId);
+    }
+
+    [Fact]
+    public async Task Categoria_que_nao_combina_com_o_sentido_e_recusada()
+    {
+        var (client, _, _) = await MariaConectadaAsync("sentido@pragfy.test");
+        var salario = (await ExtratoAsync(client)).Transacoes.Single(t => t.Descricao.StartsWith("Salário"));
+
+        var r = await client.PutAsJsonAsync($"/api/transacoes/{salario.Id}/categoria", new { categoriaId = "mercado", lembrar = false });
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+    }
+
+    [Fact]
+    public async Task ItemId_invalido_inexistente_ou_repetido_e_recusado()
+    {
+        var (client, _, itemId) = await MariaConectadaAsync("validacao@pragfy.test");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/conexoes", new { itemId = "nao-e-um-id" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/conexoes", new { itemId = Guid.NewGuid() })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/conexoes", new { itemId })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Um_usuario_nunca_ve_nem_mexe_nos_dados_bancarios_de_outro()
+    {
+        var (a, syncA, _) = await MariaConectadaAsync("dono-a@pragfy.test");
+        var b = await ApiCliente.CriarUsuarioLogadoAsync(factory, "dono-b@pragfy.test");
+        var transacaoDeA = (await ExtratoAsync(a)).Transacoes[0];
+
+        Assert.Empty((await b.GetFromJsonAsync<List<ConexaoResposta>>("/api/conexoes", JsonTeste.Opcoes))!);
+        Assert.Empty((await ExtratoAsync(b)).Transacoes);
+        Assert.Empty((await b.GetFromJsonAsync<List<DividaResposta>>("/api/dividas", JsonTeste.Opcoes))!);
+        Assert.Empty((await b.GetFromJsonAsync<List<NotificacaoResposta>>("/api/notificacoes", JsonTeste.Opcoes))!);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await b.PutAsJsonAsync($"/api/transacoes/{transacaoDeA.Id}/categoria", new { categoriaId = "outros", lembrar = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.PostAsync($"/api/conexoes/{syncA.Conexao.Id}/sincronizar", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.DeleteAsync($"/api/conexoes/{syncA.Conexao.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Remover_a_conexao_apaga_os_dados_que_vieram_dela()
+    {
+        var (client, sync, _) = await MariaConectadaAsync("remover@pragfy.test");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.DeleteAsync($"/api/conexoes/{sync.Conexao.Id}")).StatusCode);
+
+        Assert.Empty((await ExtratoAsync(client)).Transacoes);
+        Assert.Empty((await client.GetFromJsonAsync<List<ContaResposta>>("/api/contas", JsonTeste.Opcoes))!);
+        Assert.Empty((await client.GetFromJsonAsync<List<DividaResposta>>("/api/dividas", JsonTeste.Opcoes))!);
+    }
+
+    [Fact]
+    public async Task Sem_credenciais_do_meu_pluggy_a_api_explica_o_que_falta()
+    {
+        var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, "sem-credenciais@pragfy.test");
+        factory.OpenFinance.Configurado = false;
+        try
+        {
+            var r = await client.PostAsJsonAsync("/api/conexoes", new { itemId = Guid.NewGuid() });
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode);
+            Assert.Contains("Pluggy:ClientId", await r.Content.ReadAsStringAsync());
+        }
+        finally
+        {
+            factory.OpenFinance.Configurado = true;
+        }
+    }
+}

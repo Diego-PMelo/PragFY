@@ -1,0 +1,86 @@
+namespace PragFy.Domain.OpenFinance;
+
+/// <summary>Sentido do dinheiro do ponto de vista do usuário.</summary>
+public enum Direcao
+{
+    Entrada = 1,
+    Saida = 2,
+}
+
+public enum TipoConta
+{
+    Corrente = 1,
+    Poupanca = 2,
+    Cartao = 3,
+}
+
+/// <summary>Uma conexão (item) com um banco, como o agregador a descreve.</summary>
+public sealed record ItemExterno(
+    string Id,
+    string Banco,
+    string? CorBanco,
+    string Status,
+    string? StatusExecucao,
+    DateTimeOffset? AtualizadoNoBancoEm,
+    DateTimeOffset? AutorizacaoExpiraEm);
+
+public sealed record ContaExterna(
+    string Id,
+    TipoConta Tipo,
+    string Nome,
+    string? Numero,
+    decimal Saldo,
+    decimal? LimiteCredito,
+    decimal? ChequeEspecialUsado,
+    decimal? PagamentoMinimo);
+
+/// <summary>Valor sempre positivo; o sentido vem em <see cref="Direcao"/>.</summary>
+public sealed record TransacaoExterna(
+    string Id,
+    DateOnly Data,
+    string Descricao,
+    string? DescricaoOriginal,
+    decimal Valor,
+    Direcao Direcao,
+    string? CategoriaAgregador,
+    string? CategoriaAgregadorId,
+    bool Confirmada);
+
+public sealed record FaturaExterna(
+    string Id,
+    DateOnly Vencimento,
+    decimal Total,
+    decimal? PagamentoMinimo,
+    decimal EncargosDeAtraso);
+
+public sealed record EmprestimoExterno(
+    string Id,
+    string Produto,
+    string Tipo,
+    decimal? SaldoDevedor,
+    decimal? TaxaMensal,
+    int? ParcelasRestantes);
+
+/// <summary>
+/// Porta de entrada do Open Finance (ADR 0004, 0007 e 0008). Na edição Pessoal é o Meu Pluggy;
+/// na Comercial será o plano pago da Pluggy. O resto do sistema não sabe qual está em uso.
+/// </summary>
+public interface IOpenFinanceProvider
+{
+    /// <summary>Indica se as credenciais estão configuradas.</summary>
+    bool Configurado { get; }
+
+    /// <summary>Dados do item, ou nulo se não existir ou não pertencer a estas credenciais.</summary>
+    Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct);
+
+    Task<IReadOnlyList<ContaExterna>> ListarContasAsync(string itemId, CancellationToken ct);
+
+    Task<IReadOnlyList<TransacaoExterna>> ListarTransacoesAsync(string contaId, DateOnly desde, CancellationToken ct);
+
+    Task<IReadOnlyList<FaturaExterna>> ListarFaturasAsync(string contaId, CancellationToken ct);
+
+    Task<IReadOnlyList<EmprestimoExterno>> ListarEmprestimosAsync(string itemId, CancellationToken ct);
+}
+
+/// <summary>Credenciais ausentes ou recusadas pelo agregador.</summary>
+public sealed class OpenFinanceIndisponivelException(string mensagem, Exception? interna = null) : Exception(mensagem, interna);

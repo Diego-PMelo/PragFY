@@ -8,8 +8,11 @@ public sealed record CategoriaResposta(string Id, string Nome, string Cor, strin
 
 public sealed record GrupoResposta(string Id, string Nome, string Descricao, string Cor, IReadOnlyList<CategoriaResposta> Categorias);
 
-/// <summary>Receitas e, para as despesas, os grupos com as categorias de cada um.</summary>
-public sealed record CatalogoResposta(IReadOnlyList<CategoriaResposta> Receitas, IReadOnlyList<GrupoResposta> Grupos);
+/// <summary>Receitas; para as despesas, os grupos com as categorias de cada um; e as transferências.</summary>
+public sealed record CatalogoResposta(
+    IReadOnlyList<CategoriaResposta> Receitas,
+    IReadOnlyList<GrupoResposta> Grupos,
+    IReadOnlyList<CategoriaResposta> Transferencias);
 
 public static class CategoriasEndpoints
 {
@@ -37,6 +40,8 @@ public static class CategoriasEndpoints
                 categorias.Where(c => c.GrupoId == g.Id).Select(Map).ToList()))
             .ToList();
 
-        return new CatalogoResposta(receitas, despesasPorGrupo);
+        var transferencias = categorias.Where(c => c.Tipo == TipoMovimento.Transferencia).Select(Map).ToList();
+
+        return new CatalogoResposta(receitas, despesasPorGrupo, transferencias);
     }
 }
