@@ -1,0 +1,12 @@
+# Decisões de arquitetura
+
+Cada arquivo registra uma decisão: o contexto, o que foi decidido e as consequências. Uma decisão nova que substitui outra ganha um arquivo novo, e a antiga é marcada como "Substituída".
+
+| Nº | Decisão | Status |
+|---|---|---|
+| [0001](0001-monolito-modular-dotnet.md) | Back-end como monolito modular em .NET 10 | Aceita |
+| [0002](0002-app-expo.md) | App em React Native com Expo (Android, iOS e web) | Aceita |
+| [0003](0003-postgresql.md) | PostgreSQL como banco de dados | Aceita |
+| [0004](0004-open-finance-pluggy.md) | Open Finance por um agregador regulado (Pluggy) | Aceita |
+| [0005](0005-ia-claude.md) | IA com a Claude API; contas feitas pelo código | Aceita |
+| [0006](0006-azure-brasil.md) | Hospedagem no Azure, região Brazil South | Aceita |

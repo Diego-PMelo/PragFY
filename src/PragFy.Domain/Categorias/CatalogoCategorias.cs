@@ -1,0 +1,62 @@
+namespace PragFy.Domain.Categorias;
+
+/// <summary>
+/// Catálogo inicial de grupos e categorias, vindo do protótipo (prototipo/js/data.js).
+/// É a fonte do seed do banco: mudar aqui gera uma nova migration.
+/// </summary>
+public static class CatalogoCategorias
+{
+    public const string Essencial = "essencial";
+    public const string Ajustavel = "ajustavel";
+    public const string CustoDinheiro = "custo-dinheiro";
+    public const string Risco = "risco";
+    public const string Divida = "divida";
+
+    public static IReadOnlyList<Grupo> Grupos { get; } =
+    [
+        G(Essencial,     "Essencial",            "#3355ff", "Não cortamos o essencial.", 1),
+        G(Ajustavel,     "Dá para ajustar",      "#f59e0b", "Onde costuma estar a economia.", 2),
+        G(CustoDinheiro, "Custo do dinheiro",    "#e05252", "Juros e tarifas: dinheiro que não volta.", 3),
+        G(Risco,         "Risco",                "#db2777", "Gastos que podem virar um problema.", 4),
+        G(Divida,        "Pagamento de dívidas", "#8b5cf6", "Parcelas e pagamentos de dívidas.", 5),
+    ];
+
+    public static IReadOnlyList<Categoria> Categorias { get; } =
+    [
+        // Receitas
+        R("salario",     "Salário",               "#1a9e5c", "bi-briefcase", 1),
+        R("bicos",       "Bicos e extras",        "#8b5cf6", "bi-stars", 2),
+        R("vendas",      "Vendas",                "#0891b2", "bi-basket", 3),
+        R("beneficios",  "Benefícios do governo", "#16a34a", "bi-bank2", 4),
+        R("rendimentos", "Rendimentos",           "#3355ff", "bi-graph-up", 5),
+        R("outrasrec",   "Outras entradas",       "#64748b", "bi-plus-circle", 6),
+
+        // Despesas
+        D("moradia",     "Moradia",             Essencial,     "#e55353", "bi-house", 10),
+        D("contas",      "Contas da casa",      Essencial,     "#6366f1", "bi-lightning", 11),
+        D("mercado",     "Mercado",             Essencial,     "#f59e0b", "bi-cart", 12),
+        D("transporte",  "Transporte",          Essencial,     "#0891b2", "bi-bus-front", 13),
+        D("saude",       "Saúde",               Essencial,     "#db2777", "bi-heart-pulse", 14),
+        D("celular",     "Celular e internet",  Essencial,     "#0ea5e9", "bi-phone", 15),
+        D("educacao",    "Educação",            Essencial,     "#14b8a6", "bi-mortarboard", 16),
+        D("delivery",    "Delivery e lanches",  Ajustavel,     "#fb923c", "bi-bag", 20),
+        D("apps",        "Apps de transporte",  Ajustavel,     "#38bdf8", "bi-car-front", 21),
+        D("assinaturas", "Assinaturas",         Ajustavel,     "#a78bfa", "bi-play-btn", 22),
+        D("lazer",       "Lazer",               Ajustavel,     "#65a30d", "bi-controller", 23),
+        D("vestuario",   "Vestuário",           Ajustavel,     "#c084fc", "bi-bag-heart", 24),
+        D("outros",      "Outros gastos",       Ajustavel,     "#94a3b8", "bi-three-dots", 25),
+        D("juros",       "Juros e encargos",    CustoDinheiro, "#ef4444", "bi-percent", 30),
+        D("tarifas",     "Tarifas bancárias",   CustoDinheiro, "#f87171", "bi-bank", 31),
+        D("apostas",     "Apostas",             Risco,         "#be185d", "bi-dice-5", 40),
+        D("parcelas",    "Parcelas de dívidas", Divida,        "#7c3aed", "bi-credit-card", 50),
+    ];
+
+    private static Grupo G(string id, string nome, string cor, string descricao, int ordem) =>
+        new() { Id = id, Nome = nome, Cor = cor, Descricao = descricao, Ordem = ordem };
+
+    private static Categoria R(string id, string nome, string cor, string icone, int ordem) =>
+        new() { Id = id, Nome = nome, Tipo = TipoMovimento.Receita, Cor = cor, Icone = icone, Ordem = ordem };
+
+    private static Categoria D(string id, string nome, string grupoId, string cor, string icone, int ordem) =>
+        new() { Id = id, Nome = nome, Tipo = TipoMovimento.Despesa, GrupoId = grupoId, Cor = cor, Icone = icone, Ordem = ordem };
+}
