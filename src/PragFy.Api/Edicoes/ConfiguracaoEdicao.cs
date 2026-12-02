@@ -1,0 +1,117 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Microsoft.FeatureManagement;
+using PragFy.Domain.Edicoes;
+using PragFy.Infrastructure.Identidade;
+using PragFy.Infrastructure.Persistencia;
+
+namespace PragFy.Api.Edicoes;
+
+/// <summary>Seção "PragFy" do appsettings.</summary>
+public sealed class OpcoesPragFy
+{
+    public const string Secao = "PragFy";
+
+    public Edicao Edicao { get; set; } = Edicao.Pessoal;
+
+    /// <summary>
+    /// Fora do desenvolvimento, a criação da primeira conta exige este token no header
+    /// <c>X-Token-Configuracao</c>. Fica no Key Vault, nunca no Git.
+    /// </summary>
+    public string? TokenConfiguracaoInicial { get; set; }
+}
+
+/// <summary>Feature flags (seção "FeatureManagement"). Os valores padrão por edição estão no appsettings.</summary>
+public static class Funcionalidades
+{
+    /// <summary>Qualquer pessoa pode criar conta. Desligado na Pessoal.</summary>
+    public const string CadastroAberto = "CadastroAberto";
+
+    /// <summary>Bancos conectados pelo widget Pluggy Connect dentro do app. Desligado na Pessoal (Meu Pluggy).</summary>
+    public const string ConexaoPorWidget = "ConexaoPorWidget";
+}
+
+public sealed record FuncionalidadesResposta(bool CadastroAberto, bool ConexaoPorWidget);
+
+/// <summary>O que o app precisa saber para montar as telas da edição em execução.</summary>
+public sealed record ConfigResposta(Edicao Edicao, bool PrecisaCriarConta, FuncionalidadesResposta Funcionalidades);
+
+public static class ConfigEndpoints
+{
+    public static IEndpointRouteBuilder MapConfig(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/config", ObterAsync)
+            .WithName("ObterConfig")
+            .WithTags("Config")
+            .WithSummary("Edição em execução e funcionalidades ligadas")
+            .AllowAnonymous();
+        return app;
+    }
+
+    private static async Task<ConfigResposta> ObterAsync(
+        IOptions<OpcoesPragFy> opcoes, IFeatureManager features, PragFyDbContext db, CancellationToken ct)
+    {
+        var cadastroAberto = await features.IsEnabledAsync(Funcionalidades.CadastroAberto);
+        var existeUsuario = await db.Users.AnyAsync(ct);
+        return new ConfigResposta(
+            opcoes.Value.Edicao,
+            PrecisaCriarConta: !existeUsuario,
+            new FuncionalidadesResposta(cadastroAberto, await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget)));
+    }
+}
+
+/// <summary>Quem pode criar conta, conforme a edição (ADR 0008).</summary>
+public static class RegraDeCadastro
+{
+    public sealed record Decisao(bool Permitido, string? Motivo = null);
+
+    /// <param name="cadastroAberto">Flag <see cref="Funcionalidades.CadastroAberto"/> (Comercial).</param>
+    /// <param name="existeUsuario">Já há alguma conta no banco.</param>
+    /// <param name="desenvolvimento">Ambiente de desenvolvimento (máquina local ou testes).</param>
+    public static Decisao Decidir(bool cadastroAberto, bool existeUsuario, bool desenvolvimento,
+                                  string? tokenConfigurado, string? tokenInformado)
+    {
+        if (cadastroAberto)
+            return new(true);
+
+        if (existeUsuario)
+            return new(false, "O cadastro está fechado nesta edição: a conta do dono já existe.");
+
+        // Primeiro acesso da edição Pessoal: cria a conta do dono.
+        if (desenvolvimento)
+            return new(true);
+
+        if (string.IsNullOrEmpty(tokenConfigurado))
+            return new(false, "Configure PragFy:TokenConfiguracaoInicial para criar a conta do dono.");
+
+        return CryptographicEquals(tokenConfigurado, tokenInformado)
+            ? new(true)
+            : new(false, "Token de configuração inicial inválido.");
+    }
+
+    private static bool CryptographicEquals(string esperado, string? informado) =>
+        informado is not null &&
+        System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(esperado), System.Text.Encoding.UTF8.GetBytes(informado));
+
+    /// <summary>Filtro dos endpoints do Identity: barra o /register quando a regra não permite.</summary>
+    public static async ValueTask<object?> FiltrarCadastroAsync(EndpointFilterInvocationContext ctx, EndpointFilterDelegate next)
+    {
+        var http = ctx.HttpContext;
+        if (http.Request.Path.Value?.EndsWith("/register", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var sp = http.RequestServices;
+            var decisao = Decidir(
+                await sp.GetRequiredService<IFeatureManager>().IsEnabledAsync(Funcionalidades.CadastroAberto),
+                await sp.GetRequiredService<UserManager<Usuario>>().Users.AnyAsync(http.RequestAborted),
+                sp.GetRequiredService<IHostEnvironment>().IsDevelopment(),
+                sp.GetRequiredService<IOptions<OpcoesPragFy>>().Value.TokenConfiguracaoInicial,
+                http.Request.Headers["X-Token-Configuracao"].FirstOrDefault());
+
+            if (!decisao.Permitido)
+                return Results.Problem(decisao.Motivo, statusCode: StatusCodes.Status403Forbidden, title: "Cadastro fechado");
+        }
+        return await next(ctx);
+    }
+}
