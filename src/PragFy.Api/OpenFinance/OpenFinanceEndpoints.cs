@@ -24,6 +24,11 @@ public sealed record CadastrarConexaoRequisicao(string ItemId);
 
 public sealed record SincronizacaoResposta(ConexaoResposta Conexao, int TransacoesNovas, int Pendentes, int Dividas);
 
+/// <summary>Resultado de sincronizar todas as conexões ao abrir o app.</summary>
+/// <param name="Sincronizadas">Conexões que foram ao banco agora (as sincronizadas há pouco ficam de fora).</param>
+/// <param name="TransacoesNovas">Transações novas em todas elas.</param>
+public sealed record SincronizacaoGeralResposta(int Sincronizadas, int TransacoesNovas);
+
 public sealed record InvestimentoResposta(Guid Id, string Banco, string Nome, string Tipo, string? Subtipo, decimal Saldo, DateTimeOffset AtualizadoEm);
 
 public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoConta Tipo, string Nome, string? Numero, decimal Saldo, decimal? LimiteCredito);
@@ -31,12 +36,24 @@ public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoCo
 public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
     string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
-    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista, Natureza? Natureza);
+    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista, Natureza? Natureza, Destino? Destino);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
     IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, IReadOnlyList<TransacaoResposta> Transacoes, decimal SaidasPrevistas,
-    decimal Guardado, FixosDoMesResposta? Fixos);
+    decimal Guardado, FixosDoMesResposta? Fixos, decimal Emprestado, IReadOnlyList<TotalPorCategoria> EntradasPorCategoria,
+    IReadOnlyList<TotalPorDestino> Destinos, decimal Aplicado, decimal Resgatado);
+
+/// <summary>Uma dívida no patrimônio: quanto falta pagar e, quando o banco informa, as parcelas e os juros.</summary>
+public sealed record DividaDoPatrimonio(TipoDivida Tipo, string Nome, decimal Saldo, decimal? ParcelaMensal, int? ParcelasRestantes, decimal? TaxaMensal);
+
+/// <summary>
+/// O que o usuário tem e o que deve. No cartão, o limite usado se divide em fatura atual e parcelas futuras;
+/// <c>Dividas</c> são os empréstimos e financiamentos, um a um.
+/// </summary>
+public sealed record PatrimonioResposta(
+    decimal NaConta, decimal Guardado, decimal Investido, decimal LimiteUsado, decimal FaturaAtual, decimal ParcelasFuturas,
+    IReadOnlyList<DividaDoPatrimonio> Dividas, decimal TotalDasDividas, decimal Deve, bool TemCartao, bool TemInvestimentos);
 
 /// <summary>Um gasto fixo no mês: o que já saiu, ou o valor típico e o dia em que costuma cair.</summary>
 public sealed record FixoDoMes(string Nome, string? CategoriaId, decimal Valor, int Dia);
@@ -76,6 +93,8 @@ public static class OpenFinanceEndpoints
         conexoes.MapGet("/", ListarConexoesAsync).WithName("ListarConexoes").WithSummary("Bancos conectados");
         conexoes.MapPost("/", CadastrarConexaoAsync).WithName("CadastrarConexao")
             .WithSummary("Cadastra um item do Meu Pluggy pelo itemId e já sincroniza (edição Pessoal)");
+        conexoes.MapPost("/sincronizar", SincronizarTodasAsync).WithName("SincronizarTodas")
+            .WithSummary("Sincroniza todas as conexões (o app chama ao abrir); pula as sincronizadas há menos de 5 minutos");
         conexoes.MapPost("/{id:guid}/sincronizar", SincronizarAsync).WithName("SincronizarConexao").WithSummary("Sincroniza agora");
         conexoes.MapDelete("/{id:guid}", RemoverConexaoAsync).WithName("RemoverConexao")
             .WithSummary("Remove a conexão e os dados que vieram dela");
@@ -91,6 +110,8 @@ public static class OpenFinanceEndpoints
             .WithSummary("Define a categoria; com \"lembrar\", vale para as próximas com a mesma descrição");
         dados.MapPut("/transacoes/{id:guid}/natureza", DefinirNaturezaAsync).WithName("DefinirNatureza")
             .WithSummary("Fixo ou variável (vale para o grupo: mesma descrição ou mesma pessoa), só desta vez, ou volta ao automático");
+        dados.MapGet("/patrimonio", PatrimonioAsync).WithName("ObterPatrimonio")
+            .WithSummary("O que você tem (na conta, guardado, investido) e o que deve (cartão e dívidas, uma a uma)");
         dados.MapGet("/dividas", ListarDividasAsync).WithName("ListarDividas").WithSummary("Dívidas encontradas pelo Open Finance");
         return app;
     }
@@ -176,6 +197,30 @@ public static class OpenFinanceEndpoints
         }
     }
 
+    /// <summary>Intervalo mínimo entre duas sincronizações da mesma conexão quando o app abre.</summary>
+    public static readonly TimeSpan IntervaloAoAbrir = TimeSpan.FromMinutes(5);
+
+    private static async Task<SincronizacaoGeralResposta> SincronizarTodasAsync(
+        PragFyDbContext db, SincronizadorOpenFinance sincronizador, ServicoIA ia, TimeProvider relogio, CancellationToken ct)
+    {
+        var limite = relogio.GetUtcNow() - IntervaloAoAbrir;
+        var ids = await db.Conexoes.Where(c => c.SincronizadoEm == null || c.SincronizadoEm < limite).Select(c => c.Id).ToListAsync(ct);
+        int sincronizadas = 0, novas = 0;
+        foreach (var id in ids)
+        {
+            // Um banco fora do ar não impede os outros; o erro fica na conexão e vira aviso
+            try
+            {
+                var r = await sincronizador.SincronizarAsync(id, ct);
+                await SugerirCategoriasSePossivelAsync(ia, r, ct);
+                sincronizadas++;
+                novas += r.TransacoesNovas;
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { }
+        }
+        return new SincronizacaoGeralResposta(sincronizadas, novas);
+    }
+
     private static async Task<Results<NoContent, NotFound>> RemoverConexaoAsync(Guid id, PragFyDbContext db, CancellationToken ct)
     {
         var conexao = await db.Conexoes.SingleOrDefaultAsync(c => c.Id == id, ct);
@@ -220,7 +265,7 @@ public static class OpenFinanceEndpoints
         return TypedResults.Ok(new ExtratoResposta(
             inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture), resumo.Entradas, resumo.Saidas, resumo.Resultado,
             resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje, perfil)).ToList(), resumo.SaidasPrevistas,
-            resumo.Guardado, fixos));
+            resumo.Guardado, fixos, resumo.Emprestado, resumo.EntradasPorCategoria, resumo.Destinos, resumo.Aplicado, resumo.Resgatado));
     }
 
     /// <summary>Os gastos fixos comparados com o mês: os que já saíram e os que ainda vêm, com o dia típico.</summary>
@@ -344,6 +389,19 @@ public static class OpenFinanceEndpoints
         return TypedResults.Ok(new ClassificacaoResposta(Mapear(transacao, nomes, Hoje(relogio)), outras));
     }
 
+    private static async Task<PatrimonioResposta> PatrimonioAsync(PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
+    {
+        var hoje = Hoje(relogio);
+        var contas = await db.Contas.AsNoTracking().ToListAsync(ct);
+        var investimentos = await db.Investimentos.AsNoTracking().ToListAsync(ct);
+        var cartoes = contas.Where(c => c.Tipo == TipoConta.Cartao).Select(c => c.Id).ToList();
+        var futurasNoCartao = await db.Transacoes.AsNoTracking().Where(t => cartoes.Contains(t.ContaId) && t.Data > hoje).ToListAsync(ct);
+        var p = CalculoPatrimonio.Calcular(contas, investimentos, await db.Dividas.AsNoTracking().ToListAsync(ct), futurasNoCartao, hoje);
+        return new PatrimonioResposta(p.NaConta, p.Guardado, p.Investido, p.LimiteUsado, p.FaturaAtual, p.ParcelasFuturas,
+            p.Dividas.Select(d => new DividaDoPatrimonio(d.Tipo, d.Nome, d.Saldo, d.ParcelaMensal, d.ParcelasRestantes, d.TaxaMensal)).ToList(),
+            p.TotalDasDividas, p.Deve, cartoes.Count > 0, investimentos.Count > 0);
+    }
+
     private static async Task<List<InvestimentoResposta>> ListarInvestimentosAsync(PragFyDbContext db, CancellationToken ct) =>
         await (from i in db.Investimentos
                join x in db.Conexoes on i.ConexaoId equals x.Id
@@ -387,5 +445,6 @@ public static class OpenFinanceEndpoints
     private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas, DateOnly hoje, PerfilDoMes? perfil = null) => new(
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.DescricaoParaExibir, t.Valor, t.Direcao,
         t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje),
-        perfil is { PorPadroes: true } ? perfil.Natureza(t) : null);
+        perfil is { PorPadroes: true } ? perfil.Natureza(t) : null,
+        t.Direcao == Direcao.Saida ? Destinos.DaCategoria(t.CategoriaId) : null);
 }

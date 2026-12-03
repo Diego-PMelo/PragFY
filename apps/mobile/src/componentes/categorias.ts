@@ -1,12 +1,19 @@
 import type { Catalogo, CategoriaInfo } from '@/api/client';
+import { DESTINOS, type IdDestino } from '@/tema/cores';
 
 /**
  * Categorias que combinam com o sentido, em seções: entrada é receita ou transferência;
- * saída é despesa (por grupo) ou transferência. A API recusa o que não combina.
+ * saída é despesa, pelos destinos do dinheiro (contas da vida, escolhas, dívidas), ou transferência.
+ * A API recusa o que não combina.
  */
 export function secoesDaCategoria(catalogo: Catalogo, entrada: boolean): { titulo: string; categorias: CategoriaInfo[] }[] {
+  const porDestino = new Map<IdDestino, CategoriaInfo[]>();
+  catalogo.grupos.forEach((g) => {
+    const id = g.destino as IdDestino;
+    porDestino.set(id, [...(porDestino.get(id) ?? []), ...g.categorias]);
+  });
   const secoes = entrada
-    ? [{ titulo: 'Receita', categorias: catalogo.receitas }]
-    : catalogo.grupos.map((g) => ({ titulo: g.nome, categorias: g.categorias }));
-  return [...secoes, { titulo: 'Só mudou de lugar (não é receita nem gasto)', categorias: catalogo.transferencias }];
+    ? [{ titulo: 'Entrou', categorias: catalogo.receitas }]
+    : [...porDestino.entries()].map(([id, categorias]) => ({ titulo: DESTINOS[id].nome, categorias }));
+  return [...secoes, { titulo: 'Entre suas contas (não é gasto nem renda)', categorias: catalogo.transferencias }];
 }

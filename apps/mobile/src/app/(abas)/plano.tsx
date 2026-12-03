@@ -4,14 +4,17 @@ import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { api, type Plano } from '@/api/client';
-import { useCategorias, useIA, usePlano } from '@/api/consultas';
-import { AvisoPendente, Cabecalho, ItemAcao, Secao } from '@/componentes/blocos';
+import { useIA, usePlano } from '@/api/consultas';
+import { Cabecalho, IndicadorFase, Secao } from '@/componentes/blocos';
+import { MesNormal } from '@/componentes/dinheiro';
 import { SeloIA } from '@/componentes/ia';
+import { Icone } from '@/componentes/icone';
 import { Aviso, Botao, Campo, Carregando, Cartao, Pergunta, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
-import { diaMes, mesCurto, mesDaqui, porcento } from '@/util/datas';
+import { mesCurto, mesDaqui, porcento } from '@/util/datas';
 import { formatarReais, lerReais, paraCampo } from '@/util/dinheiro';
+import { numeroDaFase, progressoDaFase, proximoPasso } from '@/util/fase';
 
 const FASES = {
   SairDoVermelho: { numero: 1, nome: 'Sair do vermelho', tom: 'vermelho', icone: 'pause-circle-outline', titulo: 'Agora não é hora de investir, e tudo bem.' },
@@ -39,13 +42,13 @@ export default function PlanoTela() {
   const fase = FASES[p.fase as keyof typeof FASES];
   const s = p.situacao;
   const c = s.composicao;
+  const porPadroes = !!c?.porPadroes && c.destinos.length > 0;
   const perguntar = () => router.push({ pathname: '/perguntar', params: { sobre: `meu plano (fase ${fase.numero}: ${fase.nome})` } });
 
   return (
     <Tela>
       <Cabecalho
         titulo="Seu plano"
-        sub={`Fase ${fase.numero} de 3 · ${fase.nome}`}
         direita={
           ia.ligada ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Pergunte à IA sobre o seu plano" onPress={perguntar} hitSlop={8}>
@@ -54,62 +57,47 @@ export default function PlanoTela() {
           ) : null
         }
       />
-      <AvisoPendente tom={fase.tom} icone={fase.icone} titulo={fase.titulo} texto={p.motivoFase} />
+      <IndicadorFase fase={numeroDaFase(p)} progresso={progressoDaFase(p)} proximoPasso={proximoPasso(p)} />
+      <Texto fraco>{p.motivoFase}</Texto>
+      {p.rendaExtra ? (
+        <Aviso tipo="info">
+          Nos últimos {p.rendaExtra.meses} meses entraram {formatarReais(p.rendaExtra.total)} de 13º, férias e FGTS. Não contam no mês normal. {p.rendaExtra.sugestao}
+        </Aviso>
+      ) : null}
 
       <Cartao>
+        <Text style={[fonte('700'), { color: cores.texto, fontSize: 15 }]}>Num mês normal</Text>
         <Texto fraco>
-          {c?.porPadroes ? 'Seu mês típico' : 'Seu mês médio'} ·{' '}
-          {s.origem === 'OpenFinance' ? `contas conectadas (${s.mesesComDados} ${Number(s.mesesComDados) === 1 ? 'mês' : 'meses'})` : 'o que você informou'}
+          {s.origem === 'OpenFinance'
+            ? `Pelo que se repete nas suas contas (${s.mesesComDados} ${Number(s.mesesComDados) === 1 ? 'mês' : 'meses'})`
+            : 'Pelo que você informou no diagnóstico'}
         </Texto>
-        {c?.porPadroes ? (
-          <>
-            <Linha rotulo="Renda fixa" valor={formatarReais(c.rendaFixa)} />
-            {Number(c.rendaVariavel) > 0 ? <Linha rotulo="Renda variável (mês típico)" valor={formatarReais(c.rendaVariavel)} /> : null}
-            <Linha rotulo="Gastos fixos" valor={formatarReais(c.gastoFixo)} />
-            <Linha rotulo="Gastos variáveis (mês típico)" valor={formatarReais(c.gastoVariavel)} />
-          </>
+        {porPadroes ? (
+          <MesNormal destinos={c!.destinos} renda={Number(s.rendaMensal)} />
         ) : (
           <>
             <Linha rotulo="Renda" valor={formatarReais(s.rendaMensal)} />
             <Linha rotulo="Custo de vida" valor={formatarReais(s.custoDeVidaMensal)} />
+            {Number(s.pagamentoDividasMensal) > 0 ? <Linha rotulo="Parcelas e juros" valor={formatarReais(s.pagamentoDividasMensal)} /> : null}
+            <Linha
+              rotulo={Number(s.resultadoMensal) >= 0 ? 'Sobra' : 'Falta'}
+              valor={formatarReais(Math.abs(Number(s.resultadoMensal)))}
+              cor={Number(s.resultadoMensal) >= 0 ? cores.verde : cores.vermelho}
+            />
           </>
         )}
-        {Number(s.pagamentoDividasMensal) > 0 ? <Linha rotulo="Parcelas e juros" valor={formatarReais(s.pagamentoDividasMensal)} /> : null}
-        <Linha
-          rotulo={Number(s.resultadoMensal) >= 0 ? 'Sobra' : 'Falta'}
-          valor={formatarReais(Math.abs(Number(s.resultadoMensal)))}
-          cor={Number(s.resultadoMensal) >= 0 ? cores.verde : cores.vermelho}
-        />
         {Number(s.economiasEscolhidas) > 0 ? (
           <Linha rotulo="+ Economias que você escolheu" valor={formatarReais(s.economiasEscolhidas)} cor={cores.verde} />
         ) : null}
-        {c?.porPadroes ? <ComoChegamos plano={p} /> : null}
+        {porPadroes ? <ComoChegamos plano={p} /> : null}
         {s.origem === 'OpenFinance' && ia.ligada ? (
           <Botao titulo="✦ Onde dá para economizar" tipo="suave" onPress={() => router.push('/economias')} />
         ) : null}
       </Cartao>
 
-      {p.rendaExtra ? <RendaExtra plano={p} /> : null}
-
       {p.dividas ? <PlanoDividas plano={p} /> : null}
       {p.carteira ? <PlanoCarteira plano={p} /> : null}
       {p.reserva ? <PlanoReserva plano={p} /> : null}
-
-      {ia.ligada ? (
-        <ItemAcao ia icone="chatbubbles-outline" tom="violeta" titulo="Pergunte à IA sobre o seu plano" texto="Tire dúvidas em palavras simples" onPress={perguntar} />
-      ) : null}
-
-      <Secao titulo="As 3 fases" />
-      {Object.values(FASES).map((f) => (
-        <View key={f.numero} style={{ opacity: f.numero === fase.numero ? 1 : 0.6 }}>
-          <ItemAcao
-            icone={f.numero < fase.numero ? 'checkmark-circle-outline' : f.numero > fase.numero ? 'lock-closed-outline' : f.icone}
-            tom={f.numero < fase.numero ? 'verde' : f.numero > fase.numero ? 'azul' : f.tom}
-            titulo={`Fase ${f.numero} · ${f.nome}`}
-            texto={f.numero < fase.numero ? 'Concluída' : f.numero > fase.numero ? 'Abre quando a fase anterior terminar' : 'Você está aqui'}
-          />
-        </View>
-      ))}
     </Tela>
   );
 }
@@ -122,6 +110,7 @@ function PlanoDividas({ plano }: { plano: Plano }) {
   const [pagamento, setPagamento] = useState(paraCampo(pref.pagamentoMensal));
   const [extra, setExtra] = useState(paraCampo(pref.valorExtra));
   const [erro, setErro] = useState<string | null>(null);
+  const [ajustar, setAjustar] = useState(false);
 
   const salvar = async (mudancas: Partial<{ estrategia: string; usarExtra: boolean; valorExtra: number | null; pagamentoMensal: number | null }>) => {
     setErro(null);
@@ -178,6 +167,15 @@ function PlanoDividas({ plano }: { plano: Plano }) {
         <Texto fraco>Saldo das dívidas mês a mês, de hoje até zerar.</Texto>
       </Cartao>
 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: ajustar }}
+        onPress={() => setAjustar((v) => !v)}
+        style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
+        <Text style={[fonte('600'), { color: cores.link, fontSize: 14 }]}>Ajustar como pagar</Text>
+        <Text style={[fonte('600'), { color: cores.link, fontSize: 14 }]}>{ajustar ? '−' : '+'}</Text>
+      </Pressable>
+      {ajustar ? (
       <Cartao>
         <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Como pagar</Text>
         <View style={{ flexDirection: 'row', gap: 6, padding: 6, borderRadius: 16, backgroundColor: cores.input }}>
@@ -213,6 +211,7 @@ function PlanoDividas({ plano }: { plano: Plano }) {
         ) : null}
         {erro ? <Aviso>{erro}</Aviso> : null}
       </Cartao>
+      ) : null}
 
       <Secao titulo={`Ordem de pagamento · ${formatarReais(d.totalDividas)} hoje`} />
       {d.dividas.map((x) => (
@@ -248,36 +247,44 @@ function PlanoDividas({ plano }: { plano: Plano }) {
 function PlanoReserva({ plano }: { plano: Plano }) {
   const cores = useCores();
   const r = plano.reserva!;
-  const naFase2 = plano.fase === 'CriarUmColchao';
+  const completa = r.metas[r.metas.length - 1];
+  const alvo = Math.max(1, Number(completa?.valor ?? 1));
+  const atual = Number(r.reservaAtual);
   return (
-    <>
-      {naFase2 ? (
-        <Texto fraco>Sem reserva, qualquer emergência vira dívida no cartão. A reserva é o que te protege de voltar para o vermelho.</Texto>
-      ) : (
-        <Secao titulo="Reserva de emergência" />
-      )}
-      <Cartao>
-        <Texto fraco>Guardar por mês</Texto>
-        <Text style={{ ...fonte(), color: cores.texto, fontSize: 26, ...fonte('800') }}>{formatarReais(r.guardarPorMes)}</Text>
-        <Texto fraco>{formatarReais(r.reservaAtual)} guardados hoje</Texto>
-      </Cartao>
+    <Cartao>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Text style={[fonte('700'), { color: cores.texto, fontSize: 15 }]}>Reserva para imprevistos</Text>
+        <Text style={[fonte('700'), { color: cores.verde, fontSize: 15 }]}>{formatarReais(atual)}</Text>
+      </View>
+      <Texto fraco>
+        {completa && Number(completa.progresso) >= 1
+          ? 'Completa: cobre os imprevistos de alguns meses.'
+          : `Guardando ${formatarReais(r.guardarPorMes)} por mês.${
+              completa?.mesesParaChegar
+                ? ` Completa em ~${completa.mesesParaChegar} ${Number(completa.mesesParaChegar) === 1 ? 'mês' : 'meses'} (${mesDaqui(Number(completa.mesesParaChegar))}).`
+                : ''
+            }`}
+      </Texto>
+      <View style={{ height: 22, justifyContent: 'center' }}>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: cores.elevado, overflow: 'hidden' }}>
+          <View style={{ height: 8, width: `${Math.min(100, (atual / alvo) * 100)}%`, backgroundColor: cores.verde }} />
+        </View>
+        {r.metas.map((m) => (
+          <View
+            key={m.nome}
+            style={{ position: 'absolute', left: `${Math.min(99, (Number(m.valor) / alvo) * 100)}%`, width: 2, height: 16, marginLeft: -1, backgroundColor: cores.texto2 }}
+          />
+        ))}
+      </View>
       {r.metas.map((m) => (
-        <Cartao key={m.nome}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>{m.nome}</Text>
-            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>{formatarReais(m.valor)}</Text>
-          </View>
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: cores.elevado, overflow: 'hidden' }}>
-            <View style={{ height: 8, width: `${Number(m.progresso) * 100}%`, backgroundColor: cores.verde }} />
-          </View>
-          <Texto fraco>
-            {m.descricao}{' '}
-            {Number(m.progresso) >= 1 ? '✓ Pronta' : m.mesesParaChegar ? `· ~${m.mesesParaChegar} ${Number(m.mesesParaChegar) === 1 ? 'mês' : 'meses'} (${mesDaqui(Number(m.mesesParaChegar))})` : '· sem sobra no mês, ainda não dá para prever'}
-          </Texto>
-        </Cartao>
+        <View key={m.nome} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Icone nome={Number(m.progresso) >= 1 ? 'checkmark-circle' : 'ellipse-outline'} cor={Number(m.progresso) >= 1 ? cores.verde : cores.apagado} tamanho={16} />
+          <Text style={[fonte('500'), { flex: 1, color: cores.texto, fontSize: 13.5 }]}>{m.nome}</Text>
+          <Text style={[fonte('600'), { color: cores.texto, fontSize: 13.5 }]}>{formatarReais(m.valor)}</Text>
+        </View>
       ))}
       <Texto fraco>A reserva costuma ficar em renda fixa com resgate no mesmo dia e risco muito baixo. O PragFy explica as opções; você escolhe onde.</Texto>
-    </>
+    </Cartao>
   );
 }
 
@@ -287,14 +294,12 @@ function PlanoCarteira({ plano }: { plano: Plano }) {
   const perfis = { Conservador: 'Conservador', Moderado: 'Moderado', Arrojado: 'Arrojado' } as Record<string, string>;
   return (
     <>
-      <Cartao cor={cores.verde}>
-        <Texto fraco>Sobra do mês</Texto>
-        <Text style={{ ...fonte(), color: cores.texto, fontSize: 26, ...fonte('800') }}>{formatarReais(c.sobraDoMes)}</Text>
-        <Linha rotulo="Para a reserva" valor={formatarReais(c.aporteReserva)} />
-        <Linha rotulo="Para a carteira" valor={formatarReais(c.aporteCarteira)} />
-      </Cartao>
       <Cartao>
         <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Carteira de longo prazo · perfil {perfis[c.perfil] ?? c.perfil}</Text>
+        <Texto fraco>
+          Da sobra do mês, {formatarReais(c.aporteCarteira)} para a carteira
+          {Number(c.aporteReserva) > 0 ? ` e ${formatarReais(c.aporteReserva)} para a reserva` : ''}.
+        </Texto>
         <View style={{ flexDirection: 'row', height: 14, borderRadius: 7, overflow: 'hidden' }}>
           {c.fatias.map((f) => (
             <View key={f.classe.id} style={{ flex: Number(f.percentual), backgroundColor: f.classe.cor }} />
@@ -369,8 +374,8 @@ function ComoChegamos({ plano }: { plano: Plano }) {
       {aberto ? (
         <View style={{ gap: 10 }}>
           <Texto fraco>
-            Fixo é o que aparece em pelo menos 2 de cada 3 meses, com o valor de um mês normal. Num mês muito acima do normal, o excesso fica de
-            fora, assim como 13º, férias e FGTS. Se algo estiver errado, toque na transação em Gastos e diga se é fixo, variável ou só desta vez.
+            O mês normal usa o que se repete em pelo menos 2 de cada 3 meses, com o valor de sempre. O que sai muito do normal fica de fora, assim
+            como 13º, férias e FGTS. Se algo estiver errado, toque na transação no Extrato e ajuste.
           </Texto>
           {entradas.length ? (
             <View>
@@ -390,12 +395,12 @@ function ComoChegamos({ plano }: { plano: Plano }) {
           ) : null}
           {fora.length ? (
             <View>
-              <Pergunta>Ficou fora do mês típico</Pergunta>
+              <Pergunta>Ficou fora do mês normal</Pergunta>
               {fora.map((f, i) => (
                 <Item
                   key={`${f.mes}-${f.nome}-${i}`}
                   nome={f.nome}
-                  sub={`${mesCurto(f.mes)} · ${f.direcao === 'Entrada' ? 'entrada' : 'saída'} acima do normal`}
+                  sub={`${mesCurto(f.mes)} · ${f.direcao === 'Entrada' ? 'entrou' : 'saiu'} fora do normal`}
                   valor={formatarReais(f.valor)}
                   cor={cores.apagado}
                 />
@@ -405,26 +410,6 @@ function ComoChegamos({ plano }: { plano: Plano }) {
         </View>
       ) : null}
     </View>
-  );
-}
-
-/** 13º, férias e FGTS: fora do mês típico, com o destino sugerido pela fase. */
-function RendaExtra({ plano }: { plano: Plano }) {
-  const cores = useCores();
-  const { indice } = useCategorias();
-  const r = plano.rendaExtra!;
-  return (
-    <Cartao>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text style={[fonte('700'), { color: cores.texto, fontSize: 15 }]}>Renda extra</Text>
-        <Text style={[fonte('700'), { color: cores.verde, fontSize: 15 }]}>{formatarReais(r.total)}</Text>
-      </View>
-      <Texto fraco>Nos últimos {r.meses} meses. Não entra no mês típico: não é dinheiro de todo mês.</Texto>
-      {r.itens.map((i, n) => (
-        <Linha key={`${i.data}-${n}`} rotulo={`${diaMes(i.data)} · ${indice.get(i.categoriaId)?.nome ?? i.categoriaId}`} valor={formatarReais(i.valor)} />
-      ))}
-      <Texto>{r.sugestao}</Texto>
-    </Cartao>
   );
 }
 

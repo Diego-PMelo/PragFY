@@ -19,7 +19,7 @@ public class CategoriasEndpointsTests(PragFyApiFactory factory) : IClassFixture<
     [Fact]
     public async Task Categorias_vem_do_banco_com_receitas_e_grupos()
     {
-        var catalogo = await _client.GetFromJsonAsync<CatalogoResposta>("/api/categorias");
+        var catalogo = await _client.GetFromJsonAsync<CatalogoResposta>("/api/categorias", JsonTeste.Opcoes);
 
         Assert.NotNull(catalogo);
         Assert.Equal(9, catalogo.Receitas.Count);

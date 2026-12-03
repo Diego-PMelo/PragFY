@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using PragFy.Api.OpenFinance;
 using PragFy.Api.Plano;
+using PragFy.Domain.Categorias;
 using PragFy.Domain.Fases;
 using PragFy.Domain.OpenFinance;
 using PragFy.Domain.Plano;
@@ -114,5 +115,37 @@ public class MesTipicoEndpointsTests(PragFyApiFactory factory) : IClassFixture<P
         Assert.Equal(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/api/transacoes/{luz.Id}/natureza", new { natureza = "Automatico" })).StatusCode);
         Assert.Equal(Natureza.Fixo, (await ExtratoAsync(client)).Transacoes.Single().Natureza);
         Assert.Contains((await PlanoAsync(client)).Situacao.Composicao!.Fixos, f => f.Nome == "Pagamento Celesc");
+    }
+
+    [Fact]
+    public async Task Extrato_e_plano_dividem_o_dinheiro_pelos_mesmos_destinos()
+    {
+        var client = await ComHistoricoAsync("destinos@pragfy.test");
+
+        // Mês real: só a luz saiu; sem entrada, a conta ficou 310 menor
+        var extrato = await ExtratoAsync(client);
+        Assert.Equal(Destino.ContasDaVida, extrato.Transacoes.Single().Destino);
+        Assert.Equal(310m, extrato.Destinos.Single(d => d.Destino == Destino.ContasDaVida).Total);
+        Assert.Equal(-310m, extrato.Destinos.Single(d => d.Destino == Destino.FicouNaConta).Total);
+        Assert.Equal(extrato.Entradas + extrato.Emprestado, extrato.Destinos.Sum(d => d.Total));
+
+        // Mês normal: entra 3.000, contas da vida 700 (luz e mercado), sobra 2.300
+        var normal = (await PlanoAsync(client)).Situacao.Composicao!.Destinos;
+        Assert.Equal(700m, normal.Single(d => d.Destino == Destino.ContasDaVida).Total);
+        Assert.Equal(2300m, normal.Single(d => d.Destino == Destino.FicouNaConta).Total);
+        Assert.Equal(76.7m, normal.Single(d => d.Destino == Destino.FicouNaConta).Percentual);
+    }
+
+    [Fact]
+    public async Task Patrimonio_mostra_o_que_esta_na_conta_e_o_que_esta_guardado()
+    {
+        var client = await ComHistoricoAsync("patrimonio@pragfy.test");
+
+        var p = (await client.GetFromJsonAsync<PatrimonioResposta>("/api/patrimonio", JsonTeste.Opcoes))!;
+
+        Assert.Equal((2000m, 5000m, 0m, 0m), (p.NaConta, p.Guardado, p.Investido, p.Deve));
+        Assert.True(p.TemInvestimentos);
+        Assert.False(p.TemCartao);
+        Assert.Empty(p.Dividas);
     }
 }

@@ -61,6 +61,12 @@ public sealed record PerfilDoMes(
 
     internal IReadOnlyDictionary<(Direcao, string), Grupo> Grupos { get; init; } = new Dictionary<(Direcao, string), Grupo>();
 
+    /// <summary>
+    /// Um mês normal dividido pelos destinos (contas da vida, escolhas, dívidas), com o que sobra em "ficou na conta".
+    /// O mesmo formato do mês real, para comparar os dois.
+    /// </summary>
+    public IReadOnlyList<TotalPorDestino> Destinos { get; init; } = [];
+
     /// <summary>Fixo, variável, fora do padrão ou renda extra. Nulo para o que só muda de lugar (fatura, caixinha...).</summary>
     public Natureza? Natureza(Transacao t)
     {
@@ -206,12 +212,26 @@ public static class AnaliseDePadroes
         var rendaVariavel = decimal.Round(VariavelTipico(Direcao.Entrada), 2);
         var gastoVariavel = decimal.Round(VariavelTipico(Direcao.Saida), 2);
 
+        // Por categoria: o fixo de cada uma, mais o variável típico repartido pelo peso de cada categoria no variável do período
+        var porCategoria = fixos.Where(f => f.Direcao == Direcao.Saida)
+            .GroupBy(f => f.CategoriaId ?? "")
+            .ToDictionary(g => g.Key, g => g.Sum(f => f.ValorTipico));
+        var variavelSaida = variaveis.Where(t => t.Direcao == Direcao.Saida).ToList();
+        var totalVariavel = variavelSaida.Sum(t => t.Valor);
+        if (totalVariavel > 0)
+            foreach (var g in variavelSaida.GroupBy(t => t.CategoriaId ?? ""))
+                porCategoria[g.Key] = porCategoria.GetValueOrDefault(g.Key) + decimal.Round(gastoVariavel * g.Sum(t => t.Valor) / totalVariavel, 2);
+        var porDestino = porCategoria
+            .GroupBy(kv => Categorias.Destinos.DaCategoria(kv.Key == "" ? null : kv.Key) ?? Destino.Escolhas)
+            .ToDictionary(g => g.Key, g => g.Select(kv => new TotalPorCategoria(kv.Key, kv.Value)).Where(c => c.Total > 0).OrderByDescending(c => c.Total).ToList());
+
         return new PerfilDoMes(n, porPadroes, rendaFixa, rendaVariavel, gastoFixo, gastoVariavel, parcelas,
             fixos.OrderBy(f => f.Direcao).ThenByDescending(f => f.ValorTipico).ToList(),
             foraDoPadrao.OrderByDescending(f => f.Valor).ToList(),
             rendaExtra.OrderByDescending(r => r.Data).ToList())
         {
             Grupos = grupos,
+            Destinos = CalculoResumoMensal.MontarDestinos(rendaFixa + rendaVariavel, porDestino, 0),
         };
     }
 

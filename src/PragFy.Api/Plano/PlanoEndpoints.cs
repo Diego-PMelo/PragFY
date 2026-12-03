@@ -18,7 +18,7 @@ public sealed record SituacaoResposta(
 /// <param name="PorPadroes">Falso com poucos meses de histórico: aí é a média simples.</param>
 public sealed record ComposicaoResposta(
     bool PorPadroes, int Meses, decimal RendaFixa, decimal RendaVariavel, decimal GastoFixo, decimal GastoVariavel, decimal Parcelas,
-    IReadOnlyList<ItemFixo> Fixos, IReadOnlyList<ItemForaDoPadrao> ForaDoPadrao);
+    IReadOnlyList<ItemFixo> Fixos, IReadOnlyList<ItemForaDoPadrao> ForaDoPadrao, IReadOnlyList<TotalPorDestino> Destinos);
 
 /// <summary>13º, férias e FGTS dos meses analisados: fora do mês típico, com uma sugestão de destino pela fase.</summary>
 public sealed record RendaExtraResposta(int Meses, decimal Total, IReadOnlyList<ItemRendaExtra> Itens, string Sugestao);
@@ -103,7 +103,7 @@ public static class PlanoEndpoints
 
         var perfil = ctx.Perfil;
         var composicao = perfil is null ? null : new ComposicaoResposta(perfil.PorPadroes, perfil.MesesAnalisados, perfil.RendaFixa,
-            perfil.RendaVariavelTipica, perfil.GastoFixo, perfil.GastoVariavelTipico, perfil.ParcelasTipicas, perfil.Fixos, perfil.ForaDoPadrao);
+            perfil.RendaVariavelTipica, perfil.GastoFixo, perfil.GastoVariavelTipico, perfil.ParcelasTipicas, perfil.Fixos, perfil.ForaDoPadrao, perfil.Destinos);
         var rendaExtra = perfil is { RendaExtra.Count: > 0 }
             ? new RendaExtraResposta(perfil.MesesAnalisados, perfil.RendaExtra.Sum(r => r.Valor), perfil.RendaExtra, SugestaoRendaExtra(fase.Fase, s))
             : null;

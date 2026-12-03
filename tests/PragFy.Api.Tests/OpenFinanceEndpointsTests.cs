@@ -65,6 +65,34 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Ao_abrir_o_app_sincroniza_as_conexoes_que_nao_foram_sincronizadas_ha_pouco()
+    {
+        var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, "ao-abrir@pragfy.test");
+        var itemId = Guid.NewGuid().ToString();
+        var cenario = factory.OpenFinance.CenarioMaria(itemId, Dia);
+        var sync = (await (await client.PostAsJsonAsync("/api/conexoes", new { itemId })).Content.ReadFromJsonAsync<SincronizacaoResposta>(JsonTeste.Opcoes))!;
+        cenario.Transacoes[cenario.Contas[0].Id].Add(
+            new($"{itemId[..8]}-boleto", Dia, "Pagamento de boleto", null, 1200m, Direcao.Saida, null, null, true));
+
+        async Task<SincronizacaoGeralResposta> AbrirOAppAsync() =>
+            (await (await client.PostAsync("/api/conexoes/sincronizar", null)).Content.ReadFromJsonAsync<SincronizacaoGeralResposta>(JsonTeste.Opcoes))!;
+
+        // Acabou de sincronizar (no cadastro): não vai ao banco de novo
+        Assert.Equal(new SincronizacaoGeralResposta(0, 0), await AbrirOAppAsync());
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PragFyDbContext>();
+            await db.Conexoes.IgnoreQueryFilters().Where(c => c.Id == sync.Conexao.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.SincronizadoEm, DateTimeOffset.UtcNow.AddHours(-1)));
+        }
+
+        // Uma hora depois: busca de novo e traz o boleto pago
+        Assert.Equal(new SincronizacaoGeralResposta(1, 1), await AbrirOAppAsync());
+        Assert.Contains((await ExtratoAsync(client)).Transacoes, t => t.Descricao == "Pagamento de boleto");
+    }
+
+    [Fact]
     public async Task Sincronizar_de_novo_nao_duplica_nada()
     {
         var (client, sync, _) = await MariaConectadaAsync("idempotente@pragfy.test");
