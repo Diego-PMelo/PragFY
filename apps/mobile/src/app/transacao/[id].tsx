@@ -7,6 +7,7 @@ import { api, detalheDoProblema, errosDeValidacao } from '@/api/client';
 import { recarregarDadosBancarios, useCategorias, useTransacao } from '@/api/consultas';
 import { Cabecalho } from '@/componentes/blocos';
 import { secoesDaCategoria } from '@/componentes/categorias';
+import { FolhaNovaCategoria, type FolhaDeCategoria } from '@/componentes/nova-categoria';
 import { Icone, corSuave, iconeDaCategoria } from '@/componentes/icone';
 import { Aviso, Carregando, Cartao, Chips, Pergunta, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
@@ -17,6 +18,7 @@ import { formatarReais } from '@/util/dinheiro';
 /**
  * Trocar a categoria de uma transação já classificada (pelo PragFy, por uma regra ou pelo próprio usuário).
  * Com "lembrar", vale para todas com a mesma descrição, inclusive as próximas.
+ * O "+" no fim de cada seção cria uma categoria nova ali (e já usa nesta transação); segurar uma criada pelo usuário edita ou apaga.
  */
 export default function TrocarCategoria() {
   const cores = useCores();
@@ -27,6 +29,7 @@ export default function TrocarCategoria() {
   const [lembrar, setLembrar] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [folha, setFolha] = useState<FolhaDeCategoria | null>(null);
 
   if (detalhe.isPending || catalogo.isPending) return <Carregando />;
   if (detalhe.isError || !catalogo.data)
@@ -42,6 +45,9 @@ export default function TrocarCategoria() {
   const entrada = t.direcao === 'Entrada';
   const atual = t.categoriaId ? catalogo.indice.get(t.categoriaId) : null;
   const corIcone = atual?.cor ?? cores.ambar;
+
+  // No débito o dinheiro saiu da conta na hora: Outros vira "Transações · Débito"
+  const debito = t.meioDePagamento === 'DEBITO';
 
   const escolher = async (categoriaId: string) => {
     if (salvando || categoriaId === t.categoriaId) return;
@@ -84,15 +90,32 @@ export default function TrocarCategoria() {
           Agora: {atual?.nome ?? 'sem categoria'}
           {t.origemCategoria === 'Agregador' ? ' (o PragFy reconheceu sozinho)' : t.origemCategoria === 'Regra' ? ' (pela sua regra)' : ''}
         </Texto>
+        {atual?.propria ? (
+          <Pressable accessibilityRole="button" onPress={() => setFolha({ modo: 'editar', categoria: atual })} hitSlop={6} style={{ alignSelf: 'flex-start' }}>
+            <Text style={[fonte('600'), { color: cores.link, fontSize: 13.5 }]}>Editar ou apagar “{atual.nome}”</Text>
+          </Pressable>
+        ) : null}
       </Cartao>
 
       <Cartao>
-        {secoesDaCategoria(catalogo.data, entrada).map((s) => (
+        {secoesDaCategoria(catalogo.data, entrada, debito).map((s) => (
           <View key={s.titulo} style={{ gap: 6 }}>
             <Pergunta>{s.titulo}</Pergunta>
-            <Chips opcoes={s.categorias.map((c) => ({ id: c.id, rotulo: c.nome }))} valor={t.categoriaId ?? ''} onChange={escolher} />
+            <Chips
+              opcoes={s.categorias.map((c) => ({ id: c.id, rotulo: c.nome, editavel: c.propria }))}
+              valor={t.categoriaId ?? ''}
+              onChange={escolher}
+              onLongPress={(id) => {
+                const categoria = catalogo.indice.get(id);
+                if (categoria) setFolha({ modo: 'editar', categoria });
+              }}
+              adicionar={s.grupoId ? { rotulo: `Criar categoria em ${s.titulo}`, onPress: () => setFolha({ modo: 'nova', grupoId: s.grupoId!, secao: s.titulo }) } : undefined}
+            />
           </View>
         ))}
+        {catalogo.data.grupos.some((g) => g.categorias.some((c) => c.propria)) || catalogo.data.receitas.some((c) => c.propria) ? (
+          <Texto fraco>Segure uma categoria criada por você para editar ou apagar.</Texto>
+        ) : null}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 2 }}>
           <Switch
@@ -114,6 +137,8 @@ export default function TrocarCategoria() {
       </Cartao>
 
       {t.natureza ? <NaturezaDaTransacao id={t.id} natureza={t.natureza} escolha={detalhe.data.escolha} /> : null}
+
+      <FolhaNovaCategoria folha={folha} onFechar={() => setFolha(null)} onCriada={(c) => escolher(c.id)} />
     </Tela>
   );
 }

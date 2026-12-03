@@ -19,6 +19,8 @@ import { formatarReais } from '@/util/dinheiro';
 
 const DE_GASTO: IdDestino[] = ['ContasDaVida', 'Servicos', 'Transacoes', 'Outros', 'Dividas'];
 
+const PIX_E_TED = new Set(['pix-saida', 'ted-saida', 'pix-entrada', 'ted-entrada']);
+
 /** "46%", sem casas; vazio quando não faz sentido (nada entrou, valor negativo, ou mais do que entrou). */
 function pct(valor: number, entrou: number): string {
   if (entrou <= 0 || valor <= 0 || valor > entrou) return '';
@@ -79,7 +81,7 @@ function Linha({
       onPress={onPress}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: recuo ? 4 : 7 }, pressed ? { opacity: 0.7 } : null]}>
       {cor ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: cor }} /> : <View style={{ width: 10 }} />}
-      <Text style={[fonte(forte ? '600' : recuo ? '400' : '500'), { flex: 1, color: recuo ? c.texto2 : c.texto, fontSize: recuo ? 13.5 : 14.5 }]} numberOfLines={1}>
+      <Text style={[fonte(forte ? '600' : recuo ? '400' : '500'), { flex: 1, color: recuo ? c.texto2 : c.texto, fontSize: recuo ? 13.5 : 14.5 }]} numberOfLines={recuo ? 2 : 1}>
         {rotulo}
       </Text>
       <Text style={[fonte(forte ? '800' : recuo ? '600' : '700'), { color: corValor ?? c.texto, fontSize: recuo ? 13.5 : forte ? 16 : 14.5 }]}>{valor}</Text>
@@ -136,7 +138,18 @@ function Destino({ d, entrou, mes }: { d: TotalPorDestino; entrou: number; mes?:
           entrou={entrou}
           filtro={id}
           mes={mes}
-          itens={d.categorias.map((cat) => ({ chave: cat.categoriaId || 'sem', rotulo: nome(cat.categoriaId), valor: Number(cat.total), pendente: !cat.categoriaId }))}
+          itens={d.categorias.map((cat) => ({
+            chave: cat.categoriaId || 'sem',
+            // Em Transações, fora o Pix e a TED, são as compras no débito
+            rotulo:
+              id === 'Transacoes' && !PIX_E_TED.has(cat.categoriaId ?? '')
+                ? `Débito · ${nome(cat.categoriaId)}`
+                : cat.categoriaId === 'fatura-cartao'
+                  ? 'Fatura do cartão'
+                  : nome(cat.categoriaId),
+            valor: Number(cat.total),
+            pendente: !cat.categoriaId,
+          }))}
         />
       ) : null}
     </View>

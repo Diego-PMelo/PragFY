@@ -37,7 +37,7 @@ public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
     string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
     string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista, Natureza? Natureza, Destino? Destino,
-    string? MeioDePagamento, string? Contraparte, string? ChaveContraparte, string? Servico);
+    string? MeioDePagamento, string? Contraparte, string? ChaveContraparte, string? Servico, bool NoCartao);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
@@ -129,6 +129,8 @@ public static class OpenFinanceEndpoints
             .WithSummary("Um empréstimo em detalhe: contrato, parcelas, o que falta pagar e as parcelas pagas no extrato");
         dados.MapGet("/cartao/fatura", FaturaAsync).WithName("ObterFatura")
             .WithSummary("A fatura aberta de cada cartão: fixos (assinaturas), compras e as parcelas de cada compra");
+        dados.MapGet("/cartao/fatura/paga/{transacaoId:guid}", FaturaPagaAsync).WithName("ObterFaturaPaga")
+            .WithSummary("A fatura que um pagamento quitou, com os itens separados e agrupados por categoria");
         return app;
     }
 
@@ -359,7 +361,8 @@ public static class OpenFinanceEndpoints
         if (transacao is null)
             return TypedResults.NotFound();
 
-        if (CatalogoCategorias.Obter(req.CategoriaId) is null)
+        if (CatalogoCategorias.Obter(req.CategoriaId) is null
+            || (CategoriaDoUsuario.EhDoUsuario(req.CategoriaId) && !await db.CategoriasDoUsuario.AnyAsync(c => c.Id == req.CategoriaId, ct)))
             return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["categoriaId"] = ["Categoria inexistente."] });
         if (!Categorizador.CategoriaCombina(req.CategoriaId, transacao.Direcao))
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
@@ -454,6 +457,28 @@ public static class OpenFinanceEndpoints
             .ToList();
     }
 
+    private static async Task<Results<Ok<FaturaDetalhada>, NotFound>> FaturaPagaAsync(
+        Guid transacaoId, PragFyDbContext db, ServicoPlano plano, CancellationToken ct)
+    {
+        var pagamento = await db.Transacoes.AsNoTracking()
+            .SingleOrDefaultAsync(t => t.Id == transacaoId && !t.NoCartao && t.Direcao == Direcao.Saida && t.CategoriaId == CatalogoCategorias.FaturaCartao, ct);
+        if (pagamento is null) return TypedResults.NotFound();
+        var cartoes = await db.Contas.AsNoTracking().Where(c => c.Tipo == TipoConta.Cartao).ToListAsync(ct);
+        if (cartoes.Count == 0) return TypedResults.NotFound();
+
+        // Pouco mais de um ano antes do pagamento: o ciclo e as parcelas anteriores de cada compra (para a situação de cada uma)
+        var ids = cartoes.Select(c => c.Id).ToList();
+        var desde = pagamento.Data.AddMonths(-14);
+        var lancamentos = await db.Transacoes.AsNoTracking().Where(t => ids.Contains(t.ContaId) && t.Data >= desde).ToListAsync(ct);
+        var perfil = await plano.PerfilDoMesAsync(ct);
+        // Com mais de um cartão, o pagamento é do que tem a fatura mais perto do valor pago
+        var fatura = cartoes
+            .Select(c => CalculoFatura.MontarPaga(c, lancamentos.Where(t => t.ContaId == c.Id).ToList(), pagamento,
+                t => perfil is { PorPadroes: true } ? perfil.Natureza(t) : null))
+            .MinBy(f => Math.Abs(f.Outros));
+        return TypedResults.Ok(fatura!);
+    }
+
     private static async Task<List<DividaResposta>> ListarDividasAsync(PragFyDbContext db, CancellationToken ct) =>
         await (from d in db.Dividas
                join x in db.Conexoes on d.ConexaoId equals x.Id
@@ -491,6 +516,6 @@ public static class OpenFinanceEndpoints
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.DescricaoParaExibir, t.Valor, t.Direcao,
         t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje),
         perfil is { PorPadroes: true } ? perfil.Natureza(t) : null,
-        t.Direcao == Direcao.Saida ? Destinos.DaCategoria(t.CategoriaId) : null,
-        t.Meio, t.ContraparteParaExibir, t.ChaveContraparte, t.Servico);
+        Destinos.DaTransacao(t),
+        t.Meio, t.ContraparteParaExibir, t.ChaveContraparte, t.Servico, t.NoCartao);
 }

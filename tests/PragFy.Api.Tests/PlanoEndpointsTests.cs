@@ -54,7 +54,7 @@ public class PlanoEndpointsTests(PragFyApiFactory factory) : IClassFixture<PragF
         Assert.Equal(Fase.SairDoVermelho, plano.Fase);
         Assert.Equal(OrigemDosNumeros.OpenFinance, plano.Situacao.Origem);
         Assert.Equal(2350m, plano.Situacao.RendaMensal);            // salário + 2 Pix (o pagamento da fatura não conta)
-        Assert.Equal(491m, plano.Situacao.CustoDeVidaMensal);       // mercado, aposta, delivery e a compra
+        Assert.Equal(1240m, plano.Situacao.CustoDeVidaMensal);      // mercado, aposta e o pagamento da fatura (as compras do cartão entram por ele)
 
         var d = plano.Dividas!;
         Assert.Equal(3200m + 480m + 1080m, d.TotalDividas);

@@ -46,6 +46,7 @@ export const chaves = {
   transacao: (id: string) => ['transacao', id] as const,
   divida: (id: string) => ['divida', id] as const,
   fatura: ['fatura'] as const,
+  faturaPaga: (transacaoId: string) => ['fatura', 'paga', transacaoId] as const,
   extrato: (mes: string) => ['extrato', mes] as const,
   pendentes: ['pendentes'] as const,
   notificacoes: ['notificacoes'] as const,
@@ -125,6 +126,15 @@ export function useFatura() {
     queryKey: chaves.fatura,
     enabled: useLogado(),
     queryFn: (): Promise<Fatura[]> => exigir(api.GET('/api/cartao/fatura')),
+  });
+}
+
+/** A fatura que um pagamento quitou: o ciclo que fechou antes dele, com os itens por categoria. */
+export function useFaturaPaga(transacaoId: string) {
+  return useQuery({
+    queryKey: chaves.faturaPaga(transacaoId),
+    enabled: useLogado(),
+    queryFn: (): Promise<Fatura> => exigir(api.GET('/api/cartao/fatura/paga/{transacaoId}', { params: { path: { transacaoId } } })),
   });
 }
 

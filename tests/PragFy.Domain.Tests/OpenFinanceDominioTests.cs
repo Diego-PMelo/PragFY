@@ -63,10 +63,10 @@ public class CategorizacaoTests
     [InlineData("IOF de compra internacional", Direcao.Saida, "Tax on financial operations", "tarifas")]
     [InlineData("Reembolso recebido pelo Pix - UBER DO BRASIL TECNOLOGIA LTDA", Direcao.Entrada, "Taxi and ride-hailing", "outrasrec")]
     [InlineData("Transferência recebida - SECR DA RECEITA FEDERAL LOTE 0123", Direcao.Entrada, "Transfers", "outrasrec")]
-    [InlineData("Compra no débito - VIELA BAR", Direcao.Saida, "Shopping", "delivery")]
+    [InlineData("Compra no débito - BAR DA ESQUINA", Direcao.Saida, "Shopping", "delivery")]
     [InlineData("Compra no débito - BURGER KING", Direcao.Saida, "Shopping", "delivery")]
-    [InlineData("Compra no débito - FARMACIAS SANTO ANDRE", Direcao.Saida, "Shopping", "saude")]
-    [InlineData("Compra no débito - VZ COLETIVO OTICO", Direcao.Saida, "Shopping", "saude")]
+    [InlineData("Compra no débito - FARMACIAS EXEMPLO", Direcao.Saida, "Shopping", "saude")]
+    [InlineData("Compra no débito - CENTRO OTICO MODELO", Direcao.Saida, "Shopping", "saude")]
     [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]   // todo Pix, até para empresa
     [InlineData("Transferência enviada pelo Pix - NUUVEM LTDA", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]
     [InlineData("LATAM AIR*FMYZJS", Direcao.Saida, "Airport and airlines", "lazer")]
@@ -76,7 +76,7 @@ public class CategorizacaoTests
     [InlineData("MERCADO*MERCADOLIVRE", Direcao.Saida, "Shopping", "compras-online")]          // não é supermercado
     [InlineData("PG *CATARSE CRIS ORDE", Direcao.Saida, "Shopping", "outros")]
     [InlineData("Pagamento efetuado PAGSEGURO TECNOLOGIA LTDA", Direcao.Saida, "Services", "outros")]   // compra genérica
-    [InlineData("Pagamento efetuado EUGENIO RAULINO KOERICH S A", Direcao.Saida, "Houseware", "outros")]
+    [InlineData("Pagamento efetuado LOJAS FICTICIAS S A", Direcao.Saida, "Houseware", "outros")]
     [InlineData("Crédito de Amazon Music", Direcao.Entrada, "Online shopping", "outrasrec")]
     [InlineData("Parcela Paga | Emprestimo 10 Mil", Direcao.Saida, "Loans and financing", "parcelas")]
     [InlineData("Crédito em conta", Direcao.Entrada, "Loans and financing", CatalogoCategorias.EmprestimoRecebido)]   // o dinheiro do empréstimo
@@ -115,10 +115,10 @@ public class CategorizacaoTests
     [Theory]
     [InlineData("Transferência enviada pelo Pix|PAGBRASIL INSTITUICAO DE PAGAMENTO LTDA")]
     [InlineData("Transferência enviada pelo Pix|DLOCAL BRASIL INSTITUICAO DE PAGAMENTO S A")]
-    [InlineData("Transferência enviada pelo Pix|EUGENIO RAULINO KOERICH SA COMERCIO E INDUSTRIA")]
+    [InlineData("Transferência enviada pelo Pix|LOJAS FICTICIAS SA COMERCIO E INDUSTRIA")]
     [InlineData("Transferência enviada pelo Pix|PIX Marketplace")]
     [InlineData("Transferência enviada pelo Pix|OPERADOR NACIONAL DO REGISTRO CIVIL DE PESSOAS NATURAIS")]
-    [InlineData("Transferência enviada|NERES NEGOCIOS DIGITAIS LTDA")]
+    [InlineData("Transferência enviada|EXEMPLO NEGOCIOS DIGITAIS LTDA")]
     [InlineData("Compra no débito|ROSANA TEIXEIRA")]          // compra no débito é loja, mesmo com nome de gente
     [InlineData("Transferência Recebida|Fulano de Tal")]          // sentido trocado: "recebida" numa saída
     [InlineData("Transferência enviada pelo Pix|ANA")]            // um nome só não basta
@@ -132,7 +132,7 @@ public class CategorizacaoTests
     [InlineData("Transferência enviada pelo Pix|Pedro Henrique Da Costa", Direcao.Saida, "Transferência para Pedro Henrique da Costa")]
     [InlineData("Transferência enviada pelo Pix|Maria Luísa Fontes", Direcao.Saida, "Transferência para Maria Luísa Fontes")]
     [InlineData("Transferência Recebida|12345678 JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transferência de Jose Carlos de Almeida")]
-    [InlineData("Compra no débito|TERRACO", Direcao.Saida, "Compra no débito · TERRACO")]
+    [InlineData("Compra no débito|MIRANTE", Direcao.Saida, "Compra no débito · MIRANTE")]
     [InlineData("Aplicação RDB", Direcao.Saida, "Aplicação RDB")]
     public void Descricao_para_exibir_mostra_a_pessoa(string descricao, Direcao direcao, string esperado)
     {
@@ -211,7 +211,7 @@ public class CategorizacaoTests
     {
         // "bar" não casa com "barateiro"; "posto" não casa com "composto"
         Assert.Null(RegrasDescricao.Estabelecimento("transferencia enviada barateiro composto", Direcao.Saida));
-        Assert.Null(RegrasDescricao.Estabelecimento("compra no debito viela bar", Direcao.Entrada));   // estabelecimento só vale para gasto
+        Assert.Null(RegrasDescricao.Estabelecimento("compra no debito bar da esquina", Direcao.Entrada));   // estabelecimento só vale para gasto
     }
 
     [Fact]
@@ -248,10 +248,10 @@ public class CategorizacaoTests
         Assert.Equal(combina, Categorizador.CategoriaCombina(categoria, direcao));
     }
 
-    internal static Transacao Transacao(string descricao, Direcao direcao, string? categoriaAgregador, decimal valor = 100m, string? categoriaId = null, DateOnly? data = null)
+    internal static Transacao Transacao(string descricao, Direcao direcao, string? categoriaAgregador, decimal valor = 100m, string? categoriaId = null, DateOnly? data = null, bool noCartao = false)
     {
         var conexao = Conexao.Criar("u1", new ItemExterno("item", "Banco", null, "UPDATED", null, null, null), Conexao.OrigemMeuPluggy, DateTimeOffset.UtcNow);
-        var conta = Conta.Criar(conexao, new ContaExterna("c1", TipoConta.Corrente, "Conta", null, 0, null, null, null), DateTimeOffset.UtcNow);
+        var conta = Conta.Criar(conexao, new ContaExterna("c1", noCartao ? TipoConta.Cartao : TipoConta.Corrente, "Conta", null, 0, null, null, null), DateTimeOffset.UtcNow);
         var t = Domain.OpenFinance.Transacao.Criar(conta,
             new TransacaoExterna(Guid.NewGuid().ToString(), data ?? new DateOnly(2026, 11, 20), descricao, null, valor, direcao, categoriaAgregador, null, true),
             DateTimeOffset.UtcNow);
@@ -309,24 +309,29 @@ public class IdentificacaoDividasTests
 public class ResumoMensalTests
 {
     [Fact]
-    public void Transferencias_ficam_fora_e_pendentes_contam_pelo_sentido()
+    public void Transferencias_e_o_cartao_ficam_fora_e_o_pagamento_da_fatura_conta()
     {
         var t = CategorizacaoTests.Transacao;
         var resumo = CalculoResumoMensal.Calcular(
         [
-            t("Salário", Direcao.Entrada, null, 1850m, "salario"),
-            t("Pix J Silva", Direcao.Entrada, null, 150m),                          // pendente
-            t("Mercado", Direcao.Saida, null, 260m, "mercado"),
-            t("Aposta", Direcao.Saida, null, 40m, "apostas"),
-            t("Pagamento fatura", Direcao.Saida, null, 900m, CatalogoCategorias.FaturaCartao),
-            t("Resgate", Direcao.Entrada, null, 500m, CatalogoCategorias.Investimentos),
+            t("Salário", Direcao.Entrada, null, 1850m, "salario", null, false),
+            t("Pix J Silva", Direcao.Entrada, null, 150m, null, null, false),                          // pendente
+            t("Mercado", Direcao.Saida, null, 260m, "mercado", null, false),
+            t("Aposta", Direcao.Saida, null, 40m, "apostas", null, false),
+            // A compra no cartão é dívida até a fatura ser paga: o que sai da conta é o pagamento
+            t("IFD*IFOOD", Direcao.Saida, null, 70m, CatalogoCategorias.DeliveryApp, null, true),
+            t("Estorno no cartão", Direcao.Entrada, null, 20m, "outrasrec", null, true),
+            t("Pagamento recebido", Direcao.Entrada, null, 900m, CatalogoCategorias.FaturaCartao, null, true),
+            t("Pagamento de fatura", Direcao.Saida, null, 900m, CatalogoCategorias.FaturaCartao, null, false),
+            t("Resgate", Direcao.Entrada, null, 500m, CatalogoCategorias.Investimentos, null, false),
         ]);
 
         Assert.Equal(2000m, resumo.Entradas);
-        Assert.Equal(300m, resumo.Saidas);
-        Assert.Equal(1700m, resumo.Resultado);
+        Assert.Equal(1200m, resumo.Saidas);
+        Assert.Equal(800m, resumo.Resultado);
         Assert.Equal(1, resumo.Pendentes);
-        Assert.Equal(["mercado", "apostas"], resumo.SaidasPorCategoria.Select(c => c.CategoriaId));
+        Assert.Equal([CatalogoCategorias.FaturaCartao, "mercado", "apostas"], resumo.SaidasPorCategoria.Select(c => c.CategoriaId));
+        Assert.Equal(900m, resumo.Destinos.Single(d => d.Destino == Destino.Dividas).Total);
     }
 
     [Fact]

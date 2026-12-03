@@ -9,16 +9,16 @@ public enum Destino
     /// <summary>O essencial: moradia, contas da casa, mercado, transporte, saúde, celular, educação.</summary>
     ContasDaVida = 1,
 
-    /// <summary>O que ainda não tem destino próprio: restaurantes, lazer, roupas, compras no débito, apostas.</summary>
+    /// <summary>O que ainda não tem destino próprio: restaurantes, lazer, roupas e apostas pagos sem ser no débito.</summary>
     Outros = 2,
 
-    /// <summary>Parcelas, juros e tarifas.</summary>
+    /// <summary>Parcelas, juros, tarifas e o pagamento da fatura do cartão.</summary>
     Dividas = 3,
 
     /// <summary>O que foi para a caixinha e os investimentos, menos o que voltou. Não é gasto: o dinheiro continua do usuário.</summary>
     Investido = 4,
 
-    /// <summary>Pix e TED, para pessoas e empresas.</summary>
+    /// <summary>Pix e TED, para pessoas e empresas, e as compras no débito (restaurantes, lazer, roupas...).</summary>
     Transacoes = 6,
 
     /// <summary>Serviços online conhecidos: delivery, transporte por app, streaming, apps e jogos, compras online.</summary>
@@ -46,7 +46,22 @@ public static class Destinos
     };
 
     /// <summary>
-    /// O destino de um gasto pela categoria. Sem categoria (ainda a classificar), conta em Outros até o usuário dizer o que é.
+    /// O destino de uma saída, como o dinheiro saiu da conta. A compra no cartão fica de fora (é dívida até a fatura
+    /// ser paga) e o pagamento da fatura vai para Dívidas. A compra no débito que não é serviço online nem essencial vai
+    /// para Transações. Nulo para entradas e para o que só muda de lugar.
+    /// </summary>
+    public static Destino? DaTransacao(OpenFinance.Transacao t)
+    {
+        // A compra no cartão ainda não saiu da conta: é dívida até a fatura ser paga, e o que sai é o pagamento
+        if (t.NoCartao || t.Direcao != OpenFinance.Direcao.Saida) return null;
+        if (t.CategoriaId == CatalogoCategorias.FaturaCartao) return Destino.Dividas;
+        var destino = DaCategoria(t.CategoriaId);
+        // No débito, o que não é serviço online nem essencial (bar, lazer, roupa, outros) é uma transação, como o Pix
+        return destino == Destino.Outros && t.Meio == OpenFinance.TransferenciaEntrePessoas.Debito ? Destino.Transacoes : destino;
+    }
+
+    /// <summary>
+    /// O destino de um gasto pela categoria, sem olhar o meio (ver <see cref="DaTransacao"/>). Sem categoria (ainda a classificar), conta em Outros até o usuário dizer o que é.
     /// Nulo para receitas e para o que só muda de lugar.
     /// </summary>
     public static Destino? DaCategoria(string? categoriaId)

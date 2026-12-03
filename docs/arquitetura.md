@@ -240,9 +240,9 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
 - **Destinos** (`Categorias/Destinos.cs`):
   - **Contas da vida:** o grupo Essencial.
   - **Serviços:** serviços online conhecidos, em Delivery (iFood, 99 Food, Uber Eats...), Transporte por app (Uber, 99, inDrive), Streaming, Apps e jogos e Compras online ([ADR 0013](decisoes/0013-servicos-online.md)).
-  - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas, em "Transações (PIX)" e "Transações (TED)" ([ADR 0012](decisoes/0012-transacoes-pix-ted-e-emprestimo.md)).
-  - **Outros:** o antigo Escolhas, com Dá para ajustar e Risco (restaurantes e lanches, lazer, roupas, outros gastos, apostas). O que ainda está a classificar também entra aqui. Vai ser dividido em destinos mais claros aos poucos.
-  - **Dívidas:** parcelas, juros e tarifas.
+  - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas, em "Transações (PIX)" e "Transações (TED)" ([ADR 0012](decisoes/0012-transacoes-pix-ted-e-emprestimo.md)). Também a compra no débito das categorias de Outros, como "Débito · categoria" ([ADR 0014](decisoes/0014-debito-em-transacoes-e-cartao-na-fatura.md)).
+  - **Outros:** o antigo Escolhas, com Dá para ajustar e Risco (restaurantes e lanches, lazer, roupas, outros gastos, apostas), quando não foi pago no débito. O que ainda está a classificar também entra aqui. Vai ser dividido em destinos mais claros aos poucos.
+  - **Dívidas:** o pagamento da fatura do cartão, parcelas, juros e tarifas.
   - **Investido:** caixinha e investimentos, menos o que voltou. Não é gasto: fica fora do "Saiu".
   - **Ficou na conta:** o resto. O mês real não mostra; no plano, é a sobra do mês normal.
 - **O mês real mostra três linhas,** como numa planilha, e cada uma abre no detalhe:
@@ -250,7 +250,7 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
   - **Saiu:** contas da vida, serviços, transações, outros e dívidas, que abrem nas categorias.
   - **Investido:** quanto aplicou e quanto resgatou (`Aplicado` e `Resgatado` no extrato).
 
-  Fatura e transferências entre contas ficam de fora.
+  **Regime de caixa:** conta o que saiu da conta. A compra no cartão não entra no mês; entra o pagamento da fatura, em Dívidas. Transferências entre contas e a caixinha ficam de fora. A regra está num ponto só, `Destinos.DaTransacao` (nulo = não conta no Saiu), e `CalculoResumoMensal.ContaNoMes`.
 - **Cálculo:**
   - `CalculoResumoMensal` faz o mês real.
   - `PerfilDoMes.Destinos` faz o mês normal: os fixos de cada categoria, mais o variável típico repartido pelo peso de cada categoria.
@@ -270,9 +270,11 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
   - **Fixos e compras:** fixo é o que o mês típico marca como fixo ou é Streaming, e nunca uma parcela (a parcela se repete todo mês, mas é compra). O resto é compra, do maior para o menor. O estorno desconta. O pagamento da fatura fica de fora.
   - **Parcelas de uma compra:** lidas do "n/N" no fim da descrição (`Parcelamento`) e juntadas pela descrição sem a parcela, pelo total e pelo valor. Cada uma é paga, desta fatura ou próxima. As que o banco não mandou ganham a data estimada, mês a mês.
   - **Outros lançamentos:** a diferença entre a fatura atual do banco e a soma do ciclo (fatura anterior em aberto, juros, lançamento que ainda não chegou), para a conta fechar.
+  - **Compras por categoria** (`ComprasPorCategoria`): as compras vêm agrupadas pela categoria, com o nome do serviço. Na parcelada, "Trocar categoria" abre a transação.
+  - **Fatura paga** (`CalculoFatura.MontarPaga`, `GET /api/cartao/fatura/paga/{transacaoId}`): tocar no pagamento da fatura (no extrato) abre o ciclo que fechou antes dele, com o valor pago como total. Sem data de fechamento, usa 7 dias antes do pagamento. Com mais de um cartão, fica o que fecha melhor com o valor pago.
 - **Telas:**
   - **Início:** o saldo na conta; o mês (com setas para trocar) em Entrou, Saiu e Investido; as dívidas (cada uma abre o detalhe do empréstimo ou a fatura); e a fase do plano.
-  - **Extrato:** o mês em seções por categoria (entradas primeiro, depois PIX e TED, os gastos e, no fim, em cinza, o que não conta como gasto), com filtro por destino. Nas subcategorias de Serviços, as compras do mesmo serviço viram uma linha ("iFood · 18 pedidos"), que abre em cada compra; sem serviço reconhecido, agrupa pela descrição. Em "Transações (PIX)" e "Transações (TED)", as transações com a mesma contraparte viram uma linha por sentido (o que mandou e o que recebeu), com a soma e a quantidade; tocar abre cada uma. A contraparte é agrupada pela chave normalizada do nome (`ChaveContraparte`), e os Pix sem nome ficam juntos em "Sem nome".
+  - **Extrato:** o mês em seções por categoria (entradas primeiro, depois PIX, TED e o débito por categoria, os gastos e, no fim, em cinza, as compras no cartão, "No cartão · vai para a fatura", e o que não conta como gasto), com filtro por destino. Nas subcategorias de Serviços, as compras do mesmo serviço viram uma linha ("iFood · 18 pedidos"), que abre em cada compra; sem serviço reconhecido, agrupa pela descrição. Em "Transações (PIX)" e "Transações (TED)", as transações com a mesma contraparte viram uma linha por sentido (o que mandou e o que recebeu), com a soma e a quantidade; tocar abre cada uma. A contraparte é agrupada pela chave normalizada do nome (`ChaveContraparte`), e os Pix sem nome ficam juntos em "Sem nome".
   - **Plano:** a fase e o mês normal.
 - **Fase** (`DeterminacaoFase`):
   - **1 · Sair do vermelho:** dívida cara (rotativo, cheque especial ou juros a partir de 4% ao mês), contas atrasadas ou mês no negativo.
@@ -320,7 +322,13 @@ Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa 
 
 **O histórico acompanha as regras.** Cada sincronização busca no banco só a janela recente (12 meses na primeira, 10 dias nas seguintes), mas reaplica as regras em todas as transações do usuário que não foram escolhidas à mão. Assim, uma versão nova das regras ou uma regra nova do usuário corrige também os meses antigos.
 
-**Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e "Investimentos e caixinhas" (aplicação e resgate, como a caixinha do Nubank, que chega como "Aplicação RDB") têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes, e guardar dinheiro pareceria gasto. No extrato, essas transações aparecem em cinza, sem sinal, com "não conta como gasto", e os filtros Entradas e Saídas não as mostram.
+**Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e "Investimentos e caixinhas" (aplicação e resgate, como a caixinha do Nubank, que chega como "Aplicação RDB") têm categorias próprias (`TipoMovimento.Transferencia`). Entre contas e caixinha ficam fora do resumo do mês, senão guardar dinheiro pareceria gasto. No extrato, aparecem em cinza, sem sinal, com "entre suas contas", e o filtro Entradas não as mostra.
+
+**O cartão conta pela fatura.** A compra no cartão de crédito tem categoria (para a fatura e as sugestões de economia), mas não entra no Saiu: o que entra é o pagamento da fatura, em Dívidas, no dia em que sai da conta. Assim nada conta duas vezes ([ADR 0014](decisoes/0014-debito-em-transacoes-e-cartao-na-fatura.md)).
+
+**O meio decide o destino do débito.** "Compra no débito" (pela descrição, porque o Nubank manda `paymentMethod` "OTHER") ganha o meio `DEBITO`. A categoria vem do nome do estabelecimento, como sempre; se ela é de Outros, o destino vira Transações. Na troca de categoria, essa seção aparece como "Transações · Débito".
+
+**Categorias do usuário.** O "+" no fim de cada seção da troca de categoria cria uma categoria com nome, ícone e cor (`CategoriaDoUsuario`, `POST/PUT/DELETE /api/categorias`), só para aquele usuário. O id carrega o grupo (`u.ajustavel.k3f9q2`), então o domínio sabe o tipo e o destino sem consultar o banco. Ao apagar, as regras dela somem e as transações voltam para a classificação automática. Por isso as categorias não têm FK para `categorias`: a API valida que o id existe no catálogo ou é do usuário.
 
 **Empréstimo: o dinheiro entra, a parcela sai.** O crédito de um empréstimo é reconhecido pelo contrato (etapa 4), pela categoria da Pluggy ("Loans and financing" numa entrada) ou pela descrição ("Liberação de empréstimo", "Crédito pessoal liberado"). Ele vai para "Empréstimo", uma receita que conta no Entrou do mês, mas fica fora do mês típico do plano (`ForaDoPlano`). Cada parcela paga ("Parcela Paga | ...") vai para "Parcelas de dívidas" e conta como saída no mês em que sai. O saldo devedor e as parcelas restantes aparecem em Dívidas e no Plano. Assim, o que o usuário faz com o dinheiro (um Pix para alguém, por exemplo) é só mais uma saída, sem precisar ligá-la ao empréstimo.
 

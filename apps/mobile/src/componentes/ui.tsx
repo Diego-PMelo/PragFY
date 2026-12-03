@@ -115,17 +115,24 @@ export function Pergunta({ children }: { children: ReactNode }) {
   return <Text style={[s.rotulo, { marginTop: 10 }]}>{children}</Text>;
 }
 
-type OpcaoUi = { id: string; rotulo: string; detalhe?: string | null };
+type OpcaoUi = { id: string; rotulo: string; detalhe?: string | null; editavel?: boolean };
 
-/** Chips de escolha única ou múltipla. */
+/**
+ * Chips de escolha única ou múltipla. Com `onLongPress`, segurar um chip faz outra ação (editar);
+ * com `adicionar`, um chip "+" no fim (criar uma opção nova).
+ */
 export function Chips({
   opcoes,
   valor,
   onChange,
+  onLongPress,
+  adicionar,
 }: {
   opcoes: OpcaoUi[];
   valor: string | string[];
   onChange: (v: string) => void;
+  onLongPress?: (id: string) => void;
+  adicionar?: { rotulo: string; onPress: () => void };
 }) {
   const cores = useCores();
   const s = estilos(cores);
@@ -137,12 +144,24 @@ export function Chips({
           key={o.id}
           accessibilityRole="button"
           accessibilityState={{ selected: marcado(o.id) }}
+          accessibilityHint={onLongPress && o.editavel ? 'Segure para editar ou apagar' : undefined}
           onPress={() => onChange(o.id)}
+          onLongPress={onLongPress && o.editavel ? () => onLongPress(o.id) : undefined}
           style={[s.chip, marcado(o.id) ? s.chipMarcado : null]}>
           <Text style={[s.chipTexto, marcado(o.id) ? { color: '#fff' } : null]}>{o.rotulo}</Text>
           {o.detalhe ? <Text style={[s.chipDetalhe, marcado(o.id) ? { color: '#dfe3ff' } : null]}>{o.detalhe}</Text> : null}
         </Pressable>
       ))}
+      {adicionar ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={adicionar.rotulo}
+          onPress={adicionar.onPress}
+          hitSlop={4}
+          style={[s.chip, { borderStyle: 'dashed', paddingHorizontal: 12 }]}>
+          <Text style={[s.chipTexto, { color: cores.link }]}>+</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

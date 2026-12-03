@@ -616,6 +616,59 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("PragFy.Domain.Categorias.CategoriaDoUsuario", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Cor")
+                        .IsRequired()
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)")
+                        .HasColumnName("cor");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<string>("GrupoId")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<string>("Icone")
+                        .IsRequired()
+                        .HasMaxLength(48)
+                        .HasColumnType("character varying(48)")
+                        .HasColumnName("icone");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("nome");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordem");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_categorias_do_usuario");
+
+                    b.HasIndex("UsuarioId", "GrupoId")
+                        .HasDatabaseName("ix_categorias_do_usuario_usuario_id_grupo_id");
+
+                    b.ToTable("categorias_do_usuario", (string)null);
+                });
+
             modelBuilder.Entity("PragFy.Domain.Categorias.Grupo", b =>
                 {
                     b.Property<string>("Id")
@@ -916,9 +969,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_economias_sugeridas");
-
-                    b.HasIndex("CategoriaId")
-                        .HasDatabaseName("ix_economias_sugeridas_categoria_id");
 
                     b.HasIndex("UsuarioId", "CategoriaId")
                         .IsUnique()
@@ -1465,9 +1515,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                     b.HasKey("Id")
                         .HasName("pk_regras_categoria");
 
-                    b.HasIndex("CategoriaId")
-                        .HasDatabaseName("ix_regras_categoria_categoria_id");
-
                     b.HasIndex("UsuarioId", "ChaveDescricao", "Direcao")
                         .IsUnique()
                         .HasDatabaseName("ix_regras_categoria_usuario_id_chave_descricao_direcao");
@@ -1600,6 +1647,12 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("meio_de_pagamento");
 
+                    b.Property<bool>("NoCartao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("no_cartao");
+
                     b.Property<string>("OrigemCategoria")
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)")
@@ -1631,9 +1684,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_transacoes");
-
-                    b.HasIndex("CategoriaId")
-                        .HasDatabaseName("ix_transacoes_categoria_id");
 
                     b.HasIndex("ContaId", "IdExterno")
                         .IsUnique()
@@ -1902,6 +1952,16 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasConstraintName("fk_categorias_grupos_grupo_id");
                 });
 
+            modelBuilder.Entity("PragFy.Domain.Categorias.CategoriaDoUsuario", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_categorias_do_usuario_usuarios_usuario_id");
+                });
+
             modelBuilder.Entity("PragFy.Domain.Diagnosticos.Diagnostico", b =>
                 {
                     b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
@@ -1924,13 +1984,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
 
             modelBuilder.Entity("PragFy.Domain.IA.EconomiaSugerida", b =>
                 {
-                    b.HasOne("PragFy.Domain.Categorias.Categoria", null)
-                        .WithMany()
-                        .HasForeignKey("CategoriaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_economias_sugeridas_categorias_categoria_id");
-
                     b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UsuarioId")
@@ -2011,13 +2064,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
 
             modelBuilder.Entity("PragFy.Domain.OpenFinance.RegraCategoria", b =>
                 {
-                    b.HasOne("PragFy.Domain.Categorias.Categoria", null)
-                        .WithMany()
-                        .HasForeignKey("CategoriaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_regras_categoria_categorias_categoria_id");
-
                     b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UsuarioId")
@@ -2038,12 +2084,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
 
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Transacao", b =>
                 {
-                    b.HasOne("PragFy.Domain.Categorias.Categoria", null)
-                        .WithMany()
-                        .HasForeignKey("CategoriaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_transacoes_categorias_categoria_id");
-
                     b.HasOne("PragFy.Domain.OpenFinance.Conta", null)
                         .WithMany()
                         .HasForeignKey("ContaId")

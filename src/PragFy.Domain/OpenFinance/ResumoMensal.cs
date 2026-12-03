@@ -23,16 +23,29 @@ public sealed record ResumoMensal(
 }
 
 /// <summary>
-/// Resumo do mês. Transferências (fatura, entre contas, aplicações) ficam de fora para não contar
-/// o mesmo dinheiro duas vezes. Pendentes entram pelo sentido, até o usuário classificar.
-/// Parcelas futuras do cartão (data depois de <c>hoje</c>) também ficam de fora: só contam quando chegar o dia.
+/// Resumo do mês, pelo dinheiro que entrou e saiu da conta (regime de caixa). As compras no cartão ficam de fora: são dívida
+/// até a fatura ser paga, e o pagamento da fatura é o que conta, em Dívidas. As transferências (entre contas, aplicações)
+/// também ficam de fora, para não contar o mesmo dinheiro duas vezes. Pendentes entram pelo sentido, até o usuário classificar.
+/// Lançamentos de data futura só contam quando chegar o dia.
 /// </summary>
 public static class CalculoResumoMensal
 {
+    /// <summary>
+    /// Se a transação entra no Entrou/Saiu: não é do cartão e não é transferência, a não ser o pagamento da fatura,
+    /// que é quando a compra no cartão sai de fato da conta.
+    /// </summary>
+    public static bool ContaNoMes(Transacao t)
+    {
+        if (t.NoCartao) return false;
+        if (t.CategoriaId is null) return true;
+        if (t.CategoriaId == CatalogoCategorias.FaturaCartao) return t.Direcao == Direcao.Saida;
+        return CatalogoCategorias.Obter(t.CategoriaId)?.Tipo != TipoMovimento.Transferencia;
+    }
+
     public static ResumoMensal Calcular(IEnumerable<Transacao> transacoes, DateOnly? hoje = null)
     {
         var lista = transacoes.ToList();
-        var naoSaoTransferencia = lista.Where(t => t.CategoriaId is null || CatalogoCategorias.Obter(t.CategoriaId)?.Tipo != TipoMovimento.Transferencia).ToList();
+        var naoSaoTransferencia = lista.Where(ContaNoMes).ToList();
         var contam = naoSaoTransferencia.Where(t => !t.Prevista(hoje)).ToList();
         var previstas = naoSaoTransferencia.Where(t => t.Prevista(hoje) && t.Direcao == Direcao.Saida).Sum(t => t.Valor);
 
@@ -73,7 +86,7 @@ public static class CalculoResumoMensal
     public static IReadOnlyList<TotalPorDestino> MontarDestinos(decimal entrou, IEnumerable<Transacao> gastos, decimal guardado)
     {
         var porDestino = gastos
-            .GroupBy(t => Categorias.Destinos.DaCategoria(t.CategoriaId) ?? Destino.Outros)
+            .GroupBy(t => Categorias.Destinos.DaTransacao(t) ?? Destino.Outros)
             .ToDictionary(g => g.Key, g => g.GroupBy(t => t.CategoriaId ?? "")
                 .Select(c => new TotalPorCategoria(c.Key, c.Sum(t => t.Valor)))
                 .OrderByDescending(c => c.Total)

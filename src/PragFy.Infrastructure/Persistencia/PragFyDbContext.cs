@@ -31,6 +31,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<Conta> Contas => Set<Conta>();
     public DbSet<Transacao> Transacoes => Set<Transacao>();
     public DbSet<RegraCategoria> RegrasCategoria => Set<RegraCategoria>();
+    public DbSet<CategoriaDoUsuario> CategoriasDoUsuario => Set<CategoriaDoUsuario>();
     public DbSet<RegraNatureza> RegrasNatureza => Set<RegraNatureza>();
     public DbSet<Divida> Dividas => Set<Divida>();
     public DbSet<Investimento> Investimentos => Set<Investimento>();
@@ -152,7 +153,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.UsuarioId, x.CategoriaId }).IsUnique();
             e.HasOne<Usuario>().WithMany().HasForeignKey(x => x.UsuarioId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<Categoria>().WithMany().HasForeignKey(x => x.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            // Sem chave estrangeira para categorias: a categoria pode ser uma criada pelo usuário (u.<grupo>.<id>), que fica em outra tabela
             e.Property(x => x.CategoriaId).HasMaxLength(40);
             e.Property(x => x.Titulo).HasMaxLength(80);
             e.Property(x => x.Detalhe).HasMaxLength(400);
@@ -234,7 +235,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.HasIndex(t => new { t.UsuarioId, t.Data });
             e.HasIndex(t => new { t.UsuarioId, t.ChaveDescricao });
             e.HasOne<Conta>().WithMany().HasForeignKey(t => t.ContaId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<Categoria>().WithMany().HasForeignKey(t => t.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            // Sem chave estrangeira para categorias: a categoria pode ser uma criada pelo usuário (u.<grupo>.<id>), que fica em outra tabela
             e.Property(t => t.IdExterno).HasMaxLength(64);
             e.Property(t => t.Descricao).HasMaxLength(300);
             e.Property(t => t.DescricaoOriginal).HasMaxLength(300);
@@ -249,11 +250,25 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(t => t.SugestaoPorque).HasMaxLength(200);
             e.Property(t => t.MeioDePagamento).HasMaxLength(20);
             e.Property(t => t.Contraparte).HasMaxLength(160);
+            e.Property(t => t.NoCartao).HasDefaultValue(false);
             e.Ignore(t => t.Pendente);
             e.Ignore(t => t.Meio);
             e.Ignore(t => t.ContraparteParaExibir);
             e.Ignore(t => t.ChaveContraparte);
             e.Ignore(t => t.Servico);
+        });
+
+        modelBuilder.Entity<CategoriaDoUsuario>(e =>
+        {
+            e.ToTable("categorias_do_usuario");
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => new { c.UsuarioId, c.GrupoId });
+            e.HasOne<Usuario>().WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.Id).HasMaxLength(40);
+            e.Property(c => c.Nome).HasMaxLength(CategoriaDoUsuario.NomeMaximo);
+            e.Property(c => c.GrupoId).HasMaxLength(40);
+            e.Property(c => c.Cor).HasMaxLength(7);
+            e.Property(c => c.Icone).HasMaxLength(48);
         });
 
         modelBuilder.Entity<RegraCategoria>(e =>
@@ -262,7 +277,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.HasKey(r => r.Id);
             e.HasIndex(r => new { r.UsuarioId, r.ChaveDescricao, r.Direcao }).IsUnique();
             e.HasOne<Usuario>().WithMany().HasForeignKey(r => r.UsuarioId).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<Categoria>().WithMany().HasForeignKey(r => r.CategoriaId).OnDelete(DeleteBehavior.Restrict);
+            // Sem chave estrangeira para categorias: a categoria pode ser uma criada pelo usuário (u.<grupo>.<id>), que fica em outra tabela
             e.Property(r => r.ChaveDescricao).HasMaxLength(300);
             e.Property(r => r.Direcao).HasConversion<string>().HasMaxLength(10);
             e.Property(r => r.CategoriaId).HasMaxLength(40);

@@ -14,6 +14,16 @@ public static partial class TransferenciaEntrePessoas
     public const string Pix = "PIX";
     public const string Ted = "TED";
 
+    /// <summary>Compra no cartão de débito: o dinheiro sai da conta na hora, como no Pix.</summary>
+    public const string Debito = "DEBITO";
+
+    // A compra no débito, como os bancos escrevem ("Compra no débito|LOJA", "COMPRA CARTAO DEBITO", "DEBITO VISA ELECTRON")
+    private static readonly string[] DeDebito =
+    [
+        "compra no debito", "compra debito", "compra cartao debito", "compra com cartao de debito", "compra no cartao de debito",
+        "debito visa", "debito elo", "debito master", "debito mastercard", "maestro", "visa electron",
+    ];
+
     // Do mais longo para o mais curto: "transferencia enviada pelo pix" antes de "transferencia enviada"
     private static readonly string[] Enviadas =
     [
@@ -53,6 +63,8 @@ public static partial class TransferenciaEntrePessoas
     public static string? MeioPelaDescricao(string descricao, Direcao direcao)
     {
         var texto = BuscaDeTermos.Preparar(descricao);
+        // Antes do Pix e da TED: "Compra no débito|TED LANCHES" é compra, não TED
+        if (DeDebito.Any(d => BuscaDeTermos.Contem(texto, d))) return Debito;
         if (BuscaDeTermos.Contem(texto, "pix")) return Pix;
         if (BuscaDeTermos.Contem(texto, "ted") || BuscaDeTermos.Contem(texto, "doc") || BuscaDeTermos.Contem(texto, "tef")) return Ted;
         var chave = NormalizacaoDescricao.Chave(descricao);

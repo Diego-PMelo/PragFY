@@ -71,7 +71,7 @@ public sealed record PerfilDoMes(
     public Natureza? Natureza(Transacao t)
     {
         var categoria = t.CategoriaId is null ? null : CatalogoCategorias.Obter(t.CategoriaId);
-        if (categoria?.Tipo == TipoMovimento.Transferencia || categoria?.ForaDoPlano == true) return null;
+        if (AnaliseDePadroes.SoMudouDeLugar(t, categoria) || categoria?.ForaDoPlano == true) return null;
         if (categoria?.Extra == true) return Plano.Natureza.RendaExtra;
         if (t.SoDestaVez) return Plano.Natureza.ForaDoPadrao;
         if (!Grupos.TryGetValue((t.Direcao, AnaliseDePadroes.ChaveDoGrupo(t)), out var g) || !g.Fixo) return Plano.Natureza.Variavel;
@@ -101,6 +101,13 @@ public static class AnaliseDePadroes
     public const decimal TetoSobreMediana = 1.5m;
     private static readonly string[] CategoriasDeDivida = ["parcelas", "juros"];
 
+    /// <summary>
+    /// O que não entra no mês típico: as transferências (no cartão, o pagamento recebido; na conta, entre contas e aplicações).
+    /// O pagamento da fatura, saindo da conta, entra: é quando a compra no cartão sai de fato.
+    /// </summary>
+    internal static bool SoMudouDeLugar(Transacao t, Categoria? categoria) =>
+        t.NoCartao ? categoria?.Tipo == TipoMovimento.Transferencia : !CalculoResumoMensal.ContaNoMes(t);
+
     /// <summary>Mesma descrição; nos Pix entre pessoas, a mesma pessoa (o banco varia o texto, com e sem CPF).</summary>
     public static string ChaveDoGrupo(Transacao t) =>
         TransferenciaEntrePessoas.NomeDaPessoa(t.DescricaoOriginal ?? t.Descricao, t.Direcao) is { } pessoa
@@ -125,8 +132,15 @@ public static class AnaliseDePadroes
         foreach (var t in transacoes)
         {
             var categoria = t.CategoriaId is null ? null : CatalogoCategorias.Obter(t.CategoriaId);
-            if (categoria?.Tipo == TipoMovimento.Transferencia || categoria?.ForaDoPlano == true) continue;
+            if (SoMudouDeLugar(t, categoria) || categoria?.ForaDoPlano == true) continue;
             if (!meses.Contains(InicioDoMes(t.Data))) continue;
+            // A compra no cartão não conta no mês (conta o pagamento da fatura), mas entra nos grupos: a fatura usa
+            // o que se repete todo mês para separar os fixos (assinaturas) das compras
+            if (t.NoCartao)
+            {
+                if (!t.SoDestaVez && categoria?.Extra != true) contam.Add(t);
+                continue;
+            }
             if (categoria?.Extra == true) rendaExtra.Add(new(t.Data, t.DescricaoParaExibir, categoria.Id, t.Valor));
             else if (t.SoDestaVez) foraDoPadrao.Add(new(InicioDoMes(t.Data), t.Direcao, t.DescricaoParaExibir, t.CategoriaId, t.Valor));
             else contam.Add(t);
@@ -141,10 +155,10 @@ public static class AnaliseDePadroes
         var variavelPorMes = new Dictionary<Direcao, decimal[]> { [Direcao.Entrada] = new decimal[n], [Direcao.Saida] = new decimal[n] };
         var variaveis = new List<Transacao>();
 
+        var destinoDosFixos = new List<(ItemFixo Item, Destino Destino)>();
         foreach (var g in contam.GroupBy(t => (t.Direcao, Chave: ChaveDoGrupo(t))))
         {
-            var porMes = meses.Select(m => g.Where(t => InicioDoMes(t.Data) == m).Sum(t => t.Valor)).ToArray();
-            var presentes = porMes.Count(v => v > 0);
+            var presentes = meses.Count(m => g.Any(t => InicioDoMes(t.Data) == m));
             regras.TryGetValue((g.Key.Direcao, g.Key.Chave), out var escolha);
             var fixo = porPadroes && escolha switch
             {
@@ -152,12 +166,21 @@ public static class AnaliseDePadroes
                 NaturezaDoGrupo.Variavel => false,
                 _ => presentes >= Math.Max(MesesMinimos, (int)Math.Ceiling(2m * n / 3)),
             };
-            var recente = g.OrderByDescending(t => t.Data).First();
+            // Só o que saiu da conta entra nos totais; o que é só do cartão fica só nos grupos
+            var naConta = g.Where(t => !t.NoCartao).ToList();
+            if (naConta.Count == 0)
+            {
+                var doCartao = meses.Select(m => g.Where(t => InicioDoMes(t.Data) == m).Sum(t => t.Valor)).ToArray();
+                grupos[g.Key] = new(fixo, fixo ? Mediana(doCartao) * TetoSobreMediana : 0, null);
+                continue;
+            }
+            var porMes = meses.Select(m => naConta.Where(t => InicioDoMes(t.Data) == m).Sum(t => t.Valor)).ToArray();
+            var recente = naConta.OrderByDescending(t => t.Data).First();
 
             if (!fixo)
             {
                 for (var i = 0; i < n; i++) variavelPorMes[g.Key.Direcao][i] += porMes[i];
-                variaveis.AddRange(g);
+                variaveis.AddRange(naConta);
                 grupos[g.Key] = new(false, 0, null);
                 continue;
             }
@@ -178,6 +201,7 @@ public static class AnaliseDePadroes
             var item = new ItemFixo(g.Key.Chave, g.Key.Direcao, recente.DescricaoParaExibir, recente.CategoriaId,
                 decimal.Round(noPadrao / n, 2), presentes, (int)Mediana(g.Select(t => (decimal)t.Data.Day).ToArray()));
             fixos.Add(item);
+            if (g.Key.Direcao == Direcao.Saida) destinoDosFixos.Add((item, Categorias.Destinos.DaTransacao(recente) ?? Destino.Outros));
             grupos[g.Key] = new(true, teto, item);
 
             if (g.Key.Direcao == Direcao.Entrada) rendaFixa += item.ValorTipico;
@@ -212,18 +236,19 @@ public static class AnaliseDePadroes
         var rendaVariavel = decimal.Round(VariavelTipico(Direcao.Entrada), 2);
         var gastoVariavel = decimal.Round(VariavelTipico(Direcao.Saida), 2);
 
-        // Por categoria: o fixo de cada uma, mais o variável típico repartido pelo peso de cada categoria no variável do período
-        var porCategoria = fixos.Where(f => f.Direcao == Direcao.Saida)
-            .GroupBy(f => f.CategoriaId ?? "")
-            .ToDictionary(g => g.Key, g => g.Sum(f => f.ValorTipico));
+        // Por destino e categoria: o fixo de cada uma, mais o variável típico repartido pelo peso de cada categoria no variável
+        // do período. O destino vem da transação: o mesmo bar vai para Transações no débito.
+        var porCategoria = destinoDosFixos
+            .GroupBy(f => (f.Destino, Categoria: f.Item.CategoriaId ?? ""))
+            .ToDictionary(g => g.Key, g => g.Sum(f => f.Item.ValorTipico));
         var variavelSaida = variaveis.Where(t => t.Direcao == Direcao.Saida).ToList();
         var totalVariavel = variavelSaida.Sum(t => t.Valor);
         if (totalVariavel > 0)
-            foreach (var g in variavelSaida.GroupBy(t => t.CategoriaId ?? ""))
+            foreach (var g in variavelSaida.GroupBy(t => (Destino: Categorias.Destinos.DaTransacao(t) ?? Destino.Outros, Categoria: t.CategoriaId ?? "")))
                 porCategoria[g.Key] = porCategoria.GetValueOrDefault(g.Key) + decimal.Round(gastoVariavel * g.Sum(t => t.Valor) / totalVariavel, 2);
         var porDestino = porCategoria
-            .GroupBy(kv => Categorias.Destinos.DaCategoria(kv.Key == "" ? null : kv.Key) ?? Destino.Outros)
-            .ToDictionary(g => g.Key, g => g.Select(kv => new TotalPorCategoria(kv.Key, kv.Value)).Where(c => c.Total > 0).OrderByDescending(c => c.Total).ToList());
+            .GroupBy(kv => kv.Key.Destino)
+            .ToDictionary(g => g.Key, g => g.Select(kv => new TotalPorCategoria(kv.Key.Categoria, kv.Value)).Where(c => c.Total > 0).OrderByDescending(c => c.Total).ToList());
 
         return new PerfilDoMes(n, porPadroes, rendaFixa, rendaVariavel, gastoFixo, gastoVariavel, parcelas,
             fixos.OrderBy(f => f.Direcao).ThenByDescending(f => f.ValorTipico).ToList(),

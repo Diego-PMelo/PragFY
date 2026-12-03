@@ -102,6 +102,31 @@ public class FaturaTests
     }
 
     [Fact]
+    public void O_pagamento_abre_a_fatura_que_ele_quitou_com_as_compras_por_categoria()
+    {
+        var cartao = Cartao(0, new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 17));
+        var lancamentos = new List<Transacao>
+        {
+            L(cartao, "LOJA ANTERIOR", 70m, new DateOnly(2026, 10, 9), "outros"),                                   // fatura de antes
+            L(cartao, "LOJA EXEMPLO", 100m, new DateOnly(2026, 10, 10), "outros"),                                  // no dia do fechamento: já é desta
+            L(cartao, "NETFLIX.COM", 44.90m, new DateOnly(2026, 10, 20), CatalogoCategorias.Streaming),
+            L(cartao, "IFD*IFOOD", 55.10m, new DateOnly(2026, 11, 5), CatalogoCategorias.DeliveryApp),
+            L(cartao, "LOJA SEGUINTE", 80m, new DateOnly(2026, 11, 10), "outros"),                                  // já é da próxima
+        };
+        var pagamento = CategorizacaoTests.Transacao("Pagamento de fatura", Direcao.Saida, null, 300m, CatalogoCategorias.FaturaCartao, new DateOnly(2026, 11, 17));
+
+        var f = CalculoFatura.MontarPaga(cartao, lancamentos, pagamento, _ => Natureza.Variavel);
+
+        Assert.Equal((new DateOnly(2026, 10, 10), new DateOnly(2026, 11, 10), (DateOnly?)new DateOnly(2026, 11, 17), (DateOnly?)new DateOnly(2026, 11, 17)),
+            (f.Inicio, f.Fechamento, f.Vencimento, f.PagaEm));
+        Assert.Equal(["NETFLIX.COM"], f.Fixos.Select(x => x.Descricao));
+        Assert.Equal([("outros", 100m), (CatalogoCategorias.DeliveryApp, 55.10m)], f.ComprasPorCategoria.Select(g => (g.CategoriaId!, g.Total)));
+        Assert.Equal("iFood", f.ComprasPorCategoria[1].Itens[0].Servico);
+        // O valor pago tem 100 a mais que os lançamentos do ciclo
+        Assert.Equal((300m, 100m), (f.FaturaAtual, f.Outros));
+    }
+
+    [Fact]
     public void O_emprestimo_mostra_o_que_falta_e_as_parcelas_pagas_no_extrato()
     {
         var divida = Divida.Criar(Conexao,

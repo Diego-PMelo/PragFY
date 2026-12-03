@@ -26,34 +26,43 @@ const UNIDADE_DO_SERVICO: Record<string, [string, string]> = {
   assinaturas: ['cobrança', 'cobranças'],
 };
 
-type Secao = { chave: string; tipo: 'entrada' | 'meio' | 'servico' | 'saida' | 'pendente' | 'transferencia'; lista: Transacao[] };
+type Secao = {
+  chave: string;
+  tipo: 'entrada' | 'meio' | 'debito' | 'servico' | 'saida' | 'pendente' | 'cartao' | 'transferencia';
+  lista: Transacao[];
+};
 
 /**
- * As seções do extrato: as categorias de entrada, Transações (PIX) e (TED), as de Serviços, as outras de saída,
- * o que falta classificar e, no fim, o que só mudou de lugar. Em cada grupo, a de maior total primeiro.
+ * As seções do extrato: as categorias de entrada, Transações (PIX, TED e o débito por categoria), as de Serviços,
+ * as outras de saída (o pagamento da fatura entre elas, em Dívidas), o que falta classificar e, no fim, o que não
+ * conta no mês: as compras no cartão (contam quando a fatura for paga) e o que só mudou de lugar.
+ * Em cada grupo, a de maior total primeiro.
  */
 function secoesPorCategoria(transacoes: Transacao[], transferencias: Set<string>): Secao[] {
   const mapa = new Map<string, Secao>();
   for (const t of transacoes) {
     const id = t.categoriaId ?? '';
     const meio = MEIO_DA_CATEGORIA[id];
-    const chave = meio ?? (id || 'pendente');
-    const tipo: Secao['tipo'] = meio
-      ? 'meio'
-      : !id
-        ? 'pendente'
-        : transferencias.has(id)
-          ? 'transferencia'
-          : t.direcao === 'Entrada'
-            ? 'entrada'
-            : t.destino === 'Servicos'
-              ? 'servico'
-              : 'saida';
+    const [chave, tipo]: [string, Secao['tipo']] = t.noCartao
+      ? ['cartao', 'cartao']
+      : meio
+        ? [meio, 'meio']
+        : !id
+          ? ['pendente', 'pendente']
+          : t.destino === 'Transacoes'
+            ? [`debito:${id}`, 'debito']
+            : transferencias.has(id) && !t.destino
+              ? [id, 'transferencia']
+              : t.direcao === 'Entrada'
+                ? [id, 'entrada']
+                : t.destino === 'Servicos'
+                  ? [id, 'servico']
+                  : [id, 'saida'];
     const secao = mapa.get(chave) ?? { chave, tipo, lista: [] };
     secao.lista.push(t);
     mapa.set(chave, secao);
   }
-  const ordem: Secao['tipo'][] = ['entrada', 'meio', 'servico', 'saida', 'pendente', 'transferencia'];
+  const ordem: Secao['tipo'][] = ['entrada', 'meio', 'debito', 'servico', 'saida', 'pendente', 'cartao', 'transferencia'];
   const soma = (x: Secao) => x.lista.reduce((v, t) => v + Number(t.valor), 0);
   return [...mapa.values()].sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo) || (a.chave === 'pix' ? -1 : b.chave === 'pix' ? 1 : 0) || soma(b) - soma(a));
 }
@@ -81,10 +90,10 @@ export default function Extrato() {
 
   const passa = (t: Transacao) => {
     if (filtro === 'todas') return true;
-    if (filtro === 'entradas') return t.direcao === 'Entrada' && !transferencias.has(t.categoriaId ?? '');
+    if (filtro === 'entradas') return t.direcao === 'Entrada' && !t.noCartao && !transferencias.has(t.categoriaId ?? '');
     if (filtro === 'Investido') return t.categoriaId === 'investimentos';
-    // Em Transações, os Pix e as TED que entraram também
-    if (filtro === 'Transacoes') return !!MEIO_DA_CATEGORIA[t.categoriaId ?? ''];
+    // Em Transações, os Pix e as TED que entraram também, e as compras no débito
+    if (filtro === 'Transacoes') return !t.noCartao && (!!MEIO_DA_CATEGORIA[t.categoriaId ?? ''] || t.destino === 'Transacoes');
     return t.destino === filtro;
   };
   const transacoes = (e?.transacoes ?? []).filter(passa);
@@ -180,7 +189,14 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
   const { indice } = useCategorias();
   const primeira = secao.lista[0];
   const cat = primeira.categoriaId ? indice.get(primeira.categoriaId) : null;
-  const titulo = secao.tipo === 'pendente' ? 'A classificar' : (cat?.nome ?? 'Outros');
+  const titulo =
+    secao.tipo === 'pendente'
+      ? 'A classificar'
+      : secao.tipo === 'cartao'
+        ? 'No cartão · vai para a fatura'
+        : secao.tipo === 'debito'
+          ? `Débito · ${cat?.nome ?? 'Outros'}`
+          : (cat?.nome ?? 'Outros');
   const entrou = secao.lista.filter((t) => t.direcao === 'Entrada').reduce((v, t) => v + Number(t.valor), 0);
   const saiu = secao.lista.filter((t) => t.direcao === 'Saida').reduce((v, t) => v + Number(t.valor), 0);
   const totais = [entrou > 0 ? `+ ${formatarReais(entrou)}` : null, saiu > 0 ? `− ${formatarReais(saiu)}` : null].filter(Boolean).join('  ');
@@ -211,6 +227,14 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
         </Text>
         <Text style={[fonte('600'), { color: c.apagado, fontSize: 12.5 }]}>{secao.tipo === 'transferencia' ? formatarReais(entrou + saiu) : totais}</Text>
       </View>
+      {secao.tipo === 'cartao' ? (
+        <Text style={[fonte(), { color: c.apagado, fontSize: 13 }]}>
+          Ainda não saiu da conta: entra no Saiu quando a fatura for paga.{' '}
+          <Text accessibilityRole="link" onPress={() => router.push('/fatura')} style={[fonte('600'), { color: c.link }]}>
+            Ver a fatura
+          </Text>
+        </Text>
+      ) : null}
       {agrupa
         ? [...grupos.entries()]
             .sort((a, b) => somar(b[1]) - somar(a[1]))
@@ -321,17 +345,33 @@ function ItemTransacao({ t }: { t: Transacao }) {
   const { indice, transferencias } = useCategorias();
   const cat = t.categoriaId ? indice.get(t.categoriaId) : null;
   const entrada = t.direcao === 'Entrada';
-  // Caixinha, fatura e entre contas: o dinheiro só mudou de lugar
-  const soMudouDeLugar = transferencias.has(t.categoriaId ?? '');
-  const neutra = soMudouDeLugar || t.prevista;
-  const detalhe = t.prevista ? `cai em ${diaMes(t.data)}` : `${diaMes(t.data)} · ${soMudouDeLugar ? 'entre suas contas' : t.conta}`;
+  // Caixinha e entre contas: o dinheiro só mudou de lugar. O pagamento da fatura saiu de verdade (vai para Dívidas)
+  const soMudouDeLugar = transferencias.has(t.categoriaId ?? '') && !t.destino && !t.noCartao;
+  const pagamentoDaFatura = t.categoriaId === 'fatura-cartao' && t.destino === 'Dividas';
+  // A compra no cartão só sai da conta quando a fatura for paga
+  const neutra = soMudouDeLugar || t.prevista || t.noCartao;
+  const detalhe = t.prevista
+    ? `cai em ${diaMes(t.data)}`
+    : t.noCartao
+      ? `${diaMes(t.data)} · ${t.servico ?? cat?.nome ?? 'a classificar'}`
+      : pagamentoDaFatura
+        ? `${diaMes(t.data)} · toque para ver o que ela tinha`
+        : `${diaMes(t.data)} · ${soMudouDeLugar ? 'entre suas contas' : t.conta}`;
   const corIcone = cat?.cor ?? c.ambar;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint={cat ? 'Trocar a categoria' : 'Classificar'}
-      // Sem categoria vai para "A classificar" (agrupado); com categoria, abre a troca
-      onPress={() => router.push(cat ? { pathname: '/transacao/[id]', params: { id: t.id } } : '/classificar')}
+      accessibilityHint={pagamentoDaFatura ? 'Ver os itens da fatura' : cat ? 'Trocar a categoria' : 'Classificar'}
+      // Sem categoria vai para "A classificar" (agrupado); com categoria, abre a troca; o pagamento da fatura abre a fatura que ele quitou
+      onPress={() =>
+        router.push(
+          pagamentoDaFatura
+            ? { pathname: '/fatura-paga/[id]', params: { id: t.id } }
+            : cat
+              ? { pathname: '/transacao/[id]', params: { id: t.id } }
+              : '/classificar',
+        )
+      }
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: RAIO }}>
       <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: corSuave(corIcone), alignItems: 'center', justifyContent: 'center' }}>
         <Icone nome={cat ? iconeDaCategoria(cat.icone) : 'help-circle-outline'} cor={corIcone} tamanho={20} />

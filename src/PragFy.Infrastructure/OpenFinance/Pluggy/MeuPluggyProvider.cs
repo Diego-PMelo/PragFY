@@ -127,6 +127,7 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
         null or "" => null,
         "PIX" => TransferenciaEntrePessoas.Pix,
         "TED" or "DOC" or "TEF" => TransferenciaEntrePessoas.Ted,
+        "DEBIT" or "DEBIT_CARD" or "DEBITO" => TransferenciaEntrePessoas.Debito,
         var outro => outro.Length > 20 ? outro[..20] : outro,
     };
 

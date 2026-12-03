@@ -11,6 +11,35 @@ public class DestinosTests
 
     private static decimal Total(IReadOnlyList<TotalPorDestino> destinos, Destino d) => destinos.Single(x => x.Destino == d).Total;
 
+    [Theory]
+    [InlineData("Compra no débito|BAR DA ESQUINA", CatalogoCategorias.Restaurantes, Destino.Transacoes)]
+    [InlineData("Compra no débito|LOJA EXEMPLO", "vestuario", Destino.Transacoes)]
+    [InlineData("Compra no débito|LOJA EXEMPLO", null, Destino.Transacoes)]                              // pendente, no débito
+    [InlineData("Compra no débito|TED LANCHES", CatalogoCategorias.Restaurantes, Destino.Transacoes)]     // não é uma TED
+    [InlineData("COMPRA CARTAO DEBITO MERCADO EXEMPLO", "mercado", Destino.ContasDaVida)]                // o essencial fica
+    [InlineData("Compra no débito via NuPay|iFood", CatalogoCategorias.DeliveryApp, Destino.Servicos)]   // serviço online fica
+    [InlineData("Pagamento de boleto BAR DA ESQUINA", CatalogoCategorias.Restaurantes, Destino.Outros)]  // sem ser no débito
+    [InlineData("Pagamento de fatura", CatalogoCategorias.FaturaCartao, Destino.Dividas)]
+    public void O_destino_segue_como_o_dinheiro_saiu(string descricao, string? categoria, Destino destino)
+    {
+        var t = T(descricao, Direcao.Saida, 100, categoria);
+
+        Assert.Equal(destino, Destinos.DaTransacao(t));
+    }
+
+    [Fact]
+    public void Compra_no_cartao_nao_tem_destino_ate_a_fatura_ser_paga()
+    {
+        var noCartao = CategorizacaoTests.Transacao("IFD*IFOOD", Direcao.Saida, null, 50, CatalogoCategorias.DeliveryApp, noCartao: true);
+
+        Assert.True(noCartao.NoCartao);
+        Assert.Null(Destinos.DaTransacao(noCartao));
+        Assert.False(CalculoResumoMensal.ContaNoMes(noCartao));
+        Assert.Equal(TransferenciaEntrePessoas.Debito, T("Compra no débito|BAR DA ESQUINA", Direcao.Saida, 10, null).Meio);
+        Assert.Equal(TransferenciaEntrePessoas.Debito, T("DEBITO VISA ELECTRON LOJA", Direcao.Saida, 10, null).Meio);
+        Assert.Null(T("Pagamento de boleto", Direcao.Saida, 10, null).Meio);
+    }
+
     [Fact]
     public void Toda_categoria_de_gasto_tem_um_destino()
     {
@@ -40,6 +69,8 @@ public class DestinosTests
             T("Aplicação caixinha", Direcao.Saida, 1000, CatalogoCategorias.Investimentos),
             T("Resgate caixinha", Direcao.Entrada, 200, CatalogoCategorias.Investimentos),
             T("Pagamento de fatura", Direcao.Saida, 800, CatalogoCategorias.FaturaCartao),
+            T("Compra no débito|BAR EXEMPLO", Direcao.Saida, 120, CatalogoCategorias.Restaurantes),
+            CategorizacaoTests.Transacao("IFD*IFOOD", Direcao.Saida, null, 90, CatalogoCategorias.DeliveryApp, new DateOnly(2026, 11, 10), noCartao: true),
         ], new DateOnly(2026, 11, 30));
 
         Assert.Equal(7000, resumo.Entradas);   // o empréstimo é entrada; o saldo dele está nas dívidas
@@ -48,9 +79,11 @@ public class DestinosTests
         Assert.Equal([Destino.ContasDaVida, Destino.Servicos, Destino.Transacoes, Destino.Outros, Destino.Dividas, Destino.Investido, Destino.FicouNaConta], d.Select(x => x.Destino));
         Assert.Equal(1000, Total(d, Destino.ContasDaVida));
         Assert.Equal(400, Total(d, Destino.Outros));
-        Assert.Equal(500, Total(d, Destino.Dividas));
+        Assert.Equal(120, Total(d, Destino.Transacoes));                 // o bar no débito
+        Assert.Equal(0, Total(d, Destino.Servicos));                     // o iFood no cartão ainda não saiu da conta
+        Assert.Equal(500 + 800, Total(d, Destino.Dividas));              // a parcela e o pagamento da fatura
         Assert.Equal(800, Total(d, Destino.Investido));
-        Assert.Equal(7000 - 1000 - 400 - 500 - 800, Total(d, Destino.FicouNaConta));
+        Assert.Equal(7000 - 1000 - 400 - 120 - 1300 - 800, Total(d, Destino.FicouNaConta));
         Assert.Equal(7000, d.Sum(x => x.Total));
         Assert.Equal(14.3m, d[0].Percentual);
         // A compra ainda sem categoria aparece em Outros, com a categoria vazia
