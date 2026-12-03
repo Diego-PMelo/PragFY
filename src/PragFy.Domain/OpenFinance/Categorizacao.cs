@@ -35,20 +35,39 @@ public static partial class NormalizacaoDescricao
     private static partial Regex Espacos();
 }
 
+/// <summary>Uma linha das tabelas de categorização: termos e a categoria para cada sentido (nulo = não se aplica).</summary>
+internal sealed record RegraDeTermos(string[] Termos, string? Entrada, string? Saida)
+{
+    public string? Categoria(Direcao direcao) => direcao == Direcao.Entrada ? Entrada : Saida;
+}
+
+/// <summary>Busca de termos inteiros num texto: "gas" não casa com "gasolina", "bar" não casa com "barateiro".</summary>
+internal static class BuscaDeTermos
+{
+    /// <summary>Texto normalizado, com o "*" das maquininhas ("PG *CATARSE") virando espaço, entre espaços.</summary>
+    public static string Preparar(string texto) =>
+        " " + string.Join(' ', NormalizacaoDescricao.Chave(texto).Split([' ', '*'], StringSplitOptions.RemoveEmptyEntries)) + " ";
+
+    public static bool Contem(string preparado, string termo) => preparado.Contains(" " + termo + " ", StringComparison.Ordinal);
+
+    /// <summary>Primeira regra com algum termo no texto e com categoria para o sentido.</summary>
+    public static string? Primeira(IEnumerable<RegraDeTermos> regras, string preparado, Direcao direcao, Func<string, string, bool> contem) =>
+        regras.Where(r => r.Categoria(direcao) is not null && r.Termos.Any(t => contem(preparado, t)))
+              .Select(r => r.Categoria(direcao))
+              .FirstOrDefault();
+}
+
 /// <summary>
-/// Converte a categoria do agregador (Pluggy) numa categoria do PragFy, pela descrição.
-/// Só mapeia o que é inequívoco; o resto fica pendente para o usuário classificar.
+/// Converte a categoria do agregador (Pluggy) numa categoria do PragFy, pelo nome dela.
 /// A lista é ajustada com dados reais: a categoria original fica salva em cada transação.
 /// </summary>
 public static class MapeamentoCategoriaAgregador
 {
-    private sealed record Regra(string[] Termos, string? Entrada, string? Saida);
-
-    // Termos comparados com a descrição normalizada (inglês da Pluggy e português)
-    private static readonly Regra[] Regras =
+    // Termos comparados com o nome normalizado (inglês da Pluggy e português); plural com "s" ou "es" também vale
+    private static readonly RegraDeTermos[] Especificas =
     [
         // Transferências entre contas próprias e cartão: nem receita nem despesa
-        new(["same ownership", "mesma titularidade", "entre contas"], CatalogoCategorias.EntreContas, CatalogoCategorias.EntreContas),
+        new(["same person transfer", "transfer internal", "same ownership", "mesma titularidade", "entre contas"], CatalogoCategorias.EntreContas, CatalogoCategorias.EntreContas),
         new(["credit card payment", "pagamento de cartao", "pagamento de fatura"], CatalogoCategorias.FaturaCartao, CatalogoCategorias.FaturaCartao),
         new(["investment", "investimento", "fixed income", "renda fixa", "savings", "poupanca"], CatalogoCategorias.Investimentos, CatalogoCategorias.Investimentos),
 
@@ -56,20 +75,21 @@ public static class MapeamentoCategoriaAgregador
         new(["salary", "salario", "pro labore", "payroll"], "salario", null),
         new(["retirement", "aposentadoria", "government aid", "benefit", "beneficio", "auxilio"], "beneficios", null),
         new(["interest received", "rendimento", "dividend", "proceeds"], "rendimentos", null),
+        new(["cashback", "refund", "reembolso"], "outrasrec", null),
 
         // Custo do dinheiro e risco
         new(["interests charged", "interest charged", "juros", "late payment"], null, "juros"),
-        new(["bank fees", "tarifa", "account fees", "fees"], null, "tarifas"),
+        new(["bank fees", "tarifa", "account fees", "fees", "tax on financial operations", "iof"], null, "tarifas"),
         new(["gambling", "betting", "aposta", "lottery", "loteria"], null, "apostas"),
         new(["loan", "emprestimo", "financing", "financiamento"], null, "parcelas"),
 
         // Essencial
         new(["rent", "aluguel", "housing", "moradia", "condominium", "condominio"], null, "moradia"),
         // Transporte antes de "contas": "gas station" é posto, não gás de cozinha
-        new(["public transportation", "transporte publico", "gas station", "gas stations", "fuel", "combustivel", "parking", "estacionamento", "toll", "pedagio"], null, "transporte"),
+        new(["public transportation", "transporte publico", "gas station", "fuel", "combustivel", "parking", "estacionamento", "toll", "pedagio"], null, "transporte"),
         new(["electricity", "energia", "water", "agua", "utilities", "gas", "sewage"], null, "contas"),
-        new(["groceries", "supermarket", "supermarkets", "supermercado", "mercado"], null, "mercado"),
-        new(["pharmacy", "farmacia", "health", "saude", "hospital", "clinic", "dentist", "medical"], null, "saude"),
+        new(["groceries", "supermarket", "supermercado", "mercado"], null, "mercado"),
+        new(["pharmacy", "farmacia", "health", "healthcare", "saude", "hospital", "clinic", "dentist", "medical"], null, "saude"),
         new(["telecommunications", "telecom", "internet", "mobile", "celular", "phone"], null, "celular"),
         new(["education", "educacao", "school", "escola", "university", "course", "curso"], null, "educacao"),
 
@@ -77,44 +97,128 @@ public static class MapeamentoCategoriaAgregador
         new(["food delivery", "delivery", "restaurant", "restaurante", "eating out", "fast food", "lanche"], null, "delivery"),
         new(["taxi", "ride hailing", "ride sharing", "mobility app"], null, "apps"),
         new(["streaming", "subscription", "assinatura", "digital services", "video", "music"], null, "assinaturas"),
-        new(["entertainment", "leisure", "lazer", "travel", "viagem", "hotel", "tickets", "games"], null, "lazer"),
-        new(["clothing", "vestuario", "apparel", "roupas", "shoes"], null, "vestuario"),
+        new(["entertainment", "leisure", "lazer", "travel", "viagem", "hotel", "ticket", "game", "airport", "airline",
+             "accomodation", "accommodation", "lodging", "tourism", "cinema", "theater", "concert"], null, "lazer"),
+        new(["clothing", "vestuario", "apparel", "roupa", "shoe"], null, "vestuario"),
     ];
 
-    /// <summary>Categoria do PragFy para a categoria do agregador, ou nulo se não for inequívoco.</summary>
-    public static string? Mapear(string? categoriaAgregador, Direcao direcao)
+    // Categorias da Pluggy que só dizem "foi uma compra". Valem depois das regras pela descrição.
+    private static readonly RegraDeTermos[] Genericas =
+    [
+        // Entrada de compra é estorno ou crédito da loja
+        new(["shopping", "online shopping"], "outrasrec", "outros"),
+    ];
+
+    /// <summary>Categoria do PragFy para uma categoria específica do agregador, ou nulo se não houver.</summary>
+    public static string? Mapear(string? categoriaAgregador, Direcao direcao) =>
+        string.IsNullOrWhiteSpace(categoriaAgregador)
+            ? null
+            : BuscaDeTermos.Primeira(Especificas, BuscaDeTermos.Preparar(categoriaAgregador), direcao, ContemComPlural);
+
+    /// <summary>
+    /// Último recurso para o que o agregador reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware"...):
+    /// gasto vira "Outros gastos", que o usuário pode trocar. Pix para pessoas ("Transfers") continua pendente:
+    /// pode ser aluguel, presente, dívida... só o usuário sabe.
+    /// </summary>
+    public static string? MapearGenerica(string? categoriaAgregador, Direcao direcao)
     {
         if (string.IsNullOrWhiteSpace(categoriaAgregador)) return null;
-        var texto = " " + NormalizacaoDescricao.Chave(categoriaAgregador) + " ";
+        var texto = BuscaDeTermos.Preparar(categoriaAgregador);
+        var generica = BuscaDeTermos.Primeira(Genericas, texto, direcao, ContemComPlural);
+        if (generica is not null) return generica;
 
-        foreach (var r in Regras)
-        {
-            // Só termos inteiros: "gas" não pode casar com "gasolina"
-            if (!r.Termos.Any(t => texto.Contains(" " + t + " ")))
-                continue;
-            return direcao == Direcao.Entrada ? r.Entrada : r.Saida;
-        }
-        return null;
+        var transferencia = BuscaDeTermos.Contem(texto, "transfer") || BuscaDeTermos.Contem(texto, "transfers")
+                            || BuscaDeTermos.Contem(texto, "transferencia") || BuscaDeTermos.Contem(texto, "pix");
+        return direcao == Direcao.Saida && !transferencia ? "outros" : null;
     }
+
+    private static bool ContemComPlural(string texto, string termo) =>
+        BuscaDeTermos.Contem(texto, termo) || BuscaDeTermos.Contem(texto, termo + "s") || BuscaDeTermos.Contem(texto, termo + "es");
 }
 
-/// <summary>Toda transação passa por aqui: regra do usuário → agregador → pendente.</summary>
+/// <summary>
+/// Categoria pela descrição da transação, para o que a categoria do agregador não resolve:
+/// operações do banco (fatura, aplicação, IOF, reembolso) e estabelecimentos conhecidos.
+/// </summary>
+public static class RegrasDescricao
+{
+    /// <summary>Operações do próprio banco. Valem antes da categoria do agregador, que costuma errar nelas.</summary>
+    private static readonly RegraDeTermos[] Operacoes =
+    [
+        new(["pagamento de fatura", "pagamento fatura", "pagto fatura", "pag fatura", "pagamento efetuado cartoes",
+             "pagamento cartao de credito", "pagamento do cartao"], CatalogoCategorias.FaturaCartao, CatalogoCategorias.FaturaCartao),
+        new(["aplicacao", "resgate", "rdb", "cdb", "lci", "lca", "tesouro direto", "poupanca", "caixinha", "caixinhas",
+             "dinheiro guardado", "dinheiro resgatado"], CatalogoCategorias.Investimentos, CatalogoCategorias.Investimentos),
+        // Pix no crédito: o cartão põe o valor na conta para o Pix sair
+        new(["valor adicionado na conta por cartao de credito", "transferencia entre contas", "entre contas", "mesma titularidade"],
+            CatalogoCategorias.EntreContas, CatalogoCategorias.EntreContas),
+        new(["iof", "tarifa", "tarifas", "anuidade", "cesta de servicos", "taxa de manutencao"], null, "tarifas"),
+        new(["juros", "encargos", "multa por atraso"], null, "juros"),
+        new(["reembolso", "estorno", "devolucao", "cashback", "restituicao", "receita federal"], "outrasrec", null),
+        new(["rendimento", "rendimentos", "dividendos", "juros sobre capital"], "rendimentos", null),
+        new(["salario", "pro labore", "folha de pagamento"], "salario", null),
+        new(["bolsa familia", "inss", "seguro desemprego", "fgts", "auxilio brasil"], "beneficios", null),
+    ];
+
+    /// <summary>Estabelecimentos conhecidos, só para gastos. A ordem importa: "uber eats" antes de "uber", "amazon prime" antes de "amazon".</summary>
+    private static readonly RegraDeTermos[] Estabelecimentos =
+    [
+        new(["netflix", "spotify", "crunchyro", "crunchyroll", "disney", "hbo", "hbomax", "deezer", "globoplay", "paramount",
+             "prime video", "amazon prime", "amazon music", "youtube premium", "google one", "icloud", "apple com bill", "melimais"], null, "assinaturas"),
+        new(["ifood", "rappi", "uber eats", "ze delivery", "aiqfome", "burger king", "mcdonalds", "mc donalds", "subway", "bobs",
+             "habibs", "giraffas", "outback", "pizza", "pizzaria", "lanche", "lanches", "lanchonete", "restaurante", "bar", "boteco",
+             "padaria", "confeitaria", "cafe", "cafeteria", "coffee", "sorveteria", "churrascaria", "hamburgueria"], null, "delivery"),
+        new(["uber", "cabify", "indrive"], null, "apps"),
+        new(["farmacia", "farmacias", "drogaria", "drogarias", "drogasil", "droga raia", "panvel", "pague menos", "otica", "oticas",
+             "otico", "clinica", "hospital", "laboratorio", "odonto", "odontologia", "dentista", "unimed", "fisioterapia"], null, "saude"),
+        new(["posto", "auto posto", "combustivel", "combustiveis", "estacionamento", "pedagio", "sem parar", "conectcar", "veloe",
+             "transportes passageiros", "trensurb", "bilhete unico"], null, "transporte"),
+        new(["supermercado", "supermercados", "atacadao", "assai", "carrefour", "zaffari", "bistek", "angeloni", "giassi", "condor",
+             "pao de acucar", "hortifruti", "acougue", "sacolao"], null, "mercado"),
+        new(["cinema", "cinemas", "cinemark", "arcoplex", "teatro", "ingresso", "ingressos", "sympla", "eventim", "latam",
+             "gol linhas", "azul linhas", "airbnb", "booking", "hotel", "hoteis", "pousada", "decolar", "steam", "nuuvem",
+             "playstation", "xbox", "nintendo"], null, "lazer"),
+        new(["renner", "riachuelo", "zara", "shein", "centauro", "netshoes", "hering"], null, "vestuario"),
+        new(["escola", "colegio", "faculdade", "universidade", "alura", "udemy", "coursera", "fiap"], null, "educacao"),
+        new(["betano", "blaze", "sportingbet", "pixbet", "esportes da sorte", "estrela bet", "loteria", "loterias", "loterica"], null, "apostas"),
+        new(["celesc", "copel", "cemig", "enel", "sabesp", "casan", "corsan", "sanepar", "comgas", "energia eletrica"], null, "contas"),
+        new(["mercadolivre", "mercado livre", "amazon", "shopee", "shpp", "magalu", "magazine luiza", "aliexpress", "americanas",
+             "catarse", "temu"], null, "outros"),
+    ];
+
+    public static string? Operacao(string chaveDescricao, Direcao direcao) =>
+        BuscaDeTermos.Primeira(Operacoes, BuscaDeTermos.Preparar(chaveDescricao), direcao, BuscaDeTermos.Contem);
+
+    public static string? Estabelecimento(string chaveDescricao, Direcao direcao) =>
+        BuscaDeTermos.Primeira(Estabelecimentos, BuscaDeTermos.Preparar(chaveDescricao), direcao, BuscaDeTermos.Contem);
+}
+
+/// <summary>
+/// Toda transação passa por aqui, nesta ordem: regra do usuário → operação do banco pela descrição →
+/// categoria do agregador → estabelecimento pela descrição → compra genérica do agregador → pendente.
+/// O objetivo é deixar para o usuário só o que ninguém além dele sabe (Pix para pessoas, por exemplo).
+/// </summary>
 public static class Categorizador
 {
     public static (string? CategoriaId, OrigemCategoria? Origem) Categorizar(
         Transacao t, IReadOnlyDictionary<(string Chave, Direcao Direcao), string> regrasDoUsuario)
     {
-        // 1. O que o usuário pediu para lembrar vale mais que qualquer mapeamento automático
+        // 1. O que o usuário pediu para lembrar vale mais que qualquer regra automática
         if (regrasDoUsuario.TryGetValue((t.ChaveDescricao, t.Direcao), out var daRegra))
             return (daRegra, OrigemCategoria.Regra);
 
-        // 2. Categoria do agregador, quando inequívoca
-        var doAgregador = MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao);
-        if (doAgregador is not null && CategoriaCombina(doAgregador, t.Direcao))
-            return (doAgregador, OrigemCategoria.Agregador);
+        // 2 a 5. Regras automáticas, da mais confiável para a mais genérica
+        var automatica = Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
+                         ?? Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao))
+                         ?? Combina(RegrasDescricao.Estabelecimento(t.ChaveDescricao, t.Direcao))
+                         ?? Combina(MapeamentoCategoriaAgregador.MapearGenerica(t.CategoriaAgregador, t.Direcao));
+        if (automatica is not null)
+            return (automatica, OrigemCategoria.Agregador);
 
-        // 3. Pendente: o usuário classifica em "A classificar"
+        // 6. Pendente: o usuário classifica em "A classificar"
         return (null, null);
+
+        string? Combina(string? categoriaId) => categoriaId is not null && CategoriaCombina(categoriaId, t.Direcao) ? categoriaId : null;
     }
 
     /// <summary>Entrada só aceita receita ou transferência; saída só aceita despesa ou transferência.</summary>

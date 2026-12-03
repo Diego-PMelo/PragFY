@@ -1513,6 +1513,7 @@ export interface components {
             confirmada: boolean;
             sugestaoCategoriaId: null | string;
             sugestaoPorque: null | string;
+            chaveDescricao: string;
         };
         TwoFactorRequest: {
             enable?: null | boolean;
