@@ -141,6 +141,42 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Parcela_futura_aparece_prevista_e_fica_fora_do_saiu()
+    {
+        var (client, sync, itemId) = await MariaConectadaAsync("parcela@pragfy.test");
+        var futura = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(20);
+        var corrente = factory.OpenFinance.Itens[itemId].Contas[0].Id;
+        factory.OpenFinance.Itens[itemId].Transacoes[corrente].Add(
+            new($"{itemId[..8]}-f1", futura, "Mercadolivre*Mercadol 6/10", null, 106.90m, Direcao.Saida, "Shopping", null, true));
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+
+        var extrato = (await client.GetFromJsonAsync<ExtratoResposta>($"/api/transacoes?mes={futura:yyyy-MM}", JsonTeste.Opcoes))!;
+        var parcela = extrato.Transacoes.Single(t => t.Descricao.StartsWith("Mercadolivre"));
+        Assert.True(parcela.Prevista);
+        Assert.Equal(106.90m, extrato.SaidasPrevistas);
+        Assert.Equal(extrato.Transacoes.Where(t => !t.Prevista && t.Direcao == Direcao.Saida
+                                                    && CatalogoCategorias.Obter(t.CategoriaId ?? "")?.Tipo != TipoMovimento.Transferencia)
+                                       .Sum(t => t.Valor), extrato.Saidas);
+    }
+
+    [Fact]
+    public async Task Da_para_trocar_a_categoria_de_uma_transacao_ja_classificada()
+    {
+        var (client, _, _) = await MariaConectadaAsync("trocar@pragfy.test");
+        var mercado = (await ExtratoAsync(client)).Transacoes.First(t => t.CategoriaId == "mercado");
+
+        var detalhe = await client.GetFromJsonAsync<TransacaoDetalheResposta>($"/api/transacoes/{mercado.Id}", JsonTeste.Opcoes);
+        Assert.Equal(mercado.Id, detalhe!.Transacao.Id);
+
+        var r = await client.PutAsJsonAsync($"/api/transacoes/{mercado.Id}/categoria", new { categoriaId = "delivery", lembrar = true });
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var trocada = (await ExtratoAsync(client)).Transacoes.Single(t => t.Id == mercado.Id);
+        Assert.Equal(("delivery", OrigemCategoria.Usuario), (trocada.CategoriaId, trocada.OrigemCategoria));
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/transacoes/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Classificar_a_ultima_pendente_encerra_o_aviso()
     {
         var (client, _, _) = await MariaConectadaAsync("aviso@pragfy.test");

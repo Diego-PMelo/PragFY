@@ -4,12 +4,12 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { Transacao } from '@/api/client';
 import { useCategorias, useExtrato } from '@/api/consultas';
-import { AvisoPendente, Cabecalho, Secao } from '@/componentes/blocos';
+import { AvisoPendente, Cabecalho, Saldos, Secao } from '@/componentes/blocos';
 import { Icone, corSuave, iconeDaCategoria } from '@/componentes/icone';
 import { Aviso, Carregando, Cartao, Chips, Tela, Texto } from '@/componentes/ui';
 import { RAIO, useCores } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
-import { diaPorExtenso, mesAtual, nomeDoMes, somarMeses } from '@/util/datas';
+import { diaMes, diaPorExtenso, mesAtual, nomeDoMes, somarMeses } from '@/util/datas';
 import { formatarReais } from '@/util/dinheiro';
 
 type Filtro = 'todas' | 'entradas' | 'saidas';
@@ -31,9 +31,13 @@ export default function Gastos() {
       filtro === 'todas' ||
       (!transferencias.has(t.categoriaId ?? '') && (filtro === 'entradas' ? t.direcao === 'Entrada' : t.direcao !== 'Entrada')),
   );
+  // Parcelas do cartão com data futura: o banco já lista, mas só contam quando chegar o dia
+  const previstas = transacoes.filter((t) => t.prevista).reverse();
   // Agrupa por dia, na ordem em que a API manda (mais recentes primeiro)
   const porDia = new Map<string, Transacao[]>();
-  transacoes.forEach((t) => porDia.set(t.data.slice(0, 10), [...(porDia.get(t.data.slice(0, 10)) ?? []), t]));
+  transacoes
+    .filter((t) => !t.prevista)
+    .forEach((t) => porDia.set(t.data.slice(0, 10), [...(porDia.get(t.data.slice(0, 10)) ?? []), t]));
 
   return (
     <Tela>
@@ -54,6 +58,8 @@ export default function Gastos() {
 
       {extrato.isPending ? <Carregando /> : null}
       {extrato.isError ? <Aviso>Não foi possível carregar o extrato: {extrato.error.message}</Aviso> : null}
+
+      {mes === mesAtual() ? <Saldos /> : null}
 
       {e ? (
         <>
@@ -112,6 +118,18 @@ export default function Gastos() {
           </View>
 
           {transacoes.length === 0 ? <Texto fraco>Nenhuma transação neste mês.</Texto> : null}
+
+          {previstas.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <Text style={[fonte('600'), { color: cores.apagado, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 }]}>
+                Próximas parcelas · {formatarReais(e.saidasPrevistas)}
+              </Text>
+              <Texto fraco>Ainda não entram no Saiu. Contam no dia em que caírem.</Texto>
+              {previstas.map((t) => (
+                <ItemTransacao key={t.id} t={t} />
+              ))}
+            </View>
+          ) : null}
           {[...porDia.entries()].map(([dia, lista]) => (
             <View key={dia} style={{ gap: 8 }}>
               <Text style={[fonte('600'), { color: cores.apagado, fontSize: 12, letterSpacing: 0.8, textTransform: 'uppercase', marginTop: 6 }]}>
@@ -145,12 +163,15 @@ function ItemTransacao({ t }: { t: Transacao }) {
   const entrada = t.direcao === 'Entrada';
   // Caixinha, fatura e entre contas: o dinheiro só mudou de lugar
   const soMudouDeLugar = transferencias.has(t.categoriaId ?? '');
+  const neutra = soMudouDeLugar || t.prevista;
+  const detalhe = t.prevista ? `cai em ${diaMes(t.data)}` : soMudouDeLugar ? 'não conta como gasto' : t.conta;
   const corIcone = cat?.cor ?? c.ambar;
   return (
     <Pressable
-      accessibilityRole={cat ? undefined : 'button'}
-      disabled={!!cat}
-      onPress={() => router.push('/classificar')}
+      accessibilityRole="button"
+      accessibilityHint={cat ? 'Trocar a categoria' : 'Classificar'}
+      // Sem categoria vai para "A classificar" (agrupado); com categoria, abre a troca
+      onPress={() => router.push(cat ? { pathname: '/transacao/[id]', params: { id: t.id } } : '/classificar')}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: RAIO }}>
       <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: corSuave(corIcone), alignItems: 'center', justifyContent: 'center' }}>
         <Icone nome={cat ? iconeDaCategoria(cat.icone) : 'help-circle-outline'} cor={corIcone} tamanho={20} />
@@ -160,10 +181,10 @@ function ItemTransacao({ t }: { t: Transacao }) {
           {t.descricao}
         </Text>
         <Text style={[fonte(), { color: cat ? c.apagado : c.ambar, fontSize: 12.5 }]} numberOfLines={1}>
-          {cat ? cat.nome : 'A classificar'} · {soMudouDeLugar ? 'não conta como gasto' : t.conta}
+          {cat ? cat.nome : 'A classificar'} · {detalhe}
         </Text>
       </View>
-      <Text style={[fonte('700'), { color: soMudouDeLugar ? c.apagado : entrada ? c.verde : c.texto, fontSize: 15 }]}>
+      <Text style={[fonte('700'), { color: neutra ? c.apagado : entrada ? c.verde : c.texto, fontSize: 15 }]}>
         {soMudouDeLugar ? '' : entrada ? '+ ' : '− '}
         {formatarReais(t.valor)}
       </Text>
