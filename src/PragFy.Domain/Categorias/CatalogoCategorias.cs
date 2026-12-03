@@ -11,6 +11,7 @@ public static class CatalogoCategorias
     public const string CustoDinheiro = "custo-dinheiro";
     public const string Risco = "risco";
     public const string Divida = "divida";
+    public const string Transacoes = "transacoes";
 
     public static IReadOnlyList<Grupo> Grupos { get; } =
     [
@@ -19,6 +20,7 @@ public static class CatalogoCategorias
         G(CustoDinheiro, "Custo do dinheiro",    "#e05252", "Juros e tarifas: dinheiro que não volta.", 3),
         G(Risco,         "Risco",                "#db2777", "Gastos que podem virar um problema.", 4),
         G(Divida,        "Pagamento de dívidas", "#8b5cf6", "Parcelas e pagamentos de dívidas.", 5),
+        G(Transacoes,    "Transações",           "#0d9488", "Pix e TED, para pessoas e empresas.", 6),
     ];
 
     public static IReadOnlyList<Categoria> Categorias { get; } =
@@ -29,11 +31,15 @@ public static class CatalogoCategorias
         R("vendas",      "Vendas",                "#0891b2", "bi-basket", 3),
         R("beneficios",  "Benefícios do governo", "#16a34a", "bi-bank2", 4),
         R("rendimentos", "Rendimentos",           "#3355ff", "bi-graph-up", 5),
-        R(DePessoas,     "Transferências de pessoas", "#0d9488", "bi-people", 6),
+        R(PixEntrada,    "Transações (PIX)",      "#0d9488", "bi-qr-code", 5),
+        R(TedEntrada,    "Transações (TED)",      "#0f766e", "bi-send", 6),
         R("outrasrec",   "Outras entradas",       "#64748b", "bi-plus-circle", 7),
         // Renda extra: só uma ou duas vezes por ano, fica fora do mês típico do plano
-        RendaExtra(FeriasE13, "Férias e 13º",       "#16a34a", "bi-sun", 8),
-        RendaExtra(Fgts,      "FGTS",               "#0f766e", "bi-piggy-bank", 9),
+        RendaExtra(Ferias,         "Férias",       "#16a34a", "bi-sun", 8),
+        RendaExtra(DecimoTerceiro, "13º salário",  "#15803d", "bi-gift", 9),
+        RendaExtra(Fgts,           "Saque-aniversário (FGTS)", "#0f766e", "bi-piggy-bank", 10),
+        // O dinheiro do empréstimo entrou na conta, mas não se repete: o plano não conta como renda. O saldo dele está nas dívidas.
+        new() { Id = EmprestimoRecebido, Nome = "Empréstimo", Tipo = TipoMovimento.Receita, Cor = "#64748b", Icone = "bi-cash-coin", Ordem = 11, ForaDoPlano = true },
 
         // Despesas
         D("moradia",     "Moradia",             Essencial,     "#e55353", "bi-house", 10),
@@ -48,29 +54,32 @@ public static class CatalogoCategorias
         D("assinaturas", "Assinaturas",         Ajustavel,     "#a78bfa", "bi-play-btn", 22),
         D("lazer",       "Lazer",               Ajustavel,     "#65a30d", "bi-controller", 23),
         D("vestuario",   "Vestuário",           Ajustavel,     "#c084fc", "bi-bag-heart", 24),
-        D(ParaPessoas,   "Transferências para pessoas", Ajustavel, "#0d9488", "bi-people", 26),
         D("outros",      "Outros gastos",       Ajustavel,     "#94a3b8", "bi-three-dots", 27),
         D("juros",       "Juros e encargos",    CustoDinheiro, "#ef4444", "bi-percent", 30),
         D("tarifas",     "Tarifas bancárias",   CustoDinheiro, "#f87171", "bi-bank", 31),
         D("apostas",     "Apostas",             Risco,         "#be185d", "bi-dice-5", 40),
         D("parcelas",    "Parcelas de dívidas", Divida,        "#7c3aed", "bi-credit-card", 50),
+        // Todo Pix e toda TED, para pessoa ou empresa. Os da mesma pessoa se juntam no extrato.
+        D(PixSaida,      "Transações (PIX)",    Transacoes,    "#0d9488", "bi-qr-code", 55),
+        D(TedSaida,      "Transações (TED)",    Transacoes,    "#0f766e", "bi-send", 56),
 
         // Transferências: não são receita nem despesa
         T(EntreContas,    "Entre suas contas",          "#64748b", "bi-arrow-left-right", 60),
         T(FaturaCartao,   "Pagamento da fatura",        "#64748b", "bi-credit-card-2-back", 61),
         // Caixinha e aplicação continuam sendo dinheiro do usuário: guardar não é gastar
         T(Investimentos,  "Investimentos e caixinhas",  "#64748b", "bi-safe", 62),
-        // O dinheiro do empréstimo não é renda: o que conta é cada parcela paga, no mês em que sai
-        T(EmprestimoRecebido, "Empréstimo recebido",    "#64748b", "bi-cash-coin", 63),
     ];
 
     public const string EntreContas = "entre-contas";
     public const string FaturaCartao = "fatura-cartao";
     public const string Investimentos = "investimentos";
     public const string EmprestimoRecebido = "emprestimo-recebido";
-    public const string ParaPessoas = "para-pessoas";
-    public const string DePessoas = "de-pessoas";
-    public const string FeriasE13 = "ferias-13";
+    public const string PixSaida = "pix-saida";
+    public const string PixEntrada = "pix-entrada";
+    public const string TedSaida = "ted-saida";
+    public const string TedEntrada = "ted-entrada";
+    public const string Ferias = "ferias";
+    public const string DecimoTerceiro = "decimo-terceiro";
     public const string Fgts = "fgts";
 
     public static Categoria? Obter(string id) => Categorias.FirstOrDefault(c => c.Id == id);

@@ -47,6 +47,14 @@ public sealed class Conexao : IDadoDoUsuario
         ErroSincronizacao = null;
     }
 
+    /// <summary>
+    /// Versão dos dados que o PragFy guarda das transações. Quando passa a guardar algo novo (o meio de pagamento, por exemplo),
+    /// a próxima sincronização busca de novo todo o período para preencher as antigas.
+    /// </summary>
+    public int VersaoDosDados { get; private set; }
+
+    public void AtualizarVersaoDosDados(int versao) => VersaoDosDados = versao;
+
     public void MarcarErro(string erro) => ErroSincronizacao = erro.Length > 500 ? erro[..500] : erro;
 
     /// <summary>Autorização vence em até <paramref name="dias"/> dias (ou já venceu).</summary>
@@ -119,6 +127,21 @@ public sealed class Transacao : IDadoDoUsuario
     public string? CategoriaAgregador { get; private set; }
     public string? CategoriaAgregadorId { get; private set; }
 
+    /// <summary>Como o banco diz que foi feita: PIX, TED, BOLETO... Nulo quando não diz (ver <see cref="Meio"/>).</summary>
+    public string? MeioDePagamento { get; private set; }
+
+    /// <summary>Quem está do outro lado, como o banco informa. Nulo quando não informa (ver <see cref="ContraparteParaExibir"/>).</summary>
+    public string? Contraparte { get; private set; }
+
+    /// <summary>Pix ou TED: pelo que o banco informa ou, sem isso, pela descrição.</summary>
+    public string? Meio => MeioDePagamento ?? TransferenciaEntrePessoas.MeioPelaDescricao(DescricaoOriginal ?? Descricao, Direcao);
+
+    /// <summary>Pessoa ou empresa do outro lado de um Pix ou TED.</summary>
+    public string? ContraparteParaExibir => Contraparte ?? TransferenciaEntrePessoas.Contraparte(DescricaoOriginal ?? Descricao, Direcao);
+
+    /// <summary>Junta as variações do nome ("64 385 096 FULANO" e "Fulano") para somar no extrato.</summary>
+    public string? ChaveContraparte => ContraparteParaExibir is { } c ? NormalizacaoDescricao.Chave(c) : null;
+
     public string? CategoriaId { get; private set; }
     public OrigemCategoria? OrigemCategoria { get; private set; }
 
@@ -168,6 +191,8 @@ public sealed class Transacao : IDadoDoUsuario
         Confirmada = e.Confirmada;
         CategoriaAgregador = e.CategoriaAgregador;
         CategoriaAgregadorId = e.CategoriaAgregadorId;
+        MeioDePagamento = e.MeioDePagamento ?? MeioDePagamento;
+        Contraparte = e.Contraparte ?? Contraparte;
         ChaveDescricao = NormalizacaoDescricao.Chave(DescricaoOriginal ?? Descricao);
         AtualizadaEm = agora;
     }
@@ -304,6 +329,10 @@ public sealed class Divida : IDadoDoUsuario
 
     /// <summary>Parcela de empréstimo ou pagamento mínimo do cartão, quando dá para saber.</summary>
     public decimal? ParcelaMensal { get; private set; }
+
+    /// <summary>Quando o empréstimo foi contratado e por quanto, se o banco informa: reconhecem o dinheiro dele entrando na conta.</summary>
+    public DateOnly? DataContratacao { get; private set; }
+    public decimal? ValorContratado { get; private set; }
     public DateTimeOffset AtualizadaEm { get; private set; }
 
     private Divida() { }
@@ -323,6 +352,8 @@ public sealed class Divida : IDadoDoUsuario
         TaxaMensal = d.TaxaMensal;
         ParcelasRestantes = d.ParcelasRestantes;
         ParcelaMensal = d.ParcelaMensal;
+        DataContratacao = d.DataContratacao ?? DataContratacao;
+        ValorContratado = d.ValorContratado ?? ValorContratado;
         AtualizadaEm = agora;
     }
 }

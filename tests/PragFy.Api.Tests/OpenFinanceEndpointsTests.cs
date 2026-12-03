@@ -165,7 +165,26 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
 
         var pix = (await ExtratoAsync(client)).Transacoes.Single(t => t.Descricao.Contains("Ana Paula"));
         Assert.Equal("Transferência para Ana Paula de Souza", pix.Descricao);
-        Assert.Equal(CatalogoCategorias.ParaPessoas, pix.CategoriaId);
+        Assert.Equal(CatalogoCategorias.PixSaida, pix.CategoriaId);
+        Assert.Equal((TransferenciaEntrePessoas.Pix, "Ana Paula de Souza"), (pix.MeioDePagamento, pix.Contraparte));
+        Assert.Equal(Destino.Transacoes, pix.Destino);
+    }
+
+    [Fact]
+    public async Task O_dinheiro_do_emprestimo_entra_no_mes_e_o_banco_informa_o_contrato()
+    {
+        var (client, sync, itemId) = await MariaConectadaAsync("emprestimo-entrada@pragfy.test");
+        var item = factory.OpenFinance.Itens[itemId];
+        item.Transacoes[item.Contas[0].Id].Add(new($"{itemId[..8]}-e1", Dia, "Crédito em conta", null, 9700m, Direcao.Entrada, "Transfer - PIX", null, true));
+        item.Emprestimos.Add(new($"{itemId[..8]}-emp", "Crédito pessoal", "LOAN", 10000m, 0.03m, 24, Dia, 10000m));
+        var antes = await ExtratoAsync(client);
+
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+
+        var extrato = await ExtratoAsync(client);
+        Assert.Equal(CatalogoCategorias.EmprestimoRecebido, extrato.Transacoes.Single(t => t.Valor == 9700m).CategoriaId);
+        Assert.Equal(antes.Entradas + 9700m, extrato.Entradas);
+        Assert.Contains(extrato.EntradasPorCategoria, c => c.CategoriaId == CatalogoCategorias.EmprestimoRecebido && c.Total == 9700m);
     }
 
     [Fact]

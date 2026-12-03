@@ -1177,7 +1177,7 @@ export interface components {
             limiteCredito: null | number | string;
         };
         /** @enum {unknown} */
-        Destino: "ContasDaVida" | "Escolhas" | "Dividas" | "Investido" | "FicouNaConta";
+        Destino: "ContasDaVida" | "Escolhas" | "Dividas" | "Investido" | "FicouNaConta" | "Transacoes";
         DiagnosticoResposta: {
             vinculo: string;
             dependentes: string;
@@ -1312,8 +1312,6 @@ export interface components {
             /** Format: double */
             guardado: number | string;
             fixos: null | components["schemas"]["FixosDoMesResposta"];
-            /** Format: double */
-            emprestado: number | string;
             entradasPorCategoria: components["schemas"]["TotalPorCategoria"][];
             destinos: components["schemas"]["TotalPorDestino"][];
             /** Format: double */
@@ -1764,6 +1762,9 @@ export interface components {
             prevista: boolean;
             natureza: null | components["schemas"]["Natureza"];
             destino: null | components["schemas"]["Destino"];
+            meioDePagamento: null | string;
+            contraparte: null | string;
+            chaveContraparte: null | string;
         };
         TwoFactorRequest: {
             enable?: null | boolean;

@@ -16,7 +16,7 @@ O que o usuário espera é que o PragFy entenda o **padrão**: o que se repete t
    - **Valor típico:** a média do valor "normal". Num mês acima de 1,5× a mediana, entra a mediana e o excesso fica fora do padrão.
    - **Variável:** a média dos totais do mês, com o mesmo teto.
    - **Mediana com teto, não média:** um valor atípico não puxa o mês típico, e mesmo assim nada some. O excesso aparece em "Ficou fora do mês típico".
-2. **Renda extra é uma categoria** (`Categoria.Extra`: Férias e 13º, FGTS). Fica fora do mês típico, e o plano sugere o destino dela pela fase.
+2. **Renda extra é uma categoria** (`Categoria.Extra`: Férias, 13º salário e Saque-aniversário (FGTS); férias e 13º eram uma categoria só, "Férias e 13º", e foram separadas). Fica fora do mês típico, e o plano sugere o destino dela pela fase.
 3. **O usuário corrige por transação:** "Fixo todo mês" ou "Variável" valem para o grupo (`RegraNatureza`); "Só desta vez" vale para uma transação.
 4. **Reserva = poupanças + caixinhas e investimentos.**
 5. **Com menos de 3 meses de histórico,** continua a média simples; sem Open Finance, o diagnóstico.

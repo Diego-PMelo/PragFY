@@ -127,7 +127,7 @@ public class MesTipicoEndpointsTests(PragFyApiFactory factory) : IClassFixture<P
         Assert.Equal(Destino.ContasDaVida, extrato.Transacoes.Single().Destino);
         Assert.Equal(310m, extrato.Destinos.Single(d => d.Destino == Destino.ContasDaVida).Total);
         Assert.Equal(-310m, extrato.Destinos.Single(d => d.Destino == Destino.FicouNaConta).Total);
-        Assert.Equal(extrato.Entradas + extrato.Emprestado, extrato.Destinos.Sum(d => d.Total));
+        Assert.Equal(extrato.Entradas, extrato.Destinos.Sum(d => d.Total));
 
         // Mês normal: entra 3.000, contas da vida 700 (luz e mercado), sobra 2.300
         var normal = (await PlanoAsync(client)).Situacao.Composicao!.Destinos;

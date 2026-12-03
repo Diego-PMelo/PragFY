@@ -67,23 +67,24 @@ public class CategorizacaoTests
     [InlineData("Compra no débito - BURGER KING", Direcao.Saida, "Shopping", "delivery")]
     [InlineData("Compra no débito - FARMACIAS SANTO ANDRE", Direcao.Saida, "Shopping", "saude")]
     [InlineData("Compra no débito - VZ COLETIVO OTICO", Direcao.Saida, "Shopping", "saude")]
-    [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", Direcao.Saida, "Services", "delivery")]
-    [InlineData("Transferência enviada pelo Pix - NUUVEM LTDA", Direcao.Saida, "Services", "lazer")]
+    [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]   // todo Pix, até para empresa
+    [InlineData("Transferência enviada pelo Pix - NUUVEM LTDA", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]
     [InlineData("LATAM AIR*FMYZJS", Direcao.Saida, "Airport and airlines", "lazer")]
     [InlineData("EBN*CRUNCHYRO", Direcao.Saida, "Services", "assinaturas")]
     [InlineData("EC *MELIMAIS", Direcao.Saida, "Online shopping", "assinaturas")]
     [InlineData("MERCADOLIVRE*MERCADOL", Direcao.Saida, "Shopping", "outros")]
     [InlineData("MERCADO*MERCADOLIVRE", Direcao.Saida, "Shopping", "outros")]          // não é supermercado
     [InlineData("PG *CATARSE CRIS ORDE", Direcao.Saida, "Shopping", "outros")]
-    [InlineData("Transferência enviada pelo Pix - PAGSEGURO TECNOLOGIA LTDA", Direcao.Saida, "Services", "outros")]   // compra genérica
+    [InlineData("Pagamento efetuado PAGSEGURO TECNOLOGIA LTDA", Direcao.Saida, "Services", "outros")]   // compra genérica
     [InlineData("Pagamento efetuado EUGENIO RAULINO KOERICH S A", Direcao.Saida, "Houseware", "outros")]
     [InlineData("Crédito de Amazon Music", Direcao.Entrada, "Online shopping", "outrasrec")]
     [InlineData("Parcela Paga | Emprestimo 10 Mil", Direcao.Saida, "Loans and financing", "parcelas")]
     [InlineData("Crédito em conta", Direcao.Entrada, "Loans and financing", CatalogoCategorias.EmprestimoRecebido)]   // o dinheiro do empréstimo
     [InlineData("Liberação de empréstimo pessoal", Direcao.Entrada, "Transfers", CatalogoCategorias.EmprestimoRecebido)]
     [InlineData("Saque Aniversário FGTS", Direcao.Entrada, "Transfers", CatalogoCategorias.Fgts)]                     // renda extra
-    [InlineData("13º Salário 1ª parcela", Direcao.Entrada, "Salary", CatalogoCategorias.FeriasE13)]
-    [InlineData("Pagamento de férias", Direcao.Entrada, "Salary", CatalogoCategorias.FeriasE13)]
+    [InlineData("13º Salário 1ª parcela", Direcao.Entrada, "Salary", CatalogoCategorias.DecimoTerceiro)]
+    [InlineData("Gratificação natalina", Direcao.Entrada, "Salary", CatalogoCategorias.DecimoTerceiro)]
+    [InlineData("Pagamento de férias", Direcao.Entrada, "Salary", CatalogoCategorias.Ferias)]
     [InlineData("Salário mensal", Direcao.Entrada, "Salary", "salario")]
     public void Classifica_pela_descricao_o_que_o_agregador_nao_resolve(string descricao, Direcao direcao, string categoriaAgregador, string esperado)
     {
@@ -91,15 +92,20 @@ public class CategorizacaoTests
         Assert.Equal((esperado, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
     }
 
-    // Pix e transferências entre pessoas: o nome vem na descrição e não tem cara de empresa
+    // Todo Pix e toda TED vão para Transações, de pessoa ou de empresa, nos dois sentidos
     [Theory]
-    [InlineData("Transferência enviada pelo Pix|Clara Ribeiro Nunes", Direcao.Saida, "Transfers", CatalogoCategorias.ParaPessoas)]
-    [InlineData("Transferência enviada pelo Pix - CLARA RIBEIRO NUNES", Direcao.Saida, "Transfers", CatalogoCategorias.ParaPessoas)]
-    [InlineData("Transferência Recebida|JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transfers", CatalogoCategorias.DePessoas)]
-    [InlineData("Transferência Recebida|12 345 678 JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transfers", CatalogoCategorias.DePessoas)]   // MEI
-    [InlineData("PIX RECEBIDO MARIA A SOUZA 21/11", Direcao.Entrada, null, CatalogoCategorias.DePessoas)]
-    [InlineData("PIX ENVIADO JOAO DA SILVA", Direcao.Saida, "Transfer - PIX", CatalogoCategorias.ParaPessoas)]
-    public void Reconhece_transferencia_entre_pessoas(string descricao, Direcao direcao, string? categoriaAgregador, string esperado)
+    [InlineData("Transferência enviada pelo Pix|Clara Ribeiro Nunes", Direcao.Saida, "Transfers", CatalogoCategorias.PixSaida)]
+    [InlineData("Transferência enviada pelo Pix - CLARA RIBEIRO NUNES", Direcao.Saida, "Transfers", CatalogoCategorias.PixSaida)]
+    [InlineData("Transferência enviada pelo Pix|UBER DO BRASIL TECNOLOGIA LTDA", Direcao.Saida, "Taxi and ride-hailing", CatalogoCategorias.PixSaida)]
+    [InlineData("Transferência enviada pelo Pix|CLARO S A", Direcao.Saida, "Telecommunications", CatalogoCategorias.PixSaida)]
+    [InlineData("Pagamento de Pix", Direcao.Saida, "Transfer - PIX", CatalogoCategorias.PixSaida)]
+    [InlineData("Transferência Recebida|JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transfers", CatalogoCategorias.PixEntrada)]   // sem dizer o meio: Pix
+    [InlineData("Transferência Recebida|12 345 678 JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transfers", CatalogoCategorias.PixEntrada)]   // MEI
+    [InlineData("PIX RECEBIDO MARIA A SOUZA 21/11", Direcao.Entrada, null, CatalogoCategorias.PixEntrada)]
+    [InlineData("PIX ENVIADO JOAO DA SILVA", Direcao.Saida, "Transfer - PIX", CatalogoCategorias.PixSaida)]
+    [InlineData("TED ENVIADA JOAO DA SILVA", Direcao.Saida, "Transfers", CatalogoCategorias.TedSaida)]
+    [InlineData("TED RECEBIDA EMPRESA EXEMPLO LTDA", Direcao.Entrada, "Transfers", CatalogoCategorias.TedEntrada)]
+    public void Pix_e_TED_vao_para_transacoes(string descricao, Direcao direcao, string? categoriaAgregador, string esperado)
     {
         var t = Transacao(descricao, direcao, categoriaAgregador);
         Assert.Equal((esperado, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
@@ -134,6 +140,54 @@ public class CategorizacaoTests
     }
 
     [Fact]
+    public void O_meio_que_o_banco_informa_vale_mais_que_a_descricao()
+    {
+        var conexao = Conexao.Criar("u1", new ItemExterno("item", "Banco", null, "UPDATED", null, null, null), Conexao.OrigemMeuPluggy, DateTimeOffset.UtcNow);
+        var conta = Conta.Criar(conexao, new ContaExterna("c1", TipoConta.Corrente, "Conta", null, 0, null, null, null), DateTimeOffset.UtcNow);
+        var t = Domain.OpenFinance.Transacao.Criar(conta,
+            new TransacaoExterna("t1", new DateOnly(2026, 11, 20), "Transferência Recebida|ACME", null, 900, Direcao.Entrada, "Transfers", null, true,
+                MeioDePagamento: TransferenciaEntrePessoas.Ted, Contraparte: "Acme Servicos Ltda"),
+            DateTimeOffset.UtcNow);
+
+        Assert.Equal(CatalogoCategorias.TedEntrada, Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()).CategoriaId);
+        Assert.Equal("Acme Servicos Ltda", t.ContraparteParaExibir);
+    }
+
+    [Fact]
+    public void Pix_para_a_propria_conta_continua_entre_contas_e_reembolso_continua_reembolso()
+    {
+        Assert.Equal(CatalogoCategorias.EntreContas,
+            Categorizador.Categorizar(Transacao("Transferência enviada pelo Pix|Fulano de Tal", Direcao.Saida, "Same person transfer"), new Dictionary<(string, Direcao), string>()).CategoriaId);
+        Assert.Equal("outrasrec",
+            Categorizador.Categorizar(Transacao("Reembolso recebido pelo Pix|UBER DO BRASIL", Direcao.Entrada, "Taxi and ride-hailing"), new Dictionary<(string, Direcao), string>()).CategoriaId);
+    }
+
+    [Theory]
+    [InlineData("Transferência enviada pelo Pix|64 385 096 FULANO DE TAL", Direcao.Saida, "Fulano de Tal")]
+    [InlineData("Transferência Recebida|Fulano de Tal", Direcao.Entrada, "Fulano de Tal")]
+    [InlineData("Transferência enviada pelo Pix|UBER DO BRASIL TECNOLOGIA LTDA", Direcao.Saida, "Uber do Brasil Tecnologia Ltda")]
+    [InlineData("PIX ENVIADO JOAO DA SILVA", Direcao.Saida, "Joao da Silva")]
+    public void A_contraparte_junta_as_variacoes_do_nome_e_aceita_empresa(string descricao, Direcao direcao, string esperado)
+    {
+        var t = Transacao(descricao, direcao, null);
+        Assert.Equal(esperado, t.ContraparteParaExibir);
+        Assert.Equal(NormalizacaoDescricao.Chave(esperado), t.ChaveContraparte);
+        Assert.Null(Transacao("Pagamento de Pix", Direcao.Saida, null).ContraparteParaExibir);
+    }
+
+    [Fact]
+    public void O_credito_que_bate_com_o_contrato_e_o_dinheiro_do_emprestimo()
+    {
+        var contrato = new ContratoDeEmprestimo(new DateOnly(2026, 6, 23), 30000);
+        var regras = new Dictionary<(string, Direcao), string>();
+        Assert.Equal(CatalogoCategorias.EmprestimoRecebido,
+            Categorizador.Categorizar(Transacao("Crédito em conta", Direcao.Entrada, "Transfer - PIX", 29550, data: new DateOnly(2026, 6, 23)), regras, [contrato]).CategoriaId);
+        // Outro dia ou outro valor: não é
+        Assert.Null(Categorizador.Categorizar(Transacao("Crédito em conta", Direcao.Entrada, "Transfer - PIX", 29550, data: new DateOnly(2026, 7, 10)), regras, [contrato]).CategoriaId);
+        Assert.Null(Categorizador.Categorizar(Transacao("Crédito em conta", Direcao.Entrada, "Transfer - PIX", 5000, data: new DateOnly(2026, 6, 23)), regras, [contrato]).CategoriaId);
+    }
+
+    [Fact]
     public void Regra_do_usuario_vence_a_transferencia_entre_pessoas()
     {
         // O Pix para a mesma pessoa todo mês pode ser o aluguel: o usuário ensina uma vez e vale para as próximas
@@ -142,9 +196,8 @@ public class CategorizacaoTests
         Assert.Equal(("moradia", OrigemCategoria.Regra), Categorizador.Categorizar(t, regras));
     }
 
-    // Transferência sem nome: só o usuário sabe o que foi
+    // Sem dizer o que é: só o usuário sabe o que foi
     [Theory]
-    [InlineData("Pagamento de Pix", Direcao.Saida, "Transfer - PIX")]
     [InlineData("Crédito em conta", Direcao.Entrada, "Transfer - PIX")]
     [InlineData("RPGTOKENIA", Direcao.Entrada, "Services")]       // entrada de serviço pode ser bico
     public void Transferencia_sem_nome_continua_pendente(string descricao, Direcao direcao, string categoriaAgregador)
@@ -277,7 +330,7 @@ public class ResumoMensalTests
     }
 
     [Fact]
-    public void Emprestimo_recebido_nao_e_renda_e_a_parcela_paga_e_saida()
+    public void Emprestimo_e_entrada_e_a_parcela_paga_e_saida()
     {
         var t = CategorizacaoTests.Transacao;
         var resumo = CalculoResumoMensal.Calcular(
@@ -287,7 +340,7 @@ public class ResumoMensalTests
             t("Parcela Paga | Credito Pessoal", Direcao.Saida, null, 1076.12m, "parcelas"),
         ]);
 
-        Assert.Equal(4000m, resumo.Entradas);
+        Assert.Equal(34000m, resumo.Entradas);
         Assert.Equal(1076.12m, resumo.Saidas);
     }
 

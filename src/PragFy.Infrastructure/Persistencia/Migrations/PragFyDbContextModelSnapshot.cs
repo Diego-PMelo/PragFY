@@ -306,10 +306,19 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         },
                         new
                         {
-                            Id = "de-pessoas",
+                            Id = "pix-entrada",
                             Cor = "#0d9488",
-                            Icone = "bi-people",
-                            Nome = "Transferências de pessoas",
+                            Icone = "bi-qr-code",
+                            Nome = "Transações (PIX)",
+                            Ordem = 5,
+                            Tipo = "Receita"
+                        },
+                        new
+                        {
+                            Id = "ted-entrada",
+                            Cor = "#0f766e",
+                            Icone = "bi-send",
+                            Nome = "Transações (TED)",
                             Ordem = 6,
                             Tipo = "Receita"
                         },
@@ -324,11 +333,20 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         },
                         new
                         {
-                            Id = "ferias-13",
+                            Id = "ferias",
                             Cor = "#16a34a",
                             Icone = "bi-sun",
-                            Nome = "Férias e 13º",
+                            Nome = "Férias",
                             Ordem = 8,
+                            Tipo = "Receita"
+                        },
+                        new
+                        {
+                            Id = "decimo-terceiro",
+                            Cor = "#15803d",
+                            Icone = "bi-gift",
+                            Nome = "13º salário",
+                            Ordem = 9,
                             Tipo = "Receita"
                         },
                         new
@@ -336,8 +354,17 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Id = "fgts",
                             Cor = "#0f766e",
                             Icone = "bi-piggy-bank",
-                            Nome = "FGTS",
-                            Ordem = 9,
+                            Nome = "Saque-aniversário (FGTS)",
+                            Ordem = 10,
+                            Tipo = "Receita"
+                        },
+                        new
+                        {
+                            Id = "emprestimo-recebido",
+                            Cor = "#64748b",
+                            Icone = "bi-cash-coin",
+                            Nome = "Empréstimo",
+                            Ordem = 11,
                             Tipo = "Receita"
                         },
                         new
@@ -462,16 +489,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         },
                         new
                         {
-                            Id = "para-pessoas",
-                            Cor = "#0d9488",
-                            GrupoId = "ajustavel",
-                            Icone = "bi-people",
-                            Nome = "Transferências para pessoas",
-                            Ordem = 26,
-                            Tipo = "Despesa"
-                        },
-                        new
-                        {
                             Id = "outros",
                             Cor = "#94a3b8",
                             GrupoId = "ajustavel",
@@ -522,6 +539,26 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         },
                         new
                         {
+                            Id = "pix-saida",
+                            Cor = "#0d9488",
+                            GrupoId = "transacoes",
+                            Icone = "bi-qr-code",
+                            Nome = "Transações (PIX)",
+                            Ordem = 55,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
+                            Id = "ted-saida",
+                            Cor = "#0f766e",
+                            GrupoId = "transacoes",
+                            Icone = "bi-send",
+                            Nome = "Transações (TED)",
+                            Ordem = 56,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
                             Id = "entre-contas",
                             Cor = "#64748b",
                             Icone = "bi-arrow-left-right",
@@ -545,15 +582,6 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Icone = "bi-safe",
                             Nome = "Investimentos e caixinhas",
                             Ordem = 62,
-                            Tipo = "Transferencia"
-                        },
-                        new
-                        {
-                            Id = "emprestimo-recebido",
-                            Cor = "#64748b",
-                            Icone = "bi-cash-coin",
-                            Nome = "Empréstimo recebido",
-                            Ordem = 63,
                             Tipo = "Transferencia"
                         });
                 });
@@ -632,6 +660,14 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Descricao = "Parcelas e pagamentos de dívidas.",
                             Nome = "Pagamento de dívidas",
                             Ordem = 5
+                        },
+                        new
+                        {
+                            Id = "transacoes",
+                            Cor = "#0d9488",
+                            Descricao = "Pix e TED, para pessoas e empresas.",
+                            Nome = "Transações",
+                            Ordem = 6
                         });
                 });
 
@@ -1049,6 +1085,10 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("text")
                         .HasColumnName("usuario_id");
 
+                    b.Property<int>("VersaoDosDados")
+                        .HasColumnType("integer")
+                        .HasColumnName("versao_dos_dados");
+
                     b.HasKey("Id")
                         .HasName("pk_conexoes");
 
@@ -1145,6 +1185,10 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("conexao_id");
 
+                    b.Property<DateOnly?>("DataContratacao")
+                        .HasColumnType("date")
+                        .HasColumnName("data_contratacao");
+
                     b.Property<string>("IdExterno")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1186,6 +1230,11 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("usuario_id");
+
+                    b.Property<decimal?>("ValorContratado")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("valor_contratado");
 
                     b.HasKey("Id")
                         .HasName("pk_dividas");
@@ -1452,6 +1501,11 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("conta_id");
 
+                    b.Property<string>("Contraparte")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("contraparte");
+
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criada_em");
@@ -1482,6 +1536,11 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("id_externo");
+
+                    b.Property<string>("MeioDePagamento")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("meio_de_pagamento");
 
                     b.Property<string>("OrigemCategoria")
                         .HasMaxLength(12)

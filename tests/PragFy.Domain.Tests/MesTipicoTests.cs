@@ -52,8 +52,8 @@ public class MesTipicoTests
     [Fact]
     public void Repasse_grande_para_quem_recebe_todo_mes_fica_fora_do_padrao()
     {
-        var pix = TodoMes("Transferência enviada pelo Pix|Rosana Teixeira", Direcao.Saida, CatalogoCategorias.ParaPessoas, 30000, 0, 900, 900, 900, 900)
-            .Append(T("Transferência enviada pelo Pix|ROSANA TEIXEIRA", Direcao.Saida, 14000, CatalogoCategorias.ParaPessoas, 10, 30));   // mesma pessoa, outro texto
+        var pix = TodoMes("Transferência enviada pelo Pix|Rosana Teixeira", Direcao.Saida, CatalogoCategorias.PixSaida, 30000, 0, 900, 900, 900, 900)
+            .Append(T("Transferência enviada pelo Pix|ROSANA TEIXEIRA", Direcao.Saida, 14000, CatalogoCategorias.PixSaida, 10, 30));   // mesma pessoa, outro texto
 
         var perfil = AnaliseDePadroes.Analisar(pix, SeisMeses);
 
@@ -67,7 +67,7 @@ public class MesTipicoTests
     public void Gasto_variavel_usa_o_mes_tipico_e_um_gasto_unico_enorme_fica_de_fora()
     {
         var mercados = Enumerable.Range(6, 6).Select(m => T($"Mercado {(char)('A' + m)}", Direcao.Saida, 500, "mercado", m));
-        var unico = T("Transferência enviada pelo Pix|Pedro Henrique da Costa", Direcao.Saida, 20000, CatalogoCategorias.ParaPessoas, 10);
+        var unico = T("Transferência enviada pelo Pix|Pedro Henrique da Costa", Direcao.Saida, 20000, CatalogoCategorias.PixSaida, 10);
 
         var perfil = AnaliseDePadroes.Analisar(mercados.Append(unico), SeisMeses);
 
@@ -92,7 +92,7 @@ public class MesTipicoTests
     {
         var transacoes = TodoMes("Salário", Direcao.Entrada, "salario", 3000, 3000, 3000, 3000, 3000, 3000)
             .Append(T("Saque Aniversário FGTS", Direcao.Entrada, 4000, CatalogoCategorias.Fgts, 11, 3))
-            .Append(T("Pagamento de férias", Direcao.Entrada, 5000, CatalogoCategorias.FeriasE13, 11, 30))
+            .Append(T("Pagamento de férias", Direcao.Entrada, 5000, CatalogoCategorias.Ferias, 11, 30))
             .Concat(TodoMes("Aplicação RDB", Direcao.Saida, CatalogoCategorias.Investimentos, 1000, 1000, 1000, 1000, 1000, 1000))
             .Concat(TodoMes("Pagamento de fatura", Direcao.Saida, CatalogoCategorias.FaturaCartao, 800, 800, 800, 800, 800, 800));
 
@@ -169,7 +169,7 @@ public class MesTipicoTests
         Assert.Equal(Natureza.Fixo, perfil.Natureza(T("Aluguel", Direcao.Saida, 1010, "moradia", 12)));
         Assert.Equal(Natureza.ForaDoPadrao, perfil.Natureza(T("Aluguel", Direcao.Saida, 3000, "moradia", 12)));
         Assert.Equal(Natureza.Variavel, perfil.Natureza(T("Cinema", Direcao.Saida, 40, "lazer", 12)));
-        Assert.Equal(Natureza.RendaExtra, perfil.Natureza(T("13º salário", Direcao.Entrada, 2000, CatalogoCategorias.FeriasE13, 12)));
+        Assert.Equal(Natureza.RendaExtra, perfil.Natureza(T("13º salário", Direcao.Entrada, 2000, CatalogoCategorias.DecimoTerceiro, 12)));
         Assert.Null(perfil.Natureza(T("Aplicação RDB", Direcao.Saida, 500, CatalogoCategorias.Investimentos, 12)));
         Assert.Equal(10, perfil.FixoDe(aluguel[0])!.DiaTipico);
     }

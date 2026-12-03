@@ -61,7 +61,7 @@ export default function PlanoTela() {
       <Texto fraco>{p.motivoFase}</Texto>
       {p.rendaExtra ? (
         <Aviso tipo="info">
-          Nos últimos {p.rendaExtra.meses} meses entraram {formatarReais(p.rendaExtra.total)} de 13º, férias e FGTS. Não contam no mês normal. {p.rendaExtra.sugestao}
+          Nos últimos {p.rendaExtra.meses} meses entraram {formatarReais(p.rendaExtra.total)} de 13º, férias e saque-aniversário do FGTS. Não contam no mês normal. {p.rendaExtra.sugestao}
         </Aviso>
       ) : null}
 
@@ -375,7 +375,7 @@ function ComoChegamos({ plano }: { plano: Plano }) {
         <View style={{ gap: 10 }}>
           <Texto fraco>
             O mês normal usa o que se repete em pelo menos 2 de cada 3 meses, com o valor de sempre. O que sai muito do normal fica de fora, assim
-            como 13º, férias e FGTS. Se algo estiver errado, toque na transação no Extrato e ajuste.
+            como 13º, férias e saque-aniversário do FGTS. Se algo estiver errado, toque na transação no Extrato e ajuste.
           </Texto>
           {entradas.length ? (
             <View>

@@ -86,6 +86,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(c => c.Cor).HasMaxLength(7);
             e.Property(c => c.Icone).HasMaxLength(40);
             e.Ignore(c => c.Extra);
+            e.Ignore(c => c.ForaDoPlano);
             e.HasOne<Grupo>().WithMany().HasForeignKey(c => c.GrupoId).OnDelete(DeleteBehavior.Restrict);
             e.HasData(CatalogoCategorias.Categorias);
         });
@@ -246,7 +247,12 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(t => t.OrigemCategoria).HasConversion<string>().HasMaxLength(12);
             e.Property(t => t.SugestaoCategoriaId).HasMaxLength(40);
             e.Property(t => t.SugestaoPorque).HasMaxLength(200);
+            e.Property(t => t.MeioDePagamento).HasMaxLength(20);
+            e.Property(t => t.Contraparte).HasMaxLength(160);
             e.Ignore(t => t.Pendente);
+            e.Ignore(t => t.Meio);
+            e.Ignore(t => t.ContraparteParaExibir);
+            e.Ignore(t => t.ChaveContraparte);
         });
 
         modelBuilder.Entity<RegraCategoria>(e =>
@@ -285,6 +291,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(d => d.Saldo).HasPrecision(14, 2);
             e.Property(d => d.TaxaMensal).HasPrecision(9, 6);
             e.Property(d => d.ParcelaMensal).HasPrecision(14, 2);
+            e.Property(d => d.ValorContratado).HasPrecision(14, 2);
         });
 
         modelBuilder.Entity<Investimento>(e =>

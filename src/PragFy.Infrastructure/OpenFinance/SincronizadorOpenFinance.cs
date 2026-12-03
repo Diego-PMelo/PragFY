@@ -19,6 +19,12 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
     /// <summary>Nas seguintes, revisita os últimos dias (o banco ainda pode mudar transações recentes).</summary>
     public const int DiasDeRevisao = 10;
 
+    /// <summary>
+    /// Sobe quando o PragFy passa a guardar algo novo de cada transação: a conexão numa versão anterior busca de novo
+    /// o período da primeira carga. 2: meio de pagamento (Pix ou TED) e quem está do outro lado.
+    /// </summary>
+    public const int VersaoDosDados = 2;
+
     public async Task<ResultadoSincronizacao> SincronizarAsync(Guid conexaoId, CancellationToken ct)
     {
         var conexao = await db.Conexoes.SingleAsync(c => c.Id == conexaoId, ct);
@@ -63,9 +69,18 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
                 db.Contas.Add(contas[externa.Id] = Conta.Criar(conexao, externa, agora));
         }
 
+        // Empréstimos antes das transações: o contrato (data e valor) reconhece o dinheiro dele entrando na conta
+        var emprestimos = await openFinance.ListarEmprestimosAsync(conexao.ItemId, ct);
+        var contratos = emprestimos.Where(e => e.DataContratacao is not null && e.ValorContratado is > 0)
+            .Select(e => new ContratoDeEmprestimo(e.DataContratacao!.Value, e.ValorContratado!.Value))
+            .Concat((await db.Dividas.Where(d => d.ConexaoId != conexao.Id && d.DataContratacao != null && d.ValorContratado != null)
+                                     .Select(d => new { d.DataContratacao, d.ValorContratado }).ToListAsync(ct))
+                    .Select(d => new ContratoDeEmprestimo(d.DataContratacao!.Value, d.ValorContratado!.Value)))
+            .ToList();
+
         // Transações, já categorizadas
         var regras = await db.RegrasCategoria.ToDictionaryAsync(r => (r.ChaveDescricao, r.Direcao), r => r.CategoriaId, ct);
-        var desde = conexao.SincronizadoEm is { } ultima
+        var desde = conexao.SincronizadoEm is { } ultima && conexao.VersaoDosDados >= VersaoDosDados
             ? DateOnly.FromDateTime(ultima.UtcDateTime).AddDays(-DiasDeRevisao)
             : hoje.AddDays(-DiasPrimeiraCarga);
 
@@ -96,7 +111,7 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
                     transacao!.Atualizar(te, agora);
                 }
 
-                var (categoria, origem) = Categorizador.Categorizar(transacao!, regras);
+                var (categoria, origem) = Categorizador.Categorizar(transacao!, regras, contratos);
                 transacao!.AplicarCategoriaAutomatica(categoria, origem);
                 if (nova && transacao.Pendente)
                     novasPendentes++;
@@ -111,12 +126,12 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
         var historico = await db.Transacoes.Where(t => t.OrigemCategoria != OrigemCategoria.Usuario).ToListAsync(ct);
         foreach (var transacao in historico)
         {
-            var (categoria, origem) = Categorizador.Categorizar(transacao, regras);
+            var (categoria, origem) = Categorizador.Categorizar(transacao, regras, contratos);
             transacao.AplicarCategoriaAutomatica(categoria, origem);
         }
 
         // Dívidas: empréstimos, cheque especial em uso e cartão no rotativo
-        var encontradas = IdentificacaoDividas.DeEmprestimos(await openFinance.ListarEmprestimosAsync(conexao.ItemId, ct))
+        var encontradas = IdentificacaoDividas.DeEmprestimos(emprestimos)
             .Concat(contasExternas.Select(IdentificacaoDividas.DeChequeEspecial).OfType<DividaEncontrada>())
             .Concat(contasExternas.Where(c => faturasPorCartao.ContainsKey(c.Id))
                                   .Select(c => IdentificacaoDividas.DeCartao(c, faturasPorCartao[c.Id], hoje))
@@ -154,6 +169,7 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
                 "O banco parou de enviar os dados. Confira a conexão no Meu Pluggy.", "/conexoes", agora);
 
         conexao.MarcarSincronizada(agora);
+        conexao.AtualizarVersaoDosDados(VersaoDosDados);
         await db.SaveChangesAsync(ct);
 
         var pendentesTotal = await db.Transacoes.CountAsync(t => t.CategoriaId == null, ct);

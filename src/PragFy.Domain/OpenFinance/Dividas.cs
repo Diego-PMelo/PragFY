@@ -2,7 +2,25 @@ namespace PragFy.Domain.OpenFinance;
 
 /// <summary>Dívida identificada nos dados do agregador, antes de virar um registro.</summary>
 /// <param name="ParcelaMensal">Parcela de empréstimo ou pagamento mínimo do cartão, quando dá para saber.</param>
-public sealed record DividaEncontrada(string IdExterno, TipoDivida Tipo, string Nome, decimal Saldo, decimal? TaxaMensal, int? ParcelasRestantes, decimal? ParcelaMensal = null);
+public sealed record DividaEncontrada(string IdExterno, TipoDivida Tipo, string Nome, decimal Saldo, decimal? TaxaMensal, int? ParcelasRestantes, decimal? ParcelaMensal = null)
+{
+    public DateOnly? DataContratacao { get; init; }
+    public decimal? ValorContratado { get; init; }
+}
+
+/// <summary>Quando e por quanto um empréstimo foi contratado: o crédito dele na conta vira "Empréstimo".</summary>
+public sealed record ContratoDeEmprestimo(DateOnly Data, decimal Valor)
+{
+    public const int DiasDeTolerancia = 3;
+
+    /// <summary>O crédito costuma vir um pouco menor que o contratado: o IOF e as tarifas saem do valor.</summary>
+    public const decimal ParteMinima = 0.9m;
+
+    public bool Reconhece(Transacao t) =>
+        t.Direcao == Direcao.Entrada
+        && Math.Abs(t.Data.DayNumber - Data.DayNumber) <= DiasDeTolerancia
+        && t.Valor <= Valor && t.Valor >= Valor * ParteMinima;
+}
 
 /// <summary>
 /// Encontra as dívidas nos dados do Open Finance:
@@ -26,7 +44,11 @@ public static class IdentificacaoDividas
             var parcela = e.ParcelasRestantes is > 0 && e.TaxaMensal is { } taxa
                 ? Plano.SimulacaoDividas.Parcela(e.SaldoDevedor.Value, taxa, e.ParcelasRestantes.Value)
                 : (decimal?)null;
-            yield return new($"emprestimo:{e.Id}", tipo, e.Produto, e.SaldoDevedor.Value, e.TaxaMensal, e.ParcelasRestantes, parcela);
+            yield return new($"emprestimo:{e.Id}", tipo, e.Produto, e.SaldoDevedor.Value, e.TaxaMensal, e.ParcelasRestantes, parcela)
+            {
+                DataContratacao = e.DataContratacao,
+                ValorContratado = e.ValorContratado,
+            };
         }
     }
 

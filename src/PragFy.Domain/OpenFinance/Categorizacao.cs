@@ -160,7 +160,8 @@ public static partial class RegrasDescricao
         new(["reembolso", "estorno", "devolucao", "cashback", "restituicao", "receita federal"], "outrasrec", null),
         new(["rendimento", "rendimentos", "dividendos", "juros sobre capital"], "rendimentos", null),
         // Antes de "salario" ("13º salário" sem os números vira só "salario": ver DecimoTerceiro)
-        new(["decimo terceiro", "gratificacao natalina", "ferias", "abono de ferias"], CatalogoCategorias.FeriasE13, null),
+        new(["decimo terceiro", "gratificacao natalina"], CatalogoCategorias.DecimoTerceiro, null),
+        new(["ferias", "abono de ferias"], CatalogoCategorias.Ferias, null),
         new(["fgts", "saque aniversario"], CatalogoCategorias.Fgts, null),
         new(["salario", "pro labore", "folha de pagamento"], "salario", null),
         new(["bolsa familia", "inss", "seguro desemprego", "auxilio brasil"], "beneficios", null),
@@ -197,7 +198,7 @@ public static partial class RegrasDescricao
 
     /// <summary>"13º salário", "13o sal", "13 salario": a chave perde os números, então olha a descrição original.</summary>
     public static string? DecimoTerceiro(string descricao, Direcao direcao) =>
-        direcao == Direcao.Entrada && DecimoTerceiroRegex().IsMatch(descricao) ? CatalogoCategorias.FeriasE13 : null;
+        direcao == Direcao.Entrada && DecimoTerceiroRegex().IsMatch(descricao) ? CatalogoCategorias.DecimoTerceiro : null;
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\b13\s*[ºo°]?\s*sal", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
     private static partial System.Text.RegularExpressions.Regex DecimoTerceiroRegex();
@@ -208,29 +209,37 @@ public static partial class RegrasDescricao
 
 /// <summary>
 /// Toda transação passa por aqui, nesta ordem: regra do usuário → operação do banco pela descrição →
-/// categoria do agregador → transferência entre pessoas → estabelecimento pela descrição →
-/// compra genérica do agregador → pendente. O objetivo é deixar para o usuário só o que ninguém além dele sabe.
+/// crédito de empréstimo → transferência entre contas próprias pelo agregador → Pix e TED (para qualquer pessoa ou empresa) →
+/// categoria do agregador → estabelecimento pela descrição → compra genérica do agregador → pendente.
+/// O objetivo é deixar para o usuário só o que ninguém além dele sabe.
 /// </summary>
 public static class Categorizador
 {
     public static (string? CategoriaId, OrigemCategoria? Origem) Categorizar(
-        Transacao t, IReadOnlyDictionary<(string Chave, Direcao Direcao), string> regrasDoUsuario)
+        Transacao t, IReadOnlyDictionary<(string Chave, Direcao Direcao), string> regrasDoUsuario,
+        IReadOnlyCollection<ContratoDeEmprestimo>? emprestimos = null)
     {
         // 1. O que o usuário pediu para lembrar vale mais que qualquer regra automática
         if (regrasDoUsuario.TryGetValue((t.ChaveDescricao, t.Direcao), out var daRegra))
             return (daRegra, OrigemCategoria.Regra);
 
-        // 2 a 6. Regras automáticas, da mais confiável para a mais genérica
+        // 2 a 9. Regras automáticas, da mais confiável para a mais genérica
+        var doAgregador = Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao));
         var automatica = Combina(RegrasDescricao.DecimoTerceiro(t.DescricaoOriginal ?? t.Descricao, t.Direcao))
                          ?? Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
-                         ?? Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao))
-                         ?? Combina(TransferenciaEntrePessoas.Categoria(t.DescricaoOriginal ?? t.Descricao, t.Direcao))
+                         ?? (emprestimos?.Any(e => e.Reconhece(t)) == true ? CatalogoCategorias.EmprestimoRecebido : null)
+                         // Para a própria conta em outro banco, pagamento da fatura, aplicação: o dinheiro só mudou de lugar
+                         ?? (doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Transferencia ? doAgregador : null)
+                         // Entrada que o banco diz ser salário, benefício ou rendimento é renda, mesmo vindo por Pix
+                         ?? (t.Direcao == Direcao.Entrada && doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Receita ? doAgregador : null)
+                         ?? Combina(TransferenciaEntrePessoas.Categoria(t.Meio, t.Direcao))
+                         ?? doAgregador
                          ?? Combina(RegrasDescricao.Estabelecimento(t.ChaveDescricao, t.Direcao))
                          ?? Combina(MapeamentoCategoriaAgregador.MapearGenerica(t.CategoriaAgregador, t.Direcao));
         if (automatica is not null)
             return (automatica, OrigemCategoria.Agregador);
 
-        // 7. Pendente: o usuário classifica em "A classificar"
+        // 10. Pendente: o usuário classifica em "A classificar"
         return (null, null);
 
         string? Combina(string? categoriaId) => categoriaId is not null && CategoriaCombina(categoriaId, t.Direcao) ? categoriaId : null;

@@ -39,4 +39,10 @@ public sealed class Categoria
     /// Vem do catálogo; não fica no banco.
     /// </summary>
     public bool Extra { get; init; }
+
+    /// <summary>
+    /// Entrada que conta no mês em que caiu, mas não no mês normal do plano e não é sugerida como renda extra:
+    /// o dinheiro de um empréstimo. Vem do catálogo; não fica no banco.
+    /// </summary>
+    public bool ForaDoPlano { get; init; }
 }

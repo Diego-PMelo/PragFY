@@ -137,7 +137,7 @@ function NaturezaDaTransacao({ id, natureza, escolha }: { id: string; natureza: 
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   if (natureza === 'RendaExtra')
-    return <Texto fraco>É renda extra (13º, férias, FGTS): conta no mês em que caiu, mas não no mês normal do plano.</Texto>;
+    return <Texto fraco>É renda extra (13º, férias, saque-aniversário do FGTS): conta no mês em que caiu, mas não no mês normal do plano.</Texto>;
 
   const escolher = async (nova: string) => {
     if (salvando || nova === escolha) return;

@@ -42,7 +42,13 @@ public sealed record PluggyTransaction(
     string? Type,
     string? Status,
     string? Category,
-    string? CategoryId);
+    string? CategoryId,
+    PluggyPaymentData? PaymentData = null);
+
+/// <summary>Como foi o pagamento (PIX, TED, BOLETO...) e quem pagou e quem recebeu, quando o banco informa.</summary>
+public sealed record PluggyPaymentData(string? PaymentMethod, PluggyParticipante? Payer, PluggyParticipante? Receiver);
+
+public sealed record PluggyParticipante(string? Name);
 
 public sealed record PluggyInvestment(
     string Id,
@@ -74,4 +80,6 @@ public sealed record PluggyLoan(
     string Kind,
     List<PluggyInterestRate>? InterestRates,
     PluggyInstallments? Installments,
-    PluggyLoanPayments? Payments);
+    PluggyLoanPayments? Payments,
+    DateTimeOffset? ContractDate = null,
+    decimal? ContractAmount = null);

@@ -85,7 +85,9 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
             l.Kind,
             l.Payments?.ContractOutstandingBalance,
             TaxaMensal(l.InterestRates),
-            l.Installments?.DueInstallments)).ToList();
+            l.Installments?.DueInstallments,
+            l.ContractDate is { } d ? DataLocal(d) : null,
+            l.ContractAmount)).ToList();
     }
 
     internal static TransacaoExterna Converter(PluggyTransaction t)
@@ -107,8 +109,22 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
             direcao,
             t.Category,
             t.CategoryId,
-            Confirmada: t.Status != "PENDING");
+            Confirmada: t.Status != "PENDING",
+            MeioDePagamento: Meio(t.PaymentData?.PaymentMethod),
+            // Quem está do outro lado: quem recebeu numa saída, quem pagou numa entrada
+            Contraparte: (direcao == Direcao.Saida ? t.PaymentData?.Receiver?.Name : t.PaymentData?.Payer?.Name) is { } nome
+                ? TransferenciaEntrePessoas.LimparContraparte(nome)
+                : null);
     }
+
+    /// <summary>PIX; TED, DOC e TEF viram TED; o resto (BOLETO...) fica como a Pluggy manda.</summary>
+    internal static string? Meio(string? metodo) => metodo?.Trim().ToUpperInvariant() switch
+    {
+        null or "" => null,
+        "PIX" => TransferenciaEntrePessoas.Pix,
+        "TED" or "DOC" or "TEF" => TransferenciaEntrePessoas.Ted,
+        var outro => outro.Length > 20 ? outro[..20] : outro,
+    };
 
     /// <summary>Taxa pré-fixada do contrato, convertida para mensal (a Pluggy usa 1 = 100%).</summary>
     internal static decimal? TaxaMensal(IEnumerable<PluggyInterestRate>? taxas)

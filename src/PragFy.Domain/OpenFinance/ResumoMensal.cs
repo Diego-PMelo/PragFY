@@ -7,14 +7,12 @@ public sealed record TotalPorCategoria(string CategoriaId, decimal Total);
 /// <summary>Quanto foi para um destino, o % do que entrou e as categorias dentro dele.</summary>
 public sealed record TotalPorDestino(Destino Destino, decimal Total, decimal Percentual, IReadOnlyList<TotalPorCategoria> Categorias);
 
-/// <param name="Emprestado">Dinheiro de empréstimo que entrou no mês: não é renda, mas explica o saldo da conta.</param>
-/// <param name="Destinos">Para onde foi o que entrou: os destinos de gasto (o que saiu), o que foi investido e o que ficou na conta. Fecha com Entradas + Emprestado.</param>
+/// <param name="Entradas">Tudo o que entrou, inclusive o dinheiro de empréstimo (o saldo dele está nas dívidas).</param>
+/// <param name="Destinos">Para onde foi o que entrou: os destinos de gasto (o que saiu), o que foi investido e o que ficou na conta. Fecha com Entradas.</param>
 public sealed record ResumoMensal(
     decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes, IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, decimal SaidasPrevistas,
     decimal Guardado)
 {
-    public decimal Emprestado { get; init; }
-
     /// <summary>O que foi para a caixinha e os investimentos no mês. <c>Guardado</c> é isto menos o <see cref="Resgatado"/>.</summary>
     public decimal Aplicado { get; init; }
 
@@ -53,7 +51,6 @@ public static class CalculoResumoMensal
             .OrderByDescending(x => x.Total)
             .ToList();
 
-        var emprestado = lista.Where(t => t.CategoriaId == CatalogoCategorias.EmprestimoRecebido && t.Direcao == Direcao.Entrada && !t.Prevista(hoje)).Sum(t => t.Valor);
         var entradasPorCategoria = contam.Where(t => t.Direcao == Direcao.Entrada)
             .GroupBy(t => t.CategoriaId ?? "")
             .Select(g => new TotalPorCategoria(g.Key, g.Sum(t => t.Valor)))
@@ -62,11 +59,10 @@ public static class CalculoResumoMensal
 
         return new ResumoMensal(entradas, saidas, entradas - saidas, lista.Count(t => t.Pendente), porCategoria, previstas, guardado)
         {
-            Emprestado = emprestado,
             Aplicado = aplicado,
             Resgatado = resgatado,
             EntradasPorCategoria = entradasPorCategoria,
-            Destinos = MontarDestinos(entradas + emprestado, contam.Where(t => t.Direcao == Direcao.Saida), guardado),
+            Destinos = MontarDestinos(entradas, contam.Where(t => t.Direcao == Direcao.Saida), guardado),
         };
     }
 

@@ -21,6 +21,9 @@ public class DestinosTests
         Assert.Equal(Destino.ContasDaVida, Destinos.DaCategoria("mercado"));
         Assert.Equal(Destino.Escolhas, Destinos.DaCategoria("apostas"));
         Assert.Equal(Destino.Dividas, Destinos.DaCategoria("tarifas"));
+        Assert.Equal(Destino.Transacoes, Destinos.DaCategoria(CatalogoCategorias.PixSaida));
+        Assert.Equal(Destino.Transacoes, Destinos.DaCategoria(CatalogoCategorias.TedSaida));
+        Assert.Null(Destinos.DaCategoria(CatalogoCategorias.PixEntrada));
     }
 
     [Fact]
@@ -39,11 +42,10 @@ public class DestinosTests
             T("Pagamento de fatura", Direcao.Saida, 800, CatalogoCategorias.FaturaCartao),
         ], new DateOnly(2026, 11, 30));
 
-        Assert.Equal(5000, resumo.Entradas);
-        Assert.Equal(2000, resumo.Emprestado);
+        Assert.Equal(7000, resumo.Entradas);   // o empréstimo é entrada; o saldo dele está nas dívidas
         Assert.Equal((1000m, 200m), (resumo.Aplicado, resumo.Resgatado));
         var d = resumo.Destinos;
-        Assert.Equal([Destino.ContasDaVida, Destino.Escolhas, Destino.Dividas, Destino.Investido, Destino.FicouNaConta], d.Select(x => x.Destino));
+        Assert.Equal([Destino.ContasDaVida, Destino.Escolhas, Destino.Transacoes, Destino.Dividas, Destino.Investido, Destino.FicouNaConta], d.Select(x => x.Destino));
         Assert.Equal(1000, Total(d, Destino.ContasDaVida));
         Assert.Equal(400, Total(d, Destino.Escolhas));
         Assert.Equal(500, Total(d, Destino.Dividas));
@@ -53,7 +55,7 @@ public class DestinosTests
         Assert.Equal(14.3m, d[0].Percentual);
         // A compra ainda sem categoria aparece em Escolhas, com a categoria vazia
         Assert.Contains(d[1].Categorias, c => c.CategoriaId == "" && c.Total == 100);
-        Assert.Equal("salario", Assert.Single(resumo.EntradasPorCategoria).CategoriaId);
+        Assert.Equal(["salario", CatalogoCategorias.EmprestimoRecebido], resumo.EntradasPorCategoria.Select(c => c.CategoriaId));
     }
 
     [Fact]
