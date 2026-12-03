@@ -528,6 +528,15 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Nome = "Investimentos e caixinhas",
                             Ordem = 62,
                             Tipo = "Transferencia"
+                        },
+                        new
+                        {
+                            Id = "emprestimo-recebido",
+                            Cor = "#64748b",
+                            Icone = "bi-cash-coin",
+                            Nome = "Empréstimo recebido",
+                            Ordem = 63,
+                            Tipo = "Transferencia"
                         });
                 });
 

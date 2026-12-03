@@ -57,11 +57,14 @@ public static class CatalogoCategorias
         T(FaturaCartao,   "Pagamento da fatura",        "#64748b", "bi-credit-card-2-back", 61),
         // Caixinha e aplicação continuam sendo dinheiro do usuário: guardar não é gastar
         T(Investimentos,  "Investimentos e caixinhas",  "#64748b", "bi-safe", 62),
+        // O dinheiro do empréstimo não é renda: o que conta é cada parcela paga, no mês em que sai
+        T(EmprestimoRecebido, "Empréstimo recebido",    "#64748b", "bi-cash-coin", 63),
     ];
 
     public const string EntreContas = "entre-contas";
     public const string FaturaCartao = "fatura-cartao";
     public const string Investimentos = "investimentos";
+    public const string EmprestimoRecebido = "emprestimo-recebido";
     public const string ParaPessoas = "para-pessoas";
     public const string DePessoas = "de-pessoas";
 

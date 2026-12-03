@@ -77,7 +77,10 @@ export default function Gastos() {
             <Total rotulo="Saiu" valor={formatarReais(e.saidas)} cor={cores.vermelho} />
             <Total rotulo="Resultado" valor={`${resultado < 0 ? '−' : ''}${formatarReais(Math.abs(resultado))}`} cor={resultado < 0 ? cores.vermelho : cores.verde} />
           </View>
-          <Texto fraco>O que vai para a caixinha ou investimentos, o pagamento da fatura e as transferências entre suas contas não entram nessa conta: o dinheiro continua seu.</Texto>
+          <Texto fraco>
+            Caixinha e investimentos, pagamento da fatura e transferências entre suas contas não entram nessa conta: o dinheiro continua seu. O
+            dinheiro de um empréstimo também não: conta cada parcela paga, no mês em que sai.
+          </Texto>
 
           {e.saidasPorCategoria.length > 0 ? (
             <>
