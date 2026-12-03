@@ -29,6 +29,15 @@ public class CategorizacaoTests
     [InlineData("Interests charged", Direcao.Saida, "juros")]
     [InlineData("Credit card payment", Direcao.Saida, CatalogoCategorias.FaturaCartao)]
     [InlineData("Transfers - same ownership", Direcao.Entrada, CatalogoCategorias.EntreContas)]
+    [InlineData("Same person transfer", Direcao.Entrada, CatalogoCategorias.EntreContas)]
+    [InlineData("Transfer - Internal", Direcao.Entrada, CatalogoCategorias.EntreContas)]
+    [InlineData("Investments", Direcao.Saida, CatalogoCategorias.Investimentos)]     // plural
+    [InlineData("Tax on financial operations", Direcao.Saida, "tarifas")]
+    [InlineData("Healthcare", Direcao.Saida, "saude")]
+    [InlineData("Airport and airlines", Direcao.Saida, "lazer")]
+    [InlineData("Accomodation", Direcao.Saida, "lazer")]
+    [InlineData("Cinema, theater and concerts", Direcao.Saida, "lazer")]
+    [InlineData("Cashback", Direcao.Entrada, "outrasrec")]
     public void Mapeia_categorias_inequivocas_da_pluggy(string categoria, Direcao direcao, string esperado)
     {
         Assert.Equal(esperado, MapeamentoCategoriaAgregador.Mapear(categoria, direcao));
@@ -42,6 +51,58 @@ public class CategorizacaoTests
     public void O_que_e_ambiguo_fica_pendente(string? categoria, Direcao direcao)
     {
         Assert.Null(MapeamentoCategoriaAgregador.Mapear(categoria, direcao));
+    }
+
+    // Descrições reais (Nubank e Caixa) que a categoria da Pluggy não resolvia
+    [Theory]
+    [InlineData("Pagamento de fatura", Direcao.Saida, "Transfers", CatalogoCategorias.FaturaCartao)]
+    [InlineData("Pagamento efetuado CARTOES CAIXA ELO PF", Direcao.Saida, "Transfers", CatalogoCategorias.FaturaCartao)]
+    [InlineData("Aplicação RDB", Direcao.Saida, "Investments", CatalogoCategorias.Investimentos)]
+    [InlineData("Resgate RDB", Direcao.Entrada, "Investments", CatalogoCategorias.Investimentos)]
+    [InlineData("Valor adicionado na conta por cartão de crédito", Direcao.Entrada, "Transfer - Internal", CatalogoCategorias.EntreContas)]
+    [InlineData("IOF de compra internacional", Direcao.Saida, "Tax on financial operations", "tarifas")]
+    [InlineData("Reembolso recebido pelo Pix - UBER DO BRASIL TECNOLOGIA LTDA", Direcao.Entrada, "Taxi and ride-hailing", "outrasrec")]
+    [InlineData("Transferência recebida - SECR DA RECEITA FEDERAL LOTE 0123", Direcao.Entrada, "Transfers", "outrasrec")]
+    [InlineData("Compra no débito - VIELA BAR", Direcao.Saida, "Shopping", "delivery")]
+    [InlineData("Compra no débito - BURGER KING", Direcao.Saida, "Shopping", "delivery")]
+    [InlineData("Compra no débito - FARMACIAS SANTO ANDRE", Direcao.Saida, "Shopping", "saude")]
+    [InlineData("Compra no débito - VZ COLETIVO OTICO", Direcao.Saida, "Shopping", "saude")]
+    [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", Direcao.Saida, "Services", "delivery")]
+    [InlineData("Transferência enviada pelo Pix - NUUVEM LTDA", Direcao.Saida, "Services", "lazer")]
+    [InlineData("LATAM AIR*FMYZJS", Direcao.Saida, "Airport and airlines", "lazer")]
+    [InlineData("EBN*CRUNCHYRO", Direcao.Saida, "Services", "assinaturas")]
+    [InlineData("EC *MELIMAIS", Direcao.Saida, "Online shopping", "assinaturas")]
+    [InlineData("MERCADOLIVRE*MERCADOL", Direcao.Saida, "Shopping", "outros")]
+    [InlineData("MERCADO*MERCADOLIVRE", Direcao.Saida, "Shopping", "outros")]          // não é supermercado
+    [InlineData("PG *CATARSE CRIS ORDE", Direcao.Saida, "Shopping", "outros")]
+    [InlineData("Transferência enviada pelo Pix - PAGSEGURO TECNOLOGIA LTDA", Direcao.Saida, "Services", "outros")]   // compra genérica
+    [InlineData("Pagamento efetuado EUGENIO RAULINO KOERICH S A", Direcao.Saida, "Houseware", "outros")]
+    [InlineData("Crédito de Amazon Music", Direcao.Entrada, "Online shopping", "outrasrec")]
+    public void Classifica_pela_descricao_o_que_o_agregador_nao_resolve(string descricao, Direcao direcao, string categoriaAgregador, string esperado)
+    {
+        var t = Transacao(descricao, direcao, categoriaAgregador);
+        Assert.Equal((esperado, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
+    }
+
+    // Só o usuário sabe o que é um Pix para uma pessoa: aluguel, presente, bico, dívida...
+    [Theory]
+    [InlineData("Transferência enviada pelo Pix - IRIS JORGE PINHEIRO", Direcao.Saida, "Transfers")]
+    [InlineData("Transferência recebida - ALCENI ANTONIO DE MELO", Direcao.Entrada, "Transfers")]
+    [InlineData("Pagamento de Pix", Direcao.Saida, "Transfer - PIX")]
+    [InlineData("Crédito em conta", Direcao.Entrada, "Transfer - PIX")]
+    [InlineData("RPGTOKENIA", Direcao.Entrada, "Services")]       // entrada de serviço pode ser bico
+    public void Pix_para_pessoas_continua_pendente(string descricao, Direcao direcao, string categoriaAgregador)
+    {
+        var t = Transacao(descricao, direcao, categoriaAgregador);
+        Assert.Equal((null, null), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
+    }
+
+    [Fact]
+    public void Termos_so_casam_inteiros()
+    {
+        // "bar" não casa com "barateiro"; "posto" não casa com "composto"
+        Assert.Null(RegrasDescricao.Estabelecimento("transferencia enviada barateiro composto", Direcao.Saida));
+        Assert.Null(RegrasDescricao.Estabelecimento("compra no debito viela bar", Direcao.Entrada));   // estabelecimento só vale para gasto
     }
 
     [Fact]

@@ -92,7 +92,7 @@ public sealed class Conta : IDadoDoUsuario
 /// <summary>De onde veio a categoria de uma transação.</summary>
 public enum OrigemCategoria
 {
-    /// <summary>Mapeada da categoria do agregador.</summary>
+    /// <summary>Automática: pela categoria do agregador ou pela descrição (regras do PragFy).</summary>
     Agregador = 1,
 
     /// <summary>Regra "lembrar para as próximas" do usuário.</summary>

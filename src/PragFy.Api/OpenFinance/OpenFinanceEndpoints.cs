@@ -27,7 +27,7 @@ public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoCo
 public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
     string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
-    string? SugestaoCategoriaId, string? SugestaoPorque);
+    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
@@ -285,5 +285,5 @@ public static class OpenFinanceEndpoints
 
     private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas) => new(
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.Descricao, t.Valor, t.Direcao,
-        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque);
+        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao);
 }

@@ -9,10 +9,29 @@ import { Icone } from '@/componentes/icone';
 import { Aviso, Botao, Carregando, Cartao, Chips, Pergunta, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
-import { diaPorExtenso } from '@/util/datas';
+import { diaMes, diaPorExtenso } from '@/util/datas';
 import { formatarReais } from '@/util/dinheiro';
 
-/** "A classificar": toda transação precisa de categoria; o que o PragFy não reconheceu vem para cá. */
+/** Pendentes com a mesma descrição e o mesmo sentido: o usuário decide uma vez pelo grupo todo. */
+type Grupo = { chave: string; transacoes: Transacao[] };
+
+/** Agrupa por descrição e sentido, os grupos maiores primeiro. A API devolve as mais recentes primeiro, e cada grupo mantém essa ordem. */
+function agrupar(pendentes: Transacao[]): Grupo[] {
+  const grupos = new Map<string, Grupo>();
+  for (const t of pendentes) {
+    const chave = `${t.direcao}|${t.chaveDescricao ?? t.id}`;
+    const grupo = grupos.get(chave) ?? { chave, transacoes: [] };
+    grupo.transacoes.push(t);
+    grupos.set(chave, grupo);
+  }
+  const soma = (g: Grupo) => g.transacoes.reduce((total, t) => total + Number(t.valor), 0);
+  return [...grupos.values()].sort((a, b) => b.transacoes.length - a.transacoes.length || soma(b) - soma(a));
+}
+
+/**
+ * "A classificar": toda transação precisa de categoria. O PragFy classifica sozinho o que reconhece
+ * (operações do banco, estabelecimentos, categoria do banco); o que sobra, quase sempre Pix para pessoas, vem para cá.
+ */
 export default function Classificar() {
   const pendentes = usePendentes();
   const catalogo = useCategorias();
@@ -31,27 +50,34 @@ export default function Classificar() {
 
   if (pendentes.isPending || catalogo.isPending) return <Carregando />;
   const total = pendentes.data?.length ?? 0;
+  const grupos = agrupar(pendentes.data ?? []);
+  const sub =
+    total === 0
+      ? 'Nada pendente'
+      : `${total} ${total === 1 ? 'transação' : 'transações'} sem categoria` +
+        (grupos.length < total ? ` · ${grupos.length} ${grupos.length === 1 ? 'descrição' : 'descrições'}` : '');
 
   return (
     <Tela>
       <Cabecalho
         voltar
         titulo="A classificar"
-        sub={total === 0 ? 'Nada pendente' : `${total} ${total === 1 ? 'transação' : 'transações'} sem categoria`}
+        sub={sub}
       />
       <Texto fraco>
-        Todo gasto e toda receita precisam de categoria para a análise funcionar.{ia.ligada ? ' A IA sugere; você confirma.' : ''}
+        O PragFy já classificou o que reconheceu. Sobrou o que só você sabe, como Pix para pessoas: classifique uma vez e as iguais vão
+        junto.{ia.ligada ? ' A IA sugere; você confirma.' : ''}
       </Texto>
       {aviso ? <Aviso tipo="info">{aviso}</Aviso> : null}
       {total === 0 ? <Aviso tipo="info">Pronto! Tudo classificado.</Aviso> : null}
-      {pendentes.data?.map((t) => (
+      {grupos.map((g) => (
         <ItemPendente
-          key={t.id}
-          transacao={t}
+          key={g.chave}
+          grupo={g}
           catalogo={catalogo.data!}
           mostrarSugestao={ia.ligada}
-          aoClassificar={async (outras) => {
-            setAviso(outras > 0 ? `Classificada, e mais ${outras} com a mesma descrição.` : 'Classificada.');
+          aoClassificar={async (quantas) => {
+            setAviso(quantas > 1 ? `${quantas} transações classificadas.` : 'Classificada.');
             await recarregarDadosBancarios(qc);
           }}
         />
@@ -61,23 +87,28 @@ export default function Classificar() {
 }
 
 function ItemPendente({
-  transacao: t,
+  grupo,
   catalogo,
   mostrarSugestao,
   aoClassificar,
 }: {
-  transacao: Transacao;
+  grupo: Grupo;
   catalogo: NonNullable<ReturnType<typeof useCategorias>['data']>;
   /** Com a IA desligada, a sugestão que ela já tinha feito não aparece. */
   mostrarSugestao: boolean;
-  aoClassificar: (outras: number) => Promise<void>;
+  /** Recebe quantas transações foram classificadas. */
+  aoClassificar: (quantas: number) => Promise<void>;
 }) {
+  const t = grupo.transacoes[0];
+  const quantas = grupo.transacoes.length;
+  const total = grupo.transacoes.reduce((soma, x) => soma + Number(x.valor), 0);
   const cores = useCores();
   const [aberto, setAberto] = useState(false);
   const [lembrar, setLembrar] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const entrada = t.direcao === 'Entrada';
-  const sugestao = mostrarSugestao ? t.sugestaoCategoriaId : null;
+  const sugestao = mostrarSugestao ? (grupo.transacoes.find((x) => x.sugestaoCategoriaId)?.sugestaoCategoriaId ?? null) : null;
+  const porque = grupo.transacoes.find((x) => x.sugestaoCategoriaId === sugestao)?.sugestaoPorque;
 
   // Entrada: receitas ou transferências. Saída: despesas (por grupo) ou transferências.
   const secoes: { titulo: string; categorias: CategoriaInfo[] }[] = entrada
@@ -88,17 +119,23 @@ function ItemPendente({
   const nomeDaCategoria = (id: string) =>
     [...catalogo.receitas, ...catalogo.transferencias, ...catalogo.grupos.flatMap((g) => g.categorias)].find((c) => c.id === id)?.nome ?? id;
 
+  // Com "lembrar", a API cria a regra e já aplica nas outras do grupo; sem, classifica uma por uma
   const escolher = async (categoriaId: string) => {
     setErro(null);
-    const { data, error, response } = await api.PUT('/api/transacoes/{id}/categoria', {
-      params: { path: { id: t.id } },
-      body: { categoriaId, lembrar },
-    });
-    if (!response.ok || !data) {
-      setErro(Object.values(errosDeValidacao(error)).flat()[0] ?? detalheDoProblema(error) ?? `Erro ${response.status}`);
-      return;
+    let classificadas = 0;
+    for (const x of lembrar ? [t] : grupo.transacoes) {
+      const { data, error, response } = await api.PUT('/api/transacoes/{id}/categoria', {
+        params: { path: { id: x.id } },
+        body: { categoriaId, lembrar },
+      });
+      if (!response.ok || !data) {
+        setErro(Object.values(errosDeValidacao(error)).flat()[0] ?? detalheDoProblema(error) ?? `Erro ${response.status}`);
+        if (classificadas > 0) await aoClassificar(classificadas);
+        return;
+      }
+      classificadas += 1 + Number(data.outrasClassificadas);
     }
-    await aoClassificar(Number(data.outrasClassificadas));
+    await aoClassificar(classificadas);
   };
 
   return (
@@ -107,11 +144,13 @@ function ItemPendente({
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
           <Text style={[fonte('700'), { color: cores.texto, fontSize: 14, letterSpacing: 0.6, flexShrink: 1, textTransform: 'uppercase' }]}>{t.descricao}</Text>
           <Text style={[fonte('700'), { color: entrada ? cores.verde : cores.texto, fontSize: 17 }]}>
-            {entrada ? '+' : '−'} {formatarReais(t.valor)}
+            {entrada ? '+' : '−'} {formatarReais(total)}
           </Text>
         </View>
         <Text style={[fonte(), { color: cores.apagado, fontSize: 13 }]}>
-          {diaPorExtenso(t.data)} · {t.conta} · {entrada ? 'entrada' : 'saída'}
+          {quantas > 1 ? `${quantas} ${entrada ? 'entradas' : 'saídas'} · a última em ${diaMes(t.data)}` : `${diaPorExtenso(t.data)} · ${entrada ? 'entrada' : 'saída'}`}
+          {' · '}
+          {t.conta}
           {t.categoriaAgregador ? ` · banco diz: ${t.categoriaAgregador}` : ''}
         </Text>
       </View>
@@ -120,7 +159,7 @@ function ItemPendente({
         <View style={{ flexDirection: 'row', gap: 10, backgroundColor: cores.violetaSuave, borderRadius: 14, padding: 12 }}>
           <Icone nome="sparkles" cor={cores.violetaTexto} tamanho={16} />
           <Text style={[fonte(), { flex: 1, color: cores.texto, fontSize: 14, lineHeight: 20 }]}>
-            Parece <Text style={fonte('700')}>{nomeDaCategoria(sugestao)}</Text>. {t.sugestaoPorque}
+            Parece <Text style={fonte('700')}>{nomeDaCategoria(sugestao)}</Text>. {porque}
           </Text>
         </View>
       ) : null}
@@ -134,7 +173,7 @@ function ItemPendente({
           ) : null}
           <View style={{ flex: 1 }}>
             <Botao
-              titulo={sugestao ? 'Escolher outra' : entrada ? 'O que é essa entrada?' : 'O que foi esse gasto?'}
+              titulo={sugestao ? 'Escolher outra' : entrada ? (quantas > 1 ? 'O que são essas entradas?' : 'O que é essa entrada?') : quantas > 1 ? 'O que foram esses gastos?' : 'O que foi esse gasto?'}
               tipo={sugestao ? 'secundario' : 'suave'}
               onPress={() => setAberto(true)}
             />
@@ -160,7 +199,9 @@ function ItemPendente({
           thumbColor="#fff"
           accessibilityLabel="Lembrar para as próximas com esta descrição"
         />
-        <Text style={[fonte(), { flex: 1, color: cores.apagado, fontSize: 13 }]}>Lembrar para as próximas com esta descrição</Text>
+        <Text style={[fonte(), { flex: 1, color: cores.apagado, fontSize: 13 }]}>
+          {quantas > 1 ? `Vale para as ${quantas}. ` : ''}Lembrar para as próximas com esta descrição
+        </Text>
       </View>
       {erro ? <Aviso>{erro}</Aviso> : null}
     </Cartao>

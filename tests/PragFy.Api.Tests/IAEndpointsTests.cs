@@ -93,7 +93,7 @@ public class IAEndpointsTests(PragFyApiFactory factory) : IClassFixture<PragFyAp
         Assert.Equal(0, (await r.Content.ReadFromJsonAsync<SugestoesResposta>(JsonTeste.Opcoes))!.Sugeridas);
 
         var pendentes = await client.GetFromJsonAsync<List<TransacaoResposta>>("/api/transacoes/pendentes", JsonTeste.Opcoes);
-        Assert.Equal(3, pendentes!.Count);
+        Assert.Equal(2, pendentes!.Count);
         Assert.All(pendentes, p =>
         {
             Assert.Null(p.CategoriaId);

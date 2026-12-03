@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using PragFy.Api.OpenFinance;
 using PragFy.Domain.OpenFinance;
+using PragFy.Infrastructure.Persistencia;
 
 namespace PragFy.Api.Tests;
 
@@ -33,7 +36,7 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         Assert.Equal("Banco Horizonte", sync.Conexao.Banco);
         Assert.Equal(2, sync.Conexao.Contas);
         Assert.Equal(8, sync.TransacoesNovas);
-        Assert.Equal(3, sync.Pendentes);       // 2 Pix de terceiros + 1 compra genérica
+        Assert.Equal(2, sync.Pendentes);       // só os 2 Pix de terceiros: a compra genérica vira "Outros gastos"
         Assert.Equal(3, sync.Dividas);         // crediário, cheque especial e cartão no rotativo
 
         var extrato = await ExtratoAsync(client);
@@ -43,7 +46,7 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         Assert.Equal("apostas", Categoria("Site de apostas"));
         Assert.Equal("delivery", Categoria("Lanche"));
         Assert.Equal("fatura-cartao", Categoria("Pagamento fatura"));
-        Assert.Null(Categoria("Compra deb"));
+        Assert.Equal("outros", Categoria("Compra deb"));
 
         // Pagamento da fatura não conta como gasto (as compras do cartão já contam)
         Assert.Equal(1850m + 250m + 250m, extrato.Entradas);
@@ -56,7 +59,7 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
 
         var avisos = await client.GetFromJsonAsync<List<NotificacaoResposta>>("/api/notificacoes", JsonTeste.Opcoes);
         var aviso = Assert.Single(avisos!);
-        Assert.Equal("3 transações para classificar", aviso.Titulo);
+        Assert.Equal("2 transações para classificar", aviso.Titulo);
         Assert.Equal("/classificar", aviso.Link);
     }
 
@@ -93,7 +96,33 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
 
         var extrato = await ExtratoAsync(client);
         Assert.All(extrato.Transacoes.Where(t => t.Descricao.StartsWith("Pix recebido J Silva")), t => Assert.Equal("bicos", t.CategoriaId));
-        Assert.Equal(1, extrato.Pendentes);
+        Assert.Equal(0, extrato.Pendentes);
+    }
+
+    [Fact]
+    public async Task Sincronizar_reclassifica_o_historico_fora_da_janela()
+    {
+        var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, "historico@pragfy.test");
+        var itemId = Guid.NewGuid().ToString();
+        var cenario = factory.OpenFinance.CenarioMaria(itemId, Dia);
+        var idAntiga = $"{itemId[..8]}-v1";
+        cenario.Transacoes[cenario.Contas[0].Id].Add(
+            new(idAntiga, Dia.AddDays(-90), "Aplicação RDB", "APLICACAO RDB", 500m, Direcao.Saida, "Investments", null, true));
+        var sync = (await (await client.PostAsJsonAsync("/api/conexoes", new { itemId })).Content.ReadFromJsonAsync<SincronizacaoResposta>(JsonTeste.Opcoes))!;
+
+        // Como se ela tivesse chegado numa versão antiga do PragFy, que não reconhecia a aplicação
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PragFyDbContext>();
+            await db.Transacoes.IgnoreQueryFilters().Where(t => t.IdExterno == idAntiga)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.CategoriaId, (string?)null).SetProperty(t => t.OrigemCategoria, (OrigemCategoria?)null));
+        }
+
+        // A segunda sincronização só busca os últimos dias no banco, mas reaplica as regras em tudo
+        var r = await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+        Assert.Equal(2, (await r.Content.ReadFromJsonAsync<SincronizacaoResposta>(JsonTeste.Opcoes))!.Pendentes);
+        var pendentes = await client.GetFromJsonAsync<List<TransacaoResposta>>("/api/transacoes/pendentes", JsonTeste.Opcoes);
+        Assert.All(pendentes!, p => Assert.StartsWith("Pix recebido J Silva", p.Descricao));
     }
 
     [Fact]

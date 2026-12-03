@@ -106,6 +106,15 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
                 faturasPorCartao[externa.Id] = await openFinance.ListarFaturasAsync(externa.Id, ct);
         }
 
+        // O histórico fora da janela também acompanha as regras: as do PragFy melhoram a cada versão
+        // e as do usuário crescem. Nunca mexe no que o usuário escolheu à mão.
+        var historico = await db.Transacoes.Where(t => t.OrigemCategoria != OrigemCategoria.Usuario).ToListAsync(ct);
+        foreach (var transacao in historico)
+        {
+            var (categoria, origem) = Categorizador.Categorizar(transacao, regras);
+            transacao.AplicarCategoriaAutomatica(categoria, origem);
+        }
+
         // Dívidas: empréstimos, cheque especial em uso e cartão no rotativo
         var encontradas = IdentificacaoDividas.DeEmprestimos(await openFinance.ListarEmprestimosAsync(conexao.ItemId, ct))
             .Concat(contasExternas.Select(IdentificacaoDividas.DeChequeEspecial).OfType<DividaEncontrada>())
