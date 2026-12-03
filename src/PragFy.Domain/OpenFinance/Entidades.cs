@@ -161,6 +161,14 @@ public sealed class Transacao : IDadoDoUsuario
         AtualizadaEm = agora;
     }
 
+    /// <summary>
+    /// Descrição para a tela: "Transferência para Fulano" no Pix entre pessoas e
+    /// "Compra no débito · LOJA" no lugar do "|" que o banco usa para separar.
+    /// </summary>
+    public string DescricaoParaExibir =>
+        TransferenciaEntrePessoas.Descrever(DescricaoOriginal ?? Descricao, Direcao)
+        ?? Descricao.Replace("|", " · ", StringComparison.Ordinal);
+
     /// <summary>Descrição normalizada, usada nas regras "lembrar para as próximas".</summary>
     public string ChaveDescricao { get; private set; } = null!;
 

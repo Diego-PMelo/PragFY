@@ -59,7 +59,9 @@ export function useCategorias() {
   consulta.data?.receitas.forEach((c) => indice.set(c.id, c));
   consulta.data?.grupos.forEach((g) => g.categorias.forEach((c) => indice.set(c.id, c)));
   consulta.data?.transferencias.forEach((c) => indice.set(c.id, c));
-  return { ...consulta, indice };
+  /** Categorias que não são gasto nem receita (fatura, entre contas, caixinha): ficam fora do Entrou/Saiu. */
+  const transferencias = new Set(consulta.data?.transferencias.map((c) => c.id));
+  return { ...consulta, indice, transferencias };
 }
 
 export function useConexoes() {

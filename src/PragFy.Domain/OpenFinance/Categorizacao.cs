@@ -117,8 +117,8 @@ public static class MapeamentoCategoriaAgregador
 
     /// <summary>
     /// Último recurso para o que o agregador reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware"...):
-    /// gasto vira "Outros gastos", que o usuário pode trocar. Pix para pessoas ("Transfers") continua pendente:
-    /// pode ser aluguel, presente, dívida... só o usuário sabe.
+    /// gasto vira "Outros gastos", que o usuário pode trocar. Transferência que não deu para reconhecer
+    /// ("Pagamento de pix", sem nome) continua pendente: só o usuário sabe o que foi.
     /// </summary>
     public static string? MapearGenerica(string? categoriaAgregador, Direcao direcao)
     {
@@ -195,8 +195,8 @@ public static class RegrasDescricao
 
 /// <summary>
 /// Toda transação passa por aqui, nesta ordem: regra do usuário → operação do banco pela descrição →
-/// categoria do agregador → estabelecimento pela descrição → compra genérica do agregador → pendente.
-/// O objetivo é deixar para o usuário só o que ninguém além dele sabe (Pix para pessoas, por exemplo).
+/// categoria do agregador → transferência entre pessoas → estabelecimento pela descrição →
+/// compra genérica do agregador → pendente. O objetivo é deixar para o usuário só o que ninguém além dele sabe.
 /// </summary>
 public static class Categorizador
 {
@@ -207,15 +207,16 @@ public static class Categorizador
         if (regrasDoUsuario.TryGetValue((t.ChaveDescricao, t.Direcao), out var daRegra))
             return (daRegra, OrigemCategoria.Regra);
 
-        // 2 a 5. Regras automáticas, da mais confiável para a mais genérica
+        // 2 a 6. Regras automáticas, da mais confiável para a mais genérica
         var automatica = Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
                          ?? Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao))
+                         ?? Combina(TransferenciaEntrePessoas.Categoria(t.DescricaoOriginal ?? t.Descricao, t.Direcao))
                          ?? Combina(RegrasDescricao.Estabelecimento(t.ChaveDescricao, t.Direcao))
                          ?? Combina(MapeamentoCategoriaAgregador.MapearGenerica(t.CategoriaAgregador, t.Direcao));
         if (automatica is not null)
             return (automatica, OrigemCategoria.Agregador);
 
-        // 6. Pendente: o usuário classifica em "A classificar"
+        // 7. Pendente: o usuário classifica em "A classificar"
         return (null, null);
 
         string? Combina(string? categoriaId) => categoriaId is not null && CategoriaCombina(categoriaId, t.Direcao) ? categoriaId : null;

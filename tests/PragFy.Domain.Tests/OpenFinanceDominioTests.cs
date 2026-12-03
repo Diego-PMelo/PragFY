@@ -84,14 +84,63 @@ public class CategorizacaoTests
         Assert.Equal((esperado, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
     }
 
-    // Só o usuário sabe o que é um Pix para uma pessoa: aluguel, presente, bico, dívida...
+    // Pix e transferências entre pessoas: o nome vem na descrição e não tem cara de empresa
     [Theory]
-    [InlineData("Transferência enviada pelo Pix - IRIS JORGE PINHEIRO", Direcao.Saida, "Transfers")]
-    [InlineData("Transferência recebida - ALCENI ANTONIO DE MELO", Direcao.Entrada, "Transfers")]
+    [InlineData("Transferência enviada pelo Pix|Clara Ribeiro Nunes", Direcao.Saida, "Transfers", CatalogoCategorias.ParaPessoas)]
+    [InlineData("Transferência enviada pelo Pix - CLARA RIBEIRO NUNES", Direcao.Saida, "Transfers", CatalogoCategorias.ParaPessoas)]
+    [InlineData("Transferência Recebida|JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transfers", CatalogoCategorias.DePessoas)]
+    [InlineData("Transferência Recebida|12 345 678 JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transfers", CatalogoCategorias.DePessoas)]   // MEI
+    [InlineData("PIX RECEBIDO MARIA A SOUZA 21/11", Direcao.Entrada, null, CatalogoCategorias.DePessoas)]
+    [InlineData("PIX ENVIADO JOAO DA SILVA", Direcao.Saida, "Transfer - PIX", CatalogoCategorias.ParaPessoas)]
+    public void Reconhece_transferencia_entre_pessoas(string descricao, Direcao direcao, string? categoriaAgregador, string esperado)
+    {
+        var t = Transacao(descricao, direcao, categoriaAgregador);
+        Assert.Equal((esperado, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
+    }
+
+    // Empresa no Pix não é pessoa: vai para a categoria da empresa ou para "Outros gastos"
+    [Theory]
+    [InlineData("Transferência enviada pelo Pix|PAGBRASIL INSTITUICAO DE PAGAMENTO LTDA")]
+    [InlineData("Transferência enviada pelo Pix|DLOCAL BRASIL INSTITUICAO DE PAGAMENTO S A")]
+    [InlineData("Transferência enviada pelo Pix|EUGENIO RAULINO KOERICH SA COMERCIO E INDUSTRIA")]
+    [InlineData("Transferência enviada pelo Pix|PIX Marketplace")]
+    [InlineData("Transferência enviada pelo Pix|OPERADOR NACIONAL DO REGISTRO CIVIL DE PESSOAS NATURAIS")]
+    [InlineData("Transferência enviada|NERES NEGOCIOS DIGITAIS LTDA")]
+    [InlineData("Compra no débito|ROSANA TEIXEIRA")]          // compra no débito é loja, mesmo com nome de gente
+    [InlineData("Transferência Recebida|Fulano de Tal")]          // sentido trocado: "recebida" numa saída
+    [InlineData("Transferência enviada pelo Pix|ANA")]            // um nome só não basta
+    public void Empresa_e_compra_nao_viram_transferencia_entre_pessoas(string descricao)
+    {
+        Assert.Null(TransferenciaEntrePessoas.NomeDaPessoa(descricao, Direcao.Saida));
+    }
+
+    [Theory]
+    [InlineData("Transferência enviada pelo Pix|PEDRO HENRIQUE DA COSTA", Direcao.Saida, "Transferência para Pedro Henrique da Costa")]
+    [InlineData("Transferência enviada pelo Pix|Pedro Henrique Da Costa", Direcao.Saida, "Transferência para Pedro Henrique da Costa")]
+    [InlineData("Transferência enviada pelo Pix|Maria Luísa Fontes", Direcao.Saida, "Transferência para Maria Luísa Fontes")]
+    [InlineData("Transferência Recebida|12345678 JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transferência de Jose Carlos de Almeida")]
+    [InlineData("Compra no débito|TERRACO", Direcao.Saida, "Compra no débito · TERRACO")]
+    [InlineData("Aplicação RDB", Direcao.Saida, "Aplicação RDB")]
+    public void Descricao_para_exibir_mostra_a_pessoa(string descricao, Direcao direcao, string esperado)
+    {
+        Assert.Equal(esperado, Transacao(descricao, direcao, null).DescricaoParaExibir);
+    }
+
+    [Fact]
+    public void Regra_do_usuario_vence_a_transferencia_entre_pessoas()
+    {
+        // O Pix para a mesma pessoa todo mês pode ser o aluguel: o usuário ensina uma vez e vale para as próximas
+        var t = Transacao("Transferência enviada pelo Pix|Clara Ribeiro Nunes", Direcao.Saida, "Transfers");
+        var regras = new Dictionary<(string, Direcao), string> { [(t.ChaveDescricao, Direcao.Saida)] = "moradia" };
+        Assert.Equal(("moradia", OrigemCategoria.Regra), Categorizador.Categorizar(t, regras));
+    }
+
+    // Transferência sem nome: só o usuário sabe o que foi
+    [Theory]
     [InlineData("Pagamento de Pix", Direcao.Saida, "Transfer - PIX")]
     [InlineData("Crédito em conta", Direcao.Entrada, "Transfer - PIX")]
     [InlineData("RPGTOKENIA", Direcao.Entrada, "Services")]       // entrada de serviço pode ser bico
-    public void Pix_para_pessoas_continua_pendente(string descricao, Direcao direcao, string categoriaAgregador)
+    public void Transferencia_sem_nome_continua_pendente(string descricao, Direcao direcao, string categoriaAgregador)
     {
         var t = Transacao(descricao, direcao, categoriaAgregador);
         Assert.Equal((null, null), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));

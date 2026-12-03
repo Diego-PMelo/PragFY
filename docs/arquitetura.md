@@ -234,14 +234,15 @@ Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses núm
 
 Toda transação passa pelas etapas abaixo, em ordem, até ter uma categoria (`Categorizador`, no domínio):
 
-O objetivo é classificar sozinho tudo o que dá e deixar para o usuário só o que ninguém além dele sabe, como um Pix para uma pessoa (pode ser aluguel, presente, bico ou dívida).
+O objetivo é classificar sozinho tudo o que dá e deixar para o usuário só o que ninguém além dele sabe, como um Pix sem o nome de quem recebeu.
 
 1. **Regras do usuário**, criadas com "lembrar para as próximas". Vêm primeiro porque o usuário sabe mais que o banco. A chave é a descrição normalizada (sem números, acentos e caixa): "PIX RECEBIDO J SILVA 21/11" e "Pix recebido J Silva 05/12" casam com a mesma regra.
 2. **Operações do banco, pela descrição** (`RegrasDescricao.Operacao`). Exemplos: "Pagamento de fatura", "Aplicação RDB" e "Resgate RDB", "IOF de compra internacional", "Reembolso recebido pelo Pix", "Valor adicionado na conta por cartão de crédito" (Pix no crédito). Vêm antes da Pluggy, que costuma classificar essas operações como "Transfers".
 3. **Categoria da Pluggy** (`MapeamentoCategoriaAgregador.Mapear`), pelo nome, com plural tolerado ("Investments" casa com "investment"). Inclui "Same person transfer", "Transfer - Internal", "Tax on financial operations", "Airport and airlines" e "Healthcare".
-4. **Estabelecimentos conhecidos, pela descrição** (`RegrasDescricao.Estabelecimento`), só para gastos: iFood, bares e restaurantes, farmácias e óticas, Uber, LATAM, cinemas, Netflix, Crunchyroll, Mercado Livre, Shopee...
-5. **Compra genérica da Pluggy** (`MapearGenerica`). Um gasto que a Pluggy reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware") vira "Outros gastos", e o usuário troca se quiser. Uma entrada "Shopping" vira "Outras entradas" (estorno). O que a Pluggy chama de transferência ou Pix continua pendente.
-6. **Sobrou sem categoria:**
+4. **Transferência entre pessoas, pela descrição** (`TransferenciaEntrePessoas`). "Transferência enviada pelo Pix|Fulano de Tal" vira "Transferências para pessoas" (gasto) e "Transferência Recebida|Fulano de Tal" vira "Transferências de pessoas" (receita). Vale também para o formato de outros bancos ("PIX RECEBIDO FULANO DE TAL 21/11"). O nome só conta como pessoa com duas palavras ou mais e sem nenhuma palavra de empresa (LTDA, S.A., "Pagamentos", "Brasil", "Marketplace"...). Os números do MEI no começo do nome são ignorados. Na tela, a descrição aparece como "Transferência para Fulano de Tal". Se o Pix para a mesma pessoa for, por exemplo, o aluguel, o usuário troca a categoria com "lembrar", e a regra dele vale mais.
+5. **Estabelecimentos conhecidos, pela descrição** (`RegrasDescricao.Estabelecimento`), só para gastos: iFood, bares e restaurantes, farmácias e óticas, Uber, LATAM, cinemas, Netflix, Crunchyroll, Mercado Livre, Shopee...
+6. **Compra genérica da Pluggy** (`MapearGenerica`). Um gasto que a Pluggy reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware") vira "Outros gastos", e o usuário troca se quiser. Uma entrada "Shopping" vira "Outras entradas" (estorno). O que a Pluggy chama de transferência ou Pix e não foi reconhecido como pessoa ("Pagamento de pix", "Crédito em conta") continua pendente.
+7. **Sobrou sem categoria:**
    - a transação fica pendente (`categoria_id` nulo) e aparece em "A classificar", **agrupada pela descrição**: um cartão por pessoa ou estabelecimento, com a quantidade e o total. Uma escolha com "lembrar" cria a regra e classifica o grupo todo;
    - o usuário recebe um aviso, por exemplo: "3 transações para classificar", no app e por push;
    - com a IA ligada, ela sugere a categoria e o porquê (depois de cada sincronização e ao abrir "A classificar"); o usuário confirma com "Sim, é X" ou escolhe outra.
@@ -250,7 +251,7 @@ Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa 
 
 **O histórico acompanha as regras.** Cada sincronização busca no banco só a janela recente (12 meses na primeira, 10 dias nas seguintes), mas reaplica as regras em todas as transações do usuário que não foram escolhidas à mão. Assim, uma versão nova das regras ou uma regra nova do usuário corrige também os meses antigos.
 
-**Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e aplicação ou resgate têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes.
+**Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e "Investimentos e caixinhas" (aplicação e resgate, como a caixinha do Nubank, que chega como "Aplicação RDB") têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes, e guardar dinheiro pareceria gasto. No extrato, essas transações aparecem em cinza, sem sinal, com "não conta como gasto", e os filtros Entradas e Saídas não as mostram.
 
 Ao classificar, a categoria precisa combinar com o sentido: entrada só pode ser receita ou transferência, e saída só pode ser despesa ou transferência. A escolha do usuário nunca é sobrescrita por uma nova sincronização, nem pela reaplicação no histórico.
 

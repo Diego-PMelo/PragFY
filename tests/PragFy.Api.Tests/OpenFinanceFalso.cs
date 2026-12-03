@@ -55,8 +55,8 @@ internal sealed class OpenFinanceFalso : IOpenFinanceProvider
         cenario.Transacoes[corrente.Id] =
         [
             T("t1", "Salário novembro", 1850m, Direcao.Entrada, "Salary"),
-            T("t2", "Pix recebido J Silva 14/11", 250m, Direcao.Entrada, "Transfers"),
-            T("t3", "Pix recebido J Silva 02/11", 250m, Direcao.Entrada, "Transfers"),
+            T("t2", "Depósito J Silva 14/11", 250m, Direcao.Entrada, "Transfers"),
+            T("t3", "Depósito J Silva 02/11", 250m, Direcao.Entrada, "Transfers"),
             T("t4", "Atacarejo", 260m, Direcao.Saida, "Groceries"),
             T("t5", "Site de apostas", 80m, Direcao.Saida, "Gambling"),
             T("t6", "Pagamento fatura cartão", 900m, Direcao.Saida, "Credit card payment"),

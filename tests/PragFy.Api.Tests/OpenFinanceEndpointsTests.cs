@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PragFy.Api.OpenFinance;
+using PragFy.Domain.Categorias;
 using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.Persistencia;
 
@@ -81,7 +82,7 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
     {
         var (client, sync, itemId) = await MariaConectadaAsync("lembrar@pragfy.test");
         var pendentes = await client.GetFromJsonAsync<List<TransacaoResposta>>("/api/transacoes/pendentes", JsonTeste.Opcoes);
-        var pix = pendentes!.First(t => t.Descricao.StartsWith("Pix recebido J Silva"));
+        var pix = pendentes!.First(t => t.Descricao.StartsWith("Depósito J Silva"));
 
         var r = await client.PutAsJsonAsync($"/api/transacoes/{pix.Id}/categoria", new { categoriaId = "bicos", lembrar = true });
         var classificacao = await r.Content.ReadFromJsonAsync<ClassificacaoResposta>(JsonTeste.Opcoes);
@@ -91,11 +92,11 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         // Um Pix novo do J Silva já chega classificado pela regra
         var corrente = factory.OpenFinance.Itens[itemId].Contas[0].Id;
         factory.OpenFinance.Itens[itemId].Transacoes[corrente].Add(
-            new($"{itemId[..8]}-t9", Dia, "Pix recebido J Silva 28/11", "PIX RECEBIDO J SILVA 28/11", 150m, Direcao.Entrada, "Transfers", null, true));
+            new($"{itemId[..8]}-t9", Dia, "Depósito J Silva 28/11", "DEPOSITO J SILVA 28/11", 150m, Direcao.Entrada, "Transfers", null, true));
         await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
 
         var extrato = await ExtratoAsync(client);
-        Assert.All(extrato.Transacoes.Where(t => t.Descricao.StartsWith("Pix recebido J Silva")), t => Assert.Equal("bicos", t.CategoriaId));
+        Assert.All(extrato.Transacoes.Where(t => t.Descricao.StartsWith("Depósito J Silva")), t => Assert.Equal("bicos", t.CategoriaId));
         Assert.Equal(0, extrato.Pendentes);
     }
 
@@ -122,7 +123,21 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         var r = await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
         Assert.Equal(2, (await r.Content.ReadFromJsonAsync<SincronizacaoResposta>(JsonTeste.Opcoes))!.Pendentes);
         var pendentes = await client.GetFromJsonAsync<List<TransacaoResposta>>("/api/transacoes/pendentes", JsonTeste.Opcoes);
-        Assert.All(pendentes!, p => Assert.StartsWith("Pix recebido J Silva", p.Descricao));
+        Assert.All(pendentes!, p => Assert.StartsWith("Depósito J Silva", p.Descricao));
+    }
+
+    [Fact]
+    public async Task Pix_para_pessoa_ja_chega_classificado_com_o_nome_dela()
+    {
+        var (client, sync, itemId) = await MariaConectadaAsync("pix-pessoa@pragfy.test");
+        var corrente = factory.OpenFinance.Itens[itemId].Contas[0].Id;
+        factory.OpenFinance.Itens[itemId].Transacoes[corrente].Add(
+            new($"{itemId[..8]}-p1", Dia, "Transferência enviada pelo Pix|ANA PAULA DE SOUZA", null, 80m, Direcao.Saida, "Transfers", null, true));
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+
+        var pix = (await ExtratoAsync(client)).Transacoes.Single(t => t.Descricao.Contains("Ana Paula"));
+        Assert.Equal("Transferência para Ana Paula de Souza", pix.Descricao);
+        Assert.Equal(CatalogoCategorias.ParaPessoas, pix.CategoriaId);
     }
 
     [Fact]

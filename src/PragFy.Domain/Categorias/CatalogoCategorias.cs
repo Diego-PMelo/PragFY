@@ -29,7 +29,8 @@ public static class CatalogoCategorias
         R("vendas",      "Vendas",                "#0891b2", "bi-basket", 3),
         R("beneficios",  "Benefícios do governo", "#16a34a", "bi-bank2", 4),
         R("rendimentos", "Rendimentos",           "#3355ff", "bi-graph-up", 5),
-        R("outrasrec",   "Outras entradas",       "#64748b", "bi-plus-circle", 6),
+        R(DePessoas,     "Transferências de pessoas", "#0d9488", "bi-people", 6),
+        R("outrasrec",   "Outras entradas",       "#64748b", "bi-plus-circle", 7),
 
         // Despesas
         D("moradia",     "Moradia",             Essencial,     "#e55353", "bi-house", 10),
@@ -44,7 +45,8 @@ public static class CatalogoCategorias
         D("assinaturas", "Assinaturas",         Ajustavel,     "#a78bfa", "bi-play-btn", 22),
         D("lazer",       "Lazer",               Ajustavel,     "#65a30d", "bi-controller", 23),
         D("vestuario",   "Vestuário",           Ajustavel,     "#c084fc", "bi-bag-heart", 24),
-        D("outros",      "Outros gastos",       Ajustavel,     "#94a3b8", "bi-three-dots", 25),
+        D(ParaPessoas,   "Transferências para pessoas", Ajustavel, "#0d9488", "bi-people", 26),
+        D("outros",      "Outros gastos",       Ajustavel,     "#94a3b8", "bi-three-dots", 27),
         D("juros",       "Juros e encargos",    CustoDinheiro, "#ef4444", "bi-percent", 30),
         D("tarifas",     "Tarifas bancárias",   CustoDinheiro, "#f87171", "bi-bank", 31),
         D("apostas",     "Apostas",             Risco,         "#be185d", "bi-dice-5", 40),
@@ -53,12 +55,15 @@ public static class CatalogoCategorias
         // Transferências: não são receita nem despesa
         T(EntreContas,    "Entre suas contas",          "#64748b", "bi-arrow-left-right", 60),
         T(FaturaCartao,   "Pagamento da fatura",        "#64748b", "bi-credit-card-2-back", 61),
-        T(Investimentos,  "Aplicações e resgates",      "#64748b", "bi-safe", 62),
+        // Caixinha e aplicação continuam sendo dinheiro do usuário: guardar não é gastar
+        T(Investimentos,  "Investimentos e caixinhas",  "#64748b", "bi-safe", 62),
     ];
 
     public const string EntreContas = "entre-contas";
     public const string FaturaCartao = "fatura-cartao";
     public const string Investimentos = "investimentos";
+    public const string ParaPessoas = "para-pessoas";
+    public const string DePessoas = "de-pessoas";
 
     public static Categoria? Obter(string id) => Categorias.FirstOrDefault(c => c.Id == id);
 

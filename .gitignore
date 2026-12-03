@@ -33,3 +33,6 @@ apps/mobile/google-services.json
 *.log
 Thumbs.db
 .DS_Store
+
+# Backups do banco da Pessoal (dados reais)
+deploy/pessoal/backups/

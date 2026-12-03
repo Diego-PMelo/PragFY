@@ -306,11 +306,20 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         },
                         new
                         {
+                            Id = "de-pessoas",
+                            Cor = "#0d9488",
+                            Icone = "bi-people",
+                            Nome = "Transferências de pessoas",
+                            Ordem = 6,
+                            Tipo = "Receita"
+                        },
+                        new
+                        {
                             Id = "outrasrec",
                             Cor = "#64748b",
                             Icone = "bi-plus-circle",
                             Nome = "Outras entradas",
-                            Ordem = 6,
+                            Ordem = 7,
                             Tipo = "Receita"
                         },
                         new
@@ -435,12 +444,22 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         },
                         new
                         {
+                            Id = "para-pessoas",
+                            Cor = "#0d9488",
+                            GrupoId = "ajustavel",
+                            Icone = "bi-people",
+                            Nome = "Transferências para pessoas",
+                            Ordem = 26,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
                             Id = "outros",
                             Cor = "#94a3b8",
                             GrupoId = "ajustavel",
                             Icone = "bi-three-dots",
                             Nome = "Outros gastos",
-                            Ordem = 25,
+                            Ordem = 27,
                             Tipo = "Despesa"
                         },
                         new
@@ -506,7 +525,7 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Id = "investimentos",
                             Cor = "#64748b",
                             Icone = "bi-safe",
-                            Nome = "Aplicações e resgates",
+                            Nome = "Investimentos e caixinhas",
                             Ordem = 62,
                             Tipo = "Transferencia"
                         });

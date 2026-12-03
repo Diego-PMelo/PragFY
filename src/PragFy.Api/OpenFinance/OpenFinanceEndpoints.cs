@@ -284,6 +284,6 @@ public static class OpenFinanceEndpoints
         c.AutorizacaoVencendo(agora), c.ErroSincronizacao, contas);
 
     private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas) => new(
-        t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.Descricao, t.Valor, t.Direcao,
+        t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.DescricaoParaExibir, t.Valor, t.Direcao,
         t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao);
 }
