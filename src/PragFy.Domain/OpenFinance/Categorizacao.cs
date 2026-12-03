@@ -81,7 +81,8 @@ public static class MapeamentoCategoriaAgregador
         new(["interests charged", "interest charged", "juros", "late payment"], null, "juros"),
         new(["bank fees", "tarifa", "account fees", "fees", "tax on financial operations", "iof"], null, "tarifas"),
         new(["gambling", "betting", "aposta", "lottery", "loteria"], null, "apostas"),
-        new(["loan", "emprestimo", "financing", "financiamento"], null, "parcelas"),
+        // Crédito com categoria de empréstimo é o dinheiro do empréstimo entrando; débito é a parcela
+        new(["loan", "emprestimo", "financing", "financiamento"], CatalogoCategorias.EmprestimoRecebido, "parcelas"),
 
         // Essencial
         new(["rent", "aluguel", "housing", "moradia", "condominium", "condominio"], null, "moradia"),
@@ -152,6 +153,8 @@ public static class RegrasDescricao
         // Pix no crédito: o cartão põe o valor na conta para o Pix sair
         new(["valor adicionado na conta por cartao de credito", "transferencia entre contas", "entre contas", "mesma titularidade"],
             CatalogoCategorias.EntreContas, CatalogoCategorias.EntreContas),
+        new(["emprestimo recebido", "credito de emprestimo", "liberacao de emprestimo", "emprestimo contratado", "valor do emprestimo",
+             "credito pessoal liberado"], CatalogoCategorias.EmprestimoRecebido, null),
         new(["iof", "tarifa", "tarifas", "anuidade", "cesta de servicos", "taxa de manutencao"], null, "tarifas"),
         new(["juros", "encargos", "multa por atraso"], null, "juros"),
         new(["reembolso", "estorno", "devolucao", "cashback", "restituicao", "receita federal"], "outrasrec", null),

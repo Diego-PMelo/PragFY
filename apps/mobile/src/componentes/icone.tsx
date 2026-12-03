@@ -22,6 +22,7 @@ const DAS_CATEGORIAS: Record<string, NomeIcone> = {
   'bi-bank2': 'business-outline',
   'bi-basket': 'basket-outline',
   'bi-briefcase': 'briefcase-outline',
+  'bi-cash-coin': 'cash-outline',
   'bi-bus-front': 'bus-outline',
   'bi-car-front': 'car-outline',
   'bi-cart': 'cart-outline',

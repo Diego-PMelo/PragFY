@@ -78,6 +78,9 @@ public class CategorizacaoTests
     [InlineData("Transferência enviada pelo Pix - PAGSEGURO TECNOLOGIA LTDA", Direcao.Saida, "Services", "outros")]   // compra genérica
     [InlineData("Pagamento efetuado EUGENIO RAULINO KOERICH S A", Direcao.Saida, "Houseware", "outros")]
     [InlineData("Crédito de Amazon Music", Direcao.Entrada, "Online shopping", "outrasrec")]
+    [InlineData("Parcela Paga | Emprestimo 10 Mil", Direcao.Saida, "Loans and financing", "parcelas")]
+    [InlineData("Crédito em conta", Direcao.Entrada, "Loans and financing", CatalogoCategorias.EmprestimoRecebido)]   // o dinheiro do empréstimo
+    [InlineData("Liberação de empréstimo pessoal", Direcao.Entrada, "Transfers", CatalogoCategorias.EmprestimoRecebido)]
     public void Classifica_pela_descricao_o_que_o_agregador_nao_resolve(string descricao, Direcao direcao, string categoriaAgregador, string esperado)
     {
         var t = Transacao(descricao, direcao, categoriaAgregador);
@@ -267,6 +270,21 @@ public class ResumoMensalTests
         Assert.Equal(1700m, resumo.Resultado);
         Assert.Equal(1, resumo.Pendentes);
         Assert.Equal(["mercado", "apostas"], resumo.SaidasPorCategoria.Select(c => c.CategoriaId));
+    }
+
+    [Fact]
+    public void Emprestimo_recebido_nao_e_renda_e_a_parcela_paga_e_saida()
+    {
+        var t = CategorizacaoTests.Transacao;
+        var resumo = CalculoResumoMensal.Calcular(
+        [
+            t("Salário", Direcao.Entrada, null, 4000m, "salario"),
+            t("Crédito em conta", Direcao.Entrada, null, 30000m, CatalogoCategorias.EmprestimoRecebido),
+            t("Parcela Paga | Credito Pessoal", Direcao.Saida, null, 1076.12m, "parcelas"),
+        ]);
+
+        Assert.Equal(4000m, resumo.Entradas);
+        Assert.Equal(1076.12m, resumo.Saidas);
     }
 
     [Fact]
