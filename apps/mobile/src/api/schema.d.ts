@@ -586,6 +586,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/conexoes/sincronizar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sincroniza todas as conexões (o app chama ao abrir); pula as sincronizadas há menos de 5 minutos */
+        post: operations["SincronizarTodas"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/conexoes/{id}/sincronizar": {
         parameters: {
             query?: never;
@@ -1656,6 +1673,12 @@ export interface components {
             /** Format: date */
             referenciaFim: null | string;
         };
+        SincronizacaoGeralResposta: {
+            /** Format: int32 */
+            sincronizadas: number | string;
+            /** Format: int32 */
+            transacoesNovas: number | string;
+        };
         SincronizacaoResposta: {
             conexao: components["schemas"]["ConexaoResposta"];
             /** Format: int32 */
@@ -2105,6 +2128,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SincronizarTodas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SincronizacaoGeralResposta"];
                 };
             };
         };

@@ -192,6 +192,8 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 **Limites do Meu Pluggy:**
 - **Atualização:** o Meu Pluggy sincroniza com os bancos **a cada 24 horas**, e a atualização não pode ser forçada pela API. Os dados do PragFy têm, portanto, até um dia de atraso.
+  - Para não somar mais atraso, o app chama `POST /api/conexoes/sincronizar` ao abrir e ao voltar para a frente. A API busca no Meu Pluggy as conexões que não foram sincronizadas nos últimos 5 minutos.
+  - O job das 7h continua, para quem não abre o app.
 - **Conexões:** até **5 bancos**.
 - **Autorização:** dura **1 ano**. Depois, o item passa para `LOGIN_ERROR` (`USER_AUTHORIZATION_EXPIRED`), e é preciso refazer o passo 3. O `itemId` pode mudar, e o PragFy avisa antes de vencer e pede o novo `itemId`.
 - **Dados:** sempre reais. Para testes e desenvolvimento sem dados reais, existe o conector **Sandbox** da Pluggy. Os testes automatizados não chamam a Pluggy: simulam as respostas.
@@ -418,7 +420,7 @@ dotnet test                                  # testes
    - onboarding e diagnóstico (formulário e texto livre).
    
    As estimativas de renda, custo de vida e reserva dão lugar aos dados do Open Finance no Marco 3.
-3. **Open Finance:** cliente da Pluggy com as credenciais do Meu Pluggy → cadastro dos `itemId` → sincronização (no cadastro, pelo botão e todo dia às 7h no Hangfire) → contas, transações, dívidas → categorização → "A classificar" com aviso no app.
+3. **Open Finance:** cliente da Pluggy com as credenciais do Meu Pluggy → cadastro dos `itemId` → sincronização (no cadastro, pelo botão e todo dia às 7h no Hangfire e ao abrir o app) → contas, transações, dívidas → categorização → "A classificar" com aviso no app.
    - **Falta confirmar com dados reais:**
      - quais produtos o Meu Pluggy entrega (faturas, empréstimos);
      - os nomes das categorias da Pluggy no mapeamento;

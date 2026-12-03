@@ -4,6 +4,7 @@ import { View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { usePendentes } from '@/api/consultas';
+import { useSincronizarAoAbrir } from '@/api/sincronizacao';
 import { Icone, type NomeIcone } from '@/componentes/icone';
 import { usePush } from '@/notificacoes/push';
 import { useSessao } from '@/sessao/sessao';
@@ -18,6 +19,8 @@ export default function LayoutAbas() {
   const margens = useSafeAreaInsets();
   // Registra o celular para o push enquanto houver login (o usuário pode desligar na aba Conta)
   usePush();
+  // Busca o que o banco tem de novo ao abrir o app e ao voltar para ele
+  useSincronizarAoAbrir();
 
   if (carregada && !tokens) return <Redirect href="/" />;
 

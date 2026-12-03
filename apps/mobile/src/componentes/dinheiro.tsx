@@ -5,10 +5,11 @@
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import type { Extrato, TotalPorDestino } from '@/api/client';
 import { useCategorias, usePatrimonio } from '@/api/consultas';
+import { useSincronizando } from '@/api/sincronizacao';
 import { Icone, type NomeIcone } from '@/componentes/icone';
 import { Cartao } from '@/componentes/ui';
 import { DESTINOS, useCores, type IdDestino } from '@/tema/cores';
@@ -246,13 +247,20 @@ export function MesNormal({ destinos, renda }: { destinos: TotalPorDestino[]; re
 export function SaldoNaConta() {
   const c = useCores();
   const p = usePatrimonio().data;
+  const sincronizando = useSincronizando((s) => s.ativo);
   if (!p) return null;
   const investido = Number(p.guardado) + Number(p.investido);
   return (
     <Cartao>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <Icone nome="wallet-outline" cor={c.apagado} tamanho={15} />
-        <Text style={[fonte('500'), { color: c.apagado, fontSize: 13.5 }]}>Saldo na conta</Text>
+        <Text style={[fonte('500'), { flex: 1, color: c.apagado, fontSize: 13.5 }]}>Saldo na conta</Text>
+        {sincronizando ? (
+          <>
+            <ActivityIndicator size="small" color={c.apagado} />
+            <Text style={[fonte(), { color: c.apagado, fontSize: 12 }]}>Atualizando com o banco…</Text>
+          </>
+        ) : null}
       </View>
       <Text style={[fonte('800'), { color: Number(p.naConta) < 0 ? c.vermelho : c.texto, fontSize: 32, letterSpacing: -0.6 }]} numberOfLines={1} adjustsFontSizeToFit>
         {formatarReais(p.naConta)}

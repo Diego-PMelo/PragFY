@@ -24,6 +24,11 @@ public sealed record CadastrarConexaoRequisicao(string ItemId);
 
 public sealed record SincronizacaoResposta(ConexaoResposta Conexao, int TransacoesNovas, int Pendentes, int Dividas);
 
+/// <summary>Resultado de sincronizar todas as conexões ao abrir o app.</summary>
+/// <param name="Sincronizadas">Conexões que foram ao banco agora (as sincronizadas há pouco ficam de fora).</param>
+/// <param name="TransacoesNovas">Transações novas em todas elas.</param>
+public sealed record SincronizacaoGeralResposta(int Sincronizadas, int TransacoesNovas);
+
 public sealed record InvestimentoResposta(Guid Id, string Banco, string Nome, string Tipo, string? Subtipo, decimal Saldo, DateTimeOffset AtualizadoEm);
 
 public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoConta Tipo, string Nome, string? Numero, decimal Saldo, decimal? LimiteCredito);
@@ -88,6 +93,8 @@ public static class OpenFinanceEndpoints
         conexoes.MapGet("/", ListarConexoesAsync).WithName("ListarConexoes").WithSummary("Bancos conectados");
         conexoes.MapPost("/", CadastrarConexaoAsync).WithName("CadastrarConexao")
             .WithSummary("Cadastra um item do Meu Pluggy pelo itemId e já sincroniza (edição Pessoal)");
+        conexoes.MapPost("/sincronizar", SincronizarTodasAsync).WithName("SincronizarTodas")
+            .WithSummary("Sincroniza todas as conexões (o app chama ao abrir); pula as sincronizadas há menos de 5 minutos");
         conexoes.MapPost("/{id:guid}/sincronizar", SincronizarAsync).WithName("SincronizarConexao").WithSummary("Sincroniza agora");
         conexoes.MapDelete("/{id:guid}", RemoverConexaoAsync).WithName("RemoverConexao")
             .WithSummary("Remove a conexão e os dados que vieram dela");
@@ -188,6 +195,30 @@ public static class OpenFinanceEndpoints
         {
             return Indisponivel(e.Message);
         }
+    }
+
+    /// <summary>Intervalo mínimo entre duas sincronizações da mesma conexão quando o app abre.</summary>
+    public static readonly TimeSpan IntervaloAoAbrir = TimeSpan.FromMinutes(5);
+
+    private static async Task<SincronizacaoGeralResposta> SincronizarTodasAsync(
+        PragFyDbContext db, SincronizadorOpenFinance sincronizador, ServicoIA ia, TimeProvider relogio, CancellationToken ct)
+    {
+        var limite = relogio.GetUtcNow() - IntervaloAoAbrir;
+        var ids = await db.Conexoes.Where(c => c.SincronizadoEm == null || c.SincronizadoEm < limite).Select(c => c.Id).ToListAsync(ct);
+        int sincronizadas = 0, novas = 0;
+        foreach (var id in ids)
+        {
+            // Um banco fora do ar não impede os outros; o erro fica na conexão e vira aviso
+            try
+            {
+                var r = await sincronizador.SincronizarAsync(id, ct);
+                await SugerirCategoriasSePossivelAsync(ia, r, ct);
+                sincronizadas++;
+                novas += r.TransacoesNovas;
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { }
+        }
+        return new SincronizacaoGeralResposta(sincronizadas, novas);
     }
 
     private static async Task<Results<NoContent, NotFound>> RemoverConexaoAsync(Guid id, PragFyDbContext db, CancellationToken ct)

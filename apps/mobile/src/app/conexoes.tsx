@@ -123,7 +123,7 @@ export default function Conexoes() {
           carregando={ocupado === 'novo'}
           desativado={!itemId.trim() || !config.data?.openFinanceConfigurado}
         />
-        <Texto fraco>A primeira sincronização traz até 12 meses de transações. Depois, o PragFy atualiza sozinho todo dia às 7h.</Texto>
+        <Texto fraco>A primeira sincronização traz até 12 meses de transações. Depois, o PragFy busca o que há de novo toda vez que você abre o app (e todo dia às 7h). O Meu Pluggy atualiza cada banco a cada 24 horas: o que acabou de acontecer pode levar até um dia para aparecer.</Texto>
       </Cartao>
     </Tela>
   );
