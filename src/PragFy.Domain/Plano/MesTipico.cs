@@ -67,11 +67,11 @@ public sealed record PerfilDoMes(
     /// </summary>
     public IReadOnlyList<TotalPorDestino> Destinos { get; init; } = [];
 
-    /// <summary>Fixo, variável, fora do padrão ou renda extra. Nulo para o que só muda de lugar (fatura, caixinha...).</summary>
+    /// <summary>Fixo, variável, fora do padrão ou renda extra. Nulo para o que só muda de lugar (fatura, caixinha...) e para o dinheiro de empréstimo.</summary>
     public Natureza? Natureza(Transacao t)
     {
         var categoria = t.CategoriaId is null ? null : CatalogoCategorias.Obter(t.CategoriaId);
-        if (categoria?.Tipo == TipoMovimento.Transferencia) return null;
+        if (categoria?.Tipo == TipoMovimento.Transferencia || categoria?.ForaDoPlano == true) return null;
         if (categoria?.Extra == true) return Plano.Natureza.RendaExtra;
         if (t.SoDestaVez) return Plano.Natureza.ForaDoPadrao;
         if (!Grupos.TryGetValue((t.Direcao, AnaliseDePadroes.ChaveDoGrupo(t)), out var g) || !g.Fixo) return Plano.Natureza.Variavel;
@@ -92,7 +92,7 @@ public sealed record PerfilDoMes(
 /// <item>Num mês em que passa de 1,5× a mediana mensal, a mediana fica no padrão e o resto vai para "fora do padrão".</item>
 /// <item>Valor típico: a média, nos meses analisados, do que ficou no padrão (uma conta trimestral fica diluída por mês).</item>
 /// <item>Variável: o resto, com o mesmo teto sobre o total de cada mês.</item>
-/// <item>Renda extra (13º, férias, FGTS) e o que o usuário marcou como "só desta vez" ficam fora.</item>
+/// <item>Renda extra (13º, férias, FGTS), o dinheiro de empréstimo e o que o usuário marcou como "só desta vez" ficam fora.</item>
 /// </list>
 /// </summary>
 public static class AnaliseDePadroes
@@ -125,7 +125,7 @@ public static class AnaliseDePadroes
         foreach (var t in transacoes)
         {
             var categoria = t.CategoriaId is null ? null : CatalogoCategorias.Obter(t.CategoriaId);
-            if (categoria?.Tipo == TipoMovimento.Transferencia) continue;
+            if (categoria?.Tipo == TipoMovimento.Transferencia || categoria?.ForaDoPlano == true) continue;
             if (!meses.Contains(InicioDoMes(t.Data))) continue;
             if (categoria?.Extra == true) rendaExtra.Add(new(t.Data, t.DescricaoParaExibir, categoria.Id, t.Valor));
             else if (t.SoDestaVez) foraDoPadrao.Add(new(InicioDoMes(t.Data), t.Direcao, t.DescricaoParaExibir, t.CategoriaId, t.Valor));

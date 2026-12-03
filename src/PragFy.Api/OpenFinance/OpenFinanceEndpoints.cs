@@ -36,12 +36,13 @@ public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoCo
 public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
     string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
-    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista, Natureza? Natureza, Destino? Destino);
+    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista, Natureza? Natureza, Destino? Destino,
+    string? MeioDePagamento, string? Contraparte, string? ChaveContraparte);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
     IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, IReadOnlyList<TransacaoResposta> Transacoes, decimal SaidasPrevistas,
-    decimal Guardado, FixosDoMesResposta? Fixos, decimal Emprestado, IReadOnlyList<TotalPorCategoria> EntradasPorCategoria,
+    decimal Guardado, FixosDoMesResposta? Fixos, IReadOnlyList<TotalPorCategoria> EntradasPorCategoria,
     IReadOnlyList<TotalPorDestino> Destinos, decimal Aplicado, decimal Resgatado);
 
 /// <summary>Uma dívida no patrimônio: quanto falta pagar e, quando o banco informa, as parcelas e os juros.</summary>
@@ -265,7 +266,7 @@ public static class OpenFinanceEndpoints
         return TypedResults.Ok(new ExtratoResposta(
             inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture), resumo.Entradas, resumo.Saidas, resumo.Resultado,
             resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje, perfil)).ToList(), resumo.SaidasPrevistas,
-            resumo.Guardado, fixos, resumo.Emprestado, resumo.EntradasPorCategoria, resumo.Destinos, resumo.Aplicado, resumo.Resgatado));
+            resumo.Guardado, fixos, resumo.EntradasPorCategoria, resumo.Destinos, resumo.Aplicado, resumo.Resgatado));
     }
 
     /// <summary>Os gastos fixos comparados com o mês: os que já saíram e os que ainda vêm, com o dia típico.</summary>
@@ -446,5 +447,6 @@ public static class OpenFinanceEndpoints
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.DescricaoParaExibir, t.Valor, t.Direcao,
         t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje),
         perfil is { PorPadroes: true } ? perfil.Natureza(t) : null,
-        t.Direcao == Direcao.Saida ? Destinos.DaCategoria(t.CategoriaId) : null);
+        t.Direcao == Direcao.Saida ? Destinos.DaCategoria(t.CategoriaId) : null,
+        t.Meio, t.ContraparteParaExibir, t.ChaveContraparte);
 }

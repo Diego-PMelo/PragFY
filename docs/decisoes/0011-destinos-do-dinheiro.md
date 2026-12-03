@@ -38,4 +38,4 @@ Referências:
 - **Cada número aparece uma vez por tela,** com um nome só.
 - **O mapeamento é um teste:** o que entra em cada destino vem do grupo da categoria, e o teste falha se uma categoria de gasto ficar sem destino.
 - **Classificar entre guardado e investido** depende do tipo que o banco informa. Renda fixa bancária conta como guardado mesmo com prazo longo.
-- **Empréstimos repassados a outra pessoa** ainda aparecem como Escolhas (Pix para pessoas). O "acerto com pessoas" vai tratá-los à parte.
+- **Empréstimos repassados a outra pessoa** apareciam como Escolhas (Pix para pessoas). A [ADR 0012](0012-transacoes-pix-ted-e-emprestimo.md) passou o Pix e a TED para um destino próprio e o dinheiro do empréstimo para o Entrou.

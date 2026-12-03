@@ -1,7 +1,7 @@
 /**
  * O dinheiro do mês, o saldo e as dívidas. As mesmas peças no Início, no Extrato e no Plano,
  * com as mesmas cores e palavras (DESTINOS em tema/cores.ts):
- * Entrou; Saiu (contas da vida, escolhas, dívidas); Investido (caixinha e investimentos, que não é gasto).
+ * Entrou; Saiu (contas da vida, escolhas, transações, dívidas); Investido (caixinha e investimentos, que não é gasto).
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -17,7 +17,7 @@ import { fonte } from '@/tema/tipografia';
 import { mesAtual, nomeDoMes, porcento, somarMeses } from '@/util/datas';
 import { formatarReais } from '@/util/dinheiro';
 
-const DE_GASTO: IdDestino[] = ['ContasDaVida', 'Escolhas', 'Dividas'];
+const DE_GASTO: IdDestino[] = ['ContasDaVida', 'Escolhas', 'Transacoes', 'Dividas'];
 
 /** "46%", sem casas; vazio quando não faz sentido (nada entrou, valor negativo, ou mais do que entrou). */
 function pct(valor: number, entrou: number): string {
@@ -143,8 +143,8 @@ function Destino({ d, entrou, mes }: { d: TotalPorDestino; entrou: number; mes?:
   );
 }
 
-/** O que entrou no mês, somando o dinheiro de empréstimo (que não é renda, mas entrou na conta). */
-export const entrouNoMes = (e: Extrato) => Number(e.entradas) + Number(e.emprestado);
+/** O que entrou no mês, inclusive o dinheiro de empréstimo (o saldo dele aparece em Dívidas). */
+export const entrouNoMes = (e: Extrato) => Number(e.entradas);
 
 /**
  * O mês como numa planilha: quanto entrou, quanto saiu e quanto foi investido. Cada linha abre no detalhe:
@@ -162,10 +162,12 @@ export function ResumoDoMes({ extrato: e, mes, compacto }: { extrato: Extrato; m
   const saiu = gastos.reduce((s, d) => s + Number(d.total), 0);
   const investido = total(e.destinos, 'Investido');
 
-  const deOndeVeio: ItemDoDetalhe[] = [
-    ...e.entradasPorCategoria.map((cat) => ({ chave: cat.categoriaId || 'sem', rotulo: nome(cat.categoriaId), valor: Number(cat.total), pendente: !cat.categoriaId })),
-    ...(Number(e.emprestado) > 0 ? [{ chave: 'emprestimo', rotulo: 'Empréstimo', valor: Number(e.emprestado) }] : []),
-  ];
+  const deOndeVeio: ItemDoDetalhe[] = e.entradasPorCategoria.map((cat) => ({
+    chave: cat.categoriaId || 'sem',
+    rotulo: nome(cat.categoriaId),
+    valor: Number(cat.total),
+    pendente: !cat.categoriaId,
+  }));
   const caixinha: ItemDoDetalhe[] = [
     ...(Number(e.aplicado) > 0 ? [{ chave: 'foi', rotulo: 'Aplicou', valor: Number(e.aplicado) }] : []),
     ...(Number(e.resgatado) > 0 ? [{ chave: 'voltou', rotulo: 'Resgatou', valor: Number(e.resgatado) }] : []),

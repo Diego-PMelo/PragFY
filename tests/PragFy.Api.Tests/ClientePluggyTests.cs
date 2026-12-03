@@ -107,7 +107,8 @@ public class ClientePluggyTests
              "next":"?accountId=c1&after=abc"}
             """;
         pluggy.Respostas["/v2/transactions?accountId=c1&after=abc"] = """
-            {"results":[{"id":"t2","description":"Pix recebido","amount":150,"date":"2026-11-22T15:00:00.000Z","type":"CREDIT","status":"PENDING","category":"Transfers"}],
+            {"results":[{"id":"t2","description":"Pix recebido","amount":150,"date":"2026-11-22T15:00:00.000Z","type":"CREDIT","status":"PENDING","category":"Transfers",
+              "paymentData":{"paymentMethod":"PIX","payer":{"name":"12345678 JOANA PEREIRA LIMA"},"receiver":{"name":"Maria Teste"}}}],
              "next":null}
             """;
 
@@ -122,6 +123,9 @@ public class ClientePluggyTests
         Assert.True(mercado.Confirmada);
         Assert.Equal(Direcao.Entrada, transacoes[1].Direcao);
         Assert.False(transacoes[1].Confirmada);
+        // Na entrada, o outro lado é quem pagou
+        Assert.Equal((TransferenciaEntrePessoas.Pix, "Joana Pereira Lima"), (transacoes[1].MeioDePagamento, transacoes[1].Contraparte));
+        Assert.Null(mercado.MeioDePagamento);
     }
 
     [Fact]
@@ -139,7 +143,8 @@ public class ClientePluggyTests
             """;
         pluggy.Respostas["/loans?itemId=i1&pageSize=500&page=1"] = """
             {"page":1,"totalPages":1,"results":[{"id":"l1","itemId":"i1","productName":"Crediário","kind":"FINANCING","date":null,"currencyCode":"BRL",
-              "interestRates":[{"taxPeriodicity":"YEARLY","preFixedRate":0.425761}],"installments":{"dueInstallments":6},"payments":{"contractOutstandingBalance":1080}}]}
+              "interestRates":[{"taxPeriodicity":"YEARLY","preFixedRate":0.425761}],"installments":{"dueInstallments":6},"payments":{"contractOutstandingBalance":1080},
+              "contractDate":"2026-06-23T03:00:00.000Z","contractAmount":1500}]}
             """;
 
         var contas = await provider.ListarContasAsync("i1", default);
@@ -155,6 +160,7 @@ public class ClientePluggyTests
         Assert.Equal(1080m, emprestimo.SaldoDevedor);
         Assert.Equal(0.03m, decimal.Round(emprestimo.TaxaMensal!.Value, 4));
         Assert.Equal(6, emprestimo.ParcelasRestantes);
+        Assert.Equal((new DateOnly(2026, 6, 23), 1500m), (emprestimo.DataContratacao, emprestimo.ValorContratado));
     }
 
     [Fact]

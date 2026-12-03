@@ -188,6 +188,9 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - Investimentos ativos viram registros em `investimentos`, com o valor líquido de hoje. Os resgatados por inteiro somem. Se o banco não liberar `/investments`, a sincronização segue sem eles.
   - Empréstimos e o saldo rotativo do cartão viram registros em `dividas`, com saldo e juros.
   - O ID externo de cada transação é a chave de idempotência, então nada é duplicado.
+  - **Meio de pagamento e contraparte:** o `paymentData` de cada transação traz o meio (PIX, TED, DOC...) e o nome de quem pagou e de quem recebeu. O PragFy guarda o meio e o nome do outro lado (`meio_de_pagamento` e `contraparte`). Quando o banco não manda, vale a descrição.
+  - **Contrato do empréstimo:** `/loans` traz a data e o valor contratado, que ficam na dívida (`data_contratacao` e `valor_contratado`) e servem para reconhecer o crédito do empréstimo. Por isso a sincronização lê os empréstimos antes das transações.
+  - **Versão dos dados:** quando a sincronização passa a ler um campo novo, `SincronizadorOpenFinance.VersaoDosDados` sobe. Cada conexão guarda a versão com que foi lida, e a que está abaixo busca de novo os 12 meses da primeira carga, uma vez, para preencher o campo nas transações antigas.
 - **Webhooks (opcional):** funcionam com items do Meu Pluggy (`transactions/created`, `item/updated`, `item/error`), mas exigem uma URL HTTPS pública. Entram quando a API estiver no Azure; no desenvolvimento, o job diário basta.
 
 **Limites do Meu Pluggy:**
@@ -219,7 +222,8 @@ Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses núm
   - **Grupos:** as transações são agrupadas por direção e descrição normalizada. Nos Pix entre pessoas, o grupo é a pessoa, para juntar as variações do nome que o banco manda.
   - **Fixo:** o grupo aparece em pelo menos 2 de cada 3 meses (e no mínimo 3). O valor típico é a média do valor "normal" por mês. Num mês acima de 1,5× a mediana, entra a mediana, e o excesso fica **fora do padrão**. Uma conta trimestral, por exemplo, fica diluída.
   - **Variável:** os outros grupos. O típico é a média dos totais do mês, com o mesmo teto de 1,5× a mediana. O excesso também fica fora do padrão, com o nome da maior compra do mês.
-  - **Renda extra:** as categorias com `Extra` (Férias e 13º, FGTS) nunca entram no mês típico. O plano mostra o total e sugere o destino pela fase: dívida mais cara, reserva ou carteira.
+  - **Renda extra:** as categorias com `Extra` (Férias, 13º salário e Saque-aniversário do FGTS) nunca entram no mês típico. O plano mostra o total e sugere o destino pela fase: dívida mais cara, reserva ou carteira.
+  - **Fora do plano:** o dinheiro de empréstimo (`ForaDoPlano`) é entrada no mês real, mas não é renda e não entra no mês típico.
   - **Parcelas típicas:** os fixos de parcelas e juros viram o pagamento de dívidas do mês.
   - **Correção do usuário** (`PUT /api/transacoes/{id}/natureza`):
     - "Fixo todo mês" e "Variável" gravam uma `RegraNatureza` para o grupo.
@@ -236,12 +240,13 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
 - **Destinos** (`Categorias/Destinos.cs`):
   - **Contas da vida:** o grupo Essencial.
   - **Escolhas:** Dá para ajustar e Risco. O que ainda está a classificar também entra aqui.
+  - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas, em "Transações (PIX)" e "Transações (TED)" ([ADR 0012](decisoes/0012-transacoes-pix-ted-e-emprestimo.md)).
   - **Dívidas:** parcelas, juros e tarifas.
   - **Investido:** caixinha e investimentos, menos o que voltou. Não é gasto: fica fora do "Saiu".
   - **Ficou na conta:** o resto. O mês real não mostra; no plano, é a sobra do mês normal.
 - **O mês real mostra três linhas,** como numa planilha, e cada uma abre no detalhe:
-  - **Entrou:** de onde veio, por categoria. O dinheiro de empréstimo aparece como "Empréstimo", à parte da renda.
-  - **Saiu:** contas da vida, escolhas e dívidas, que abrem nas categorias.
+  - **Entrou:** de onde veio, por categoria. O dinheiro de empréstimo é uma entrada como as outras, na categoria "Empréstimo"; o saldo dele aparece em Dívidas.
+  - **Saiu:** contas da vida, escolhas, transações e dívidas, que abrem nas categorias.
   - **Investido:** quanto aplicou e quanto resgatou (`Aplicado` e `Resgatado` no extrato).
 
   Fatura e transferências entre contas ficam de fora.
@@ -256,7 +261,7 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
   - **Limite usado do cartão:** é o saldo que o banco informa, e inclui as parcelas que ainda vão cair nas próximas faturas. A API separa a **fatura atual** das **parcelas futuras** (as transações do cartão com data depois de hoje).
 - **Telas:**
   - **Início:** o saldo na conta; o mês (com setas para trocar) em Entrou, Saiu e Investido; as dívidas; e a fase do plano.
-  - **Extrato:** a lista do mês, com filtro por destino.
+  - **Extrato:** o mês em seções por categoria (entradas primeiro, depois PIX e TED, os gastos e, no fim, em cinza, o que não conta como gasto), com filtro por destino. Em "Transações (PIX)" e "Transações (TED)", as transações com a mesma contraparte viram uma linha por sentido (o que mandou e o que recebeu), com a soma e a quantidade; tocar abre cada uma. A contraparte é agrupada pela chave normalizada do nome (`ChaveContraparte`), e os Pix sem nome ficam juntos em "Sem nome".
   - **Plano:** a fase e o mês normal.
 - **Fase** (`DeterminacaoFase`):
   - **1 · Sair do vermelho:** dívida cara (rotativo, cheque especial ou juros a partir de 4% ao mês), contas atrasadas ou mês no negativo.
@@ -285,10 +290,16 @@ O objetivo é classificar sozinho tudo o que dá e deixar para o usuário só o 
 1. **Regras do usuário**, criadas com "lembrar para as próximas". Vêm primeiro porque o usuário sabe mais que o banco. A chave é a descrição normalizada (sem números, acentos e caixa): "PIX RECEBIDO J SILVA 21/11" e "Pix recebido J Silva 05/12" casam com a mesma regra.
 2. **Operações do banco, pela descrição** (`RegrasDescricao.Operacao`). Exemplos: "Pagamento de fatura", "Aplicação RDB" e "Resgate RDB", "IOF de compra internacional", "Reembolso recebido pelo Pix", "Valor adicionado na conta por cartão de crédito" (Pix no crédito). Vêm antes da Pluggy, que costuma classificar essas operações como "Transfers".
 3. **Categoria da Pluggy** (`MapeamentoCategoriaAgregador.Mapear`), pelo nome, com plural tolerado ("Investments" casa com "investment"). Inclui "Same person transfer", "Transfer - Internal", "Tax on financial operations", "Airport and airlines" e "Healthcare".
-4. **Transferência entre pessoas, pela descrição** (`TransferenciaEntrePessoas`). "Transferência enviada pelo Pix|Fulano de Tal" vira "Transferências para pessoas" (gasto) e "Transferência Recebida|Fulano de Tal" vira "Transferências de pessoas" (receita). Vale também para o formato de outros bancos ("PIX RECEBIDO FULANO DE TAL 21/11"). O nome só conta como pessoa com duas palavras ou mais e sem nenhuma palavra de empresa (LTDA, S.A., "Pagamentos", "Brasil", "Marketplace"...). Os números do MEI no começo do nome são ignorados. Na tela, a descrição aparece como "Transferência para Fulano de Tal". Se o Pix para a mesma pessoa for, por exemplo, o aluguel, o usuário troca a categoria com "lembrar", e a regra dele vale mais.
-5. **Estabelecimentos conhecidos, pela descrição** (`RegrasDescricao.Estabelecimento`), só para gastos: iFood, bares e restaurantes, farmácias e óticas, Uber, LATAM, cinemas, Netflix, Crunchyroll, Mercado Livre, Shopee...
-6. **Compra genérica da Pluggy** (`MapearGenerica`). Um gasto que a Pluggy reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware") vira "Outros gastos", e o usuário troca se quiser. Uma entrada "Shopping" vira "Outras entradas" (estorno). O que a Pluggy chama de transferência ou Pix e não foi reconhecido como pessoa ("Pagamento de pix", "Crédito em conta") continua pendente.
-7. **Sobrou sem categoria:**
+4. **Crédito do empréstimo** (`ContratoDeEmprestimo`). Uma entrada que cai até 3 dias antes ou depois da data de um contrato de empréstimo, com valor entre 90% e 100% do contratado (o IOF sai do valor), vira "Empréstimo".
+   - Antes do Pix, a Pluggy diz o que é entre contas próprias ("Same person transfer") ou fatura, e isso vale: um Pix para a própria conta em outro banco continua "Entre suas contas".
+   - Uma entrada que a Pluggy já reconhece como receita (salário, benefícios) continua essa receita, mesmo que tenha vindo por Pix.
+5. **PIX e TED** (`TransferenciaEntrePessoas`). Todo Pix vira "Transações (PIX)" e toda TED, DOC ou TEF vira "Transações (TED)", nos dois sentidos e para pessoas ou empresas.
+   - O meio vem do banco (`paymentData`); sem ele, da descrição. "Transferência enviada/recebida" sem dizer o meio conta como Pix, o mais comum, e dá para trocar na transação.
+   - A contraparte vem do banco ou do que vem depois do "|" ou do prefixo, sem os números do MEI no começo. Vale também para o formato de outros bancos ("PIX RECEBIDO FULANO DE TAL 21/11").
+   - Se o Pix para a mesma pessoa for, por exemplo, o aluguel, o usuário troca a categoria com "lembrar", e a regra dele vale mais.
+6. **Estabelecimentos conhecidos, pela descrição** (`RegrasDescricao.Estabelecimento`), só para gastos: iFood, bares e restaurantes, farmácias e óticas, Uber, LATAM, cinemas, Netflix, Crunchyroll, Mercado Livre, Shopee...
+7. **Compra genérica da Pluggy** (`MapearGenerica`). Um gasto que a Pluggy reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware") vira "Outros gastos", e o usuário troca se quiser. Uma entrada "Shopping" vira "Outras entradas" (estorno). O que a Pluggy chama de transferência e não foi reconhecido ("Crédito em conta" sem contrato) continua pendente.
+8. **Sobrou sem categoria:**
    - a transação fica pendente (`categoria_id` nulo) e aparece em "A classificar", **agrupada pela descrição**: um cartão por pessoa ou estabelecimento, com a quantidade e o total. Uma escolha com "lembrar" cria a regra e classifica o grupo todo;
    - o usuário recebe um aviso, por exemplo: "3 transações para classificar", no app e por push;
    - com a IA ligada, ela sugere a categoria e o porquê (depois de cada sincronização e ao abrir "A classificar"); o usuário confirma com "Sim, é X" ou escolhe outra.
@@ -297,9 +308,9 @@ Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa 
 
 **O histórico acompanha as regras.** Cada sincronização busca no banco só a janela recente (12 meses na primeira, 10 dias nas seguintes), mas reaplica as regras em todas as transações do usuário que não foram escolhidas à mão. Assim, uma versão nova das regras ou uma regra nova do usuário corrige também os meses antigos.
 
-**Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias, "Empréstimo recebido" e "Investimentos e caixinhas" (aplicação e resgate, como a caixinha do Nubank, que chega como "Aplicação RDB") têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes, e guardar dinheiro pareceria gasto. No extrato, essas transações aparecem em cinza, sem sinal, com "não conta como gasto", e os filtros Entradas e Saídas não as mostram.
+**Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e "Investimentos e caixinhas" (aplicação e resgate, como a caixinha do Nubank, que chega como "Aplicação RDB") têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes, e guardar dinheiro pareceria gasto. No extrato, essas transações aparecem em cinza, sem sinal, com "não conta como gasto", e os filtros Entradas e Saídas não as mostram.
 
-**Empréstimo: conta a parcela, não o dinheiro recebido.** O crédito de um empréstimo é reconhecido pela categoria da Pluggy ("Loans and financing" numa entrada) ou pela descrição ("Liberação de empréstimo", "Crédito pessoal liberado"). Ele vai para "Empréstimo recebido", que não é renda. Cada parcela paga ("Parcela Paga | ...") vai para "Parcelas de dívidas" e conta como saída no mês em que sai. O saldo devedor e as parcelas restantes aparecem em Dívidas e no Plano.
+**Empréstimo: o dinheiro entra, a parcela sai.** O crédito de um empréstimo é reconhecido pelo contrato (etapa 4), pela categoria da Pluggy ("Loans and financing" numa entrada) ou pela descrição ("Liberação de empréstimo", "Crédito pessoal liberado"). Ele vai para "Empréstimo", uma receita que conta no Entrou do mês, mas fica fora do mês típico do plano (`ForaDoPlano`). Cada parcela paga ("Parcela Paga | ...") vai para "Parcelas de dívidas" e conta como saída no mês em que sai. O saldo devedor e as parcelas restantes aparecem em Dívidas e no Plano. Assim, o que o usuário faz com o dinheiro (um Pix para alguém, por exemplo) é só mais uma saída, sem precisar ligá-la ao empréstimo.
 
 **Parcelas futuras ficam fora até o dia.** O banco já lista as próximas parcelas de uma compra no cartão, com a data de cada mês (`Mercadolivre*Mercadol 6/10` em 16/12). Elas aparecem no extrato em "Próximas parcelas" (`prevista: true`, total em `saidasPrevistas`), mas só entram no Entrou/Saiu quando chegar a data, no fuso de Brasília.
 

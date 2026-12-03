@@ -9,7 +9,7 @@ public enum Destino
     /// <summary>O essencial: moradia, contas da casa, mercado, transporte, saúde, celular, educação.</summary>
     ContasDaVida = 1,
 
-    /// <summary>O que dá para ajustar: delivery, lazer, assinaturas, compras, Pix para pessoas, apostas.</summary>
+    /// <summary>O que dá para ajustar: delivery, lazer, assinaturas, compras, apostas.</summary>
     Escolhas = 2,
 
     /// <summary>Parcelas, juros e tarifas.</summary>
@@ -17,6 +17,9 @@ public enum Destino
 
     /// <summary>O que foi para a caixinha e os investimentos, menos o que voltou. Não é gasto: o dinheiro continua do usuário.</summary>
     Investido = 4,
+
+    /// <summary>Pix e TED, para pessoas e empresas.</summary>
+    Transacoes = 6,
 
     /// <summary>
     /// O que sobrou na conta (negativo: saiu mais do que entrou). O mês real não mostra; no plano, é a sobra do mês normal.
@@ -27,13 +30,14 @@ public enum Destino
 public static class Destinos
 {
     /// <summary>Os destinos de gasto, na ordem em que aparecem.</summary>
-    public static readonly Destino[] DeGasto = [Destino.ContasDaVida, Destino.Escolhas, Destino.Dividas];
+    public static readonly Destino[] DeGasto = [Destino.ContasDaVida, Destino.Escolhas, Destino.Transacoes, Destino.Dividas];
 
     public static Destino? DoGrupo(string? grupoId) => grupoId switch
     {
         CatalogoCategorias.Essencial => Destino.ContasDaVida,
         CatalogoCategorias.Ajustavel or CatalogoCategorias.Risco => Destino.Escolhas,
         CatalogoCategorias.CustoDinheiro or CatalogoCategorias.Divida => Destino.Dividas,
+        CatalogoCategorias.Transacoes => Destino.Transacoes,
         _ => null,
     };
 

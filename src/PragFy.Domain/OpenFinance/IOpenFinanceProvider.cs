@@ -44,7 +44,9 @@ public sealed record TransacaoExterna(
     Direcao Direcao,
     string? CategoriaAgregador,
     string? CategoriaAgregadorId,
-    bool Confirmada);
+    bool Confirmada,
+    string? MeioDePagamento = null,
+    string? Contraparte = null);
 
 public sealed record FaturaExterna(
     string Id,
@@ -59,7 +61,9 @@ public sealed record EmprestimoExterno(
     string Tipo,
     decimal? SaldoDevedor,
     decimal? TaxaMensal,
-    int? ParcelasRestantes);
+    int? ParcelasRestantes,
+    DateOnly? DataContratacao = null,
+    decimal? ValorContratado = null);
 
 /// <summary>Aplicação no banco (caixinha, CDB, fundo...). Saldo líquido de impostos e taxas.</summary>
 public sealed record InvestimentoExterno(

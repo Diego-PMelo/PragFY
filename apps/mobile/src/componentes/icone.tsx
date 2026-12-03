@@ -43,6 +43,9 @@ const DAS_CATEGORIAS: Record<string, NomeIcone> = {
   'bi-safe': 'lock-closed-outline',
   'bi-sun': 'sunny-outline',
   'bi-piggy-bank': 'wallet-outline',
+  'bi-gift': 'gift-outline',
+  'bi-qr-code': 'qr-code-outline',
+  'bi-send': 'paper-plane-outline',
   'bi-stars': 'sparkles-outline',
   'bi-three-dots': 'ellipsis-horizontal',
 };
