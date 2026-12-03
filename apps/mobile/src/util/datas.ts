@@ -28,6 +28,12 @@ export function mesDaqui(n: number): string {
   return `${MESES[d.getMonth()].slice(0, 3)}/${d.getFullYear()}`;
 }
 
+/** "2026-11-01" → "nov/26". */
+export function mesCurto(data: string): string {
+  const [a, m] = data.split('-').map(Number);
+  return `${MESES[m - 1].slice(0, 3)}/${String(a).slice(2)}`;
+}
+
 /** Fração em porcentagem com vírgula: 0.1511 → "15,1%". */
 export function porcento(fracao: number | string, casas = 1): string {
   return `${(Number(fracao) * 100).toFixed(casas).replace('.', ',')}%`;

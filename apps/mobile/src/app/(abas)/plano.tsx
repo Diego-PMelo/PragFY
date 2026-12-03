@@ -4,13 +4,13 @@ import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { api, type Plano } from '@/api/client';
-import { useIA, usePlano } from '@/api/consultas';
+import { useCategorias, useIA, usePlano } from '@/api/consultas';
 import { AvisoPendente, Cabecalho, ItemAcao, Secao } from '@/componentes/blocos';
 import { SeloIA } from '@/componentes/ia';
-import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { Aviso, Botao, Campo, Carregando, Cartao, Pergunta, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
-import { mesDaqui, porcento } from '@/util/datas';
+import { diaMes, mesCurto, mesDaqui, porcento } from '@/util/datas';
 import { formatarReais, lerReais, paraCampo } from '@/util/dinheiro';
 
 const FASES = {
@@ -38,6 +38,7 @@ export default function PlanoTela() {
   const p = plano.data;
   const fase = FASES[p.fase as keyof typeof FASES];
   const s = p.situacao;
+  const c = s.composicao;
   const perguntar = () => router.push({ pathname: '/perguntar', params: { sobre: `meu plano (fase ${fase.numero}: ${fase.nome})` } });
 
   return (
@@ -57,10 +58,22 @@ export default function PlanoTela() {
 
       <Cartao>
         <Texto fraco>
-          Seu mês médio · {s.origem === 'OpenFinance' ? `contas conectadas (${s.mesesComDados} ${Number(s.mesesComDados) === 1 ? 'mês' : 'meses'})` : 'o que você informou'}
+          {c?.porPadroes ? 'Seu mês típico' : 'Seu mês médio'} ·{' '}
+          {s.origem === 'OpenFinance' ? `contas conectadas (${s.mesesComDados} ${Number(s.mesesComDados) === 1 ? 'mês' : 'meses'})` : 'o que você informou'}
         </Texto>
-        <Linha rotulo="Renda" valor={formatarReais(s.rendaMensal)} />
-        <Linha rotulo="Custo de vida" valor={formatarReais(s.custoDeVidaMensal)} />
+        {c?.porPadroes ? (
+          <>
+            <Linha rotulo="Renda fixa" valor={formatarReais(c.rendaFixa)} />
+            {Number(c.rendaVariavel) > 0 ? <Linha rotulo="Renda variável (mês típico)" valor={formatarReais(c.rendaVariavel)} /> : null}
+            <Linha rotulo="Gastos fixos" valor={formatarReais(c.gastoFixo)} />
+            <Linha rotulo="Gastos variáveis (mês típico)" valor={formatarReais(c.gastoVariavel)} />
+          </>
+        ) : (
+          <>
+            <Linha rotulo="Renda" valor={formatarReais(s.rendaMensal)} />
+            <Linha rotulo="Custo de vida" valor={formatarReais(s.custoDeVidaMensal)} />
+          </>
+        )}
         {Number(s.pagamentoDividasMensal) > 0 ? <Linha rotulo="Parcelas e juros" valor={formatarReais(s.pagamentoDividasMensal)} /> : null}
         <Linha
           rotulo={Number(s.resultadoMensal) >= 0 ? 'Sobra' : 'Falta'}
@@ -70,10 +83,13 @@ export default function PlanoTela() {
         {Number(s.economiasEscolhidas) > 0 ? (
           <Linha rotulo="+ Economias que você escolheu" valor={formatarReais(s.economiasEscolhidas)} cor={cores.verde} />
         ) : null}
+        {c?.porPadroes ? <ComoChegamos plano={p} /> : null}
         {s.origem === 'OpenFinance' && ia.ligada ? (
           <Botao titulo="✦ Onde dá para economizar" tipo="suave" onPress={() => router.push('/economias')} />
         ) : null}
       </Cartao>
+
+      {p.rendaExtra ? <RendaExtra plano={p} /> : null}
 
       {p.dividas ? <PlanoDividas plano={p} /> : null}
       {p.carteira ? <PlanoCarteira plano={p} /> : null}
@@ -311,6 +327,104 @@ function Segmento({ ativo, titulo, sub, onPress, cores }: { ativo: boolean; titu
       <Text style={{ ...fonte(), color: ativo ? '#fff' : cores.texto, ...fonte('700'), fontSize: 14 }}>{titulo}</Text>
       <Text style={{ ...fonte(), color: ativo ? '#dfe3ff' : cores.apagado, fontSize: 12 }}>{sub}</Text>
     </Pressable>
+  );
+}
+
+/**
+ * O que o PragFy considerou fixo (aparece em pelo menos 2 de cada 3 meses) e o que ficou de fora do mês típico.
+ * Para corrigir, o usuário toca na transação em Gastos.
+ */
+function ComoChegamos({ plano }: { plano: Plano }) {
+  const cores = useCores();
+  const [aberto, setAberto] = useState(false);
+  const c = plano.situacao.composicao!;
+  const meses = Number(c.meses);
+  const entradas = c.fixos.filter((f) => f.direcao === 'Entrada');
+  const saidas = c.fixos.filter((f) => f.direcao === 'Saida');
+  const fora = c.foraDoPadrao.slice(0, 8);
+
+  const Item = ({ nome, valor, sub, cor }: { nome: string; valor: string; sub?: string; cor?: string }) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={[fonte('500'), { color: cores.texto, fontSize: 13.5 }]} numberOfLines={1}>
+          {nome}
+        </Text>
+        {sub ? <Text style={[fonte(), { color: cores.apagado, fontSize: 12 }]}>{sub}</Text> : null}
+      </View>
+      <Text style={[fonte('600'), { color: cor ?? cores.texto, fontSize: 13.5 }]}>{valor}</Text>
+    </View>
+  );
+  const presenca = (n: number | string) => `em ${n} de ${meses} meses`;
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: aberto }}
+        onPress={() => setAberto(!aberto)}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 }}>
+        <Text style={[fonte('600'), { color: cores.link, fontSize: 13.5 }]}>Como o PragFy chegou nesses números</Text>
+        <Text style={[fonte('600'), { color: cores.link, fontSize: 13.5 }]}>{aberto ? '−' : '+'}</Text>
+      </Pressable>
+      {aberto ? (
+        <View style={{ gap: 10 }}>
+          <Texto fraco>
+            Fixo é o que aparece em pelo menos 2 de cada 3 meses, com o valor de um mês normal. Num mês muito acima do normal, o excesso fica de
+            fora, assim como 13º, férias e FGTS. Se algo estiver errado, toque na transação em Gastos e diga se é fixo, variável ou só desta vez.
+          </Texto>
+          {entradas.length ? (
+            <View>
+              <Pergunta>Entra todo mês</Pergunta>
+              {entradas.map((f) => (
+                <Item key={f.chave} nome={f.nome} sub={presenca(f.mesesPresentes)} valor={formatarReais(f.valorTipico)} cor={cores.verde} />
+              ))}
+            </View>
+          ) : null}
+          {saidas.length ? (
+            <View>
+              <Pergunta>Sai todo mês</Pergunta>
+              {saidas.map((f) => (
+                <Item key={f.chave} nome={f.nome} sub={`${presenca(f.mesesPresentes)} · por volta do dia ${f.diaTipico}`} valor={formatarReais(f.valorTipico)} />
+              ))}
+            </View>
+          ) : null}
+          {fora.length ? (
+            <View>
+              <Pergunta>Ficou fora do mês típico</Pergunta>
+              {fora.map((f, i) => (
+                <Item
+                  key={`${f.mes}-${f.nome}-${i}`}
+                  nome={f.nome}
+                  sub={`${mesCurto(f.mes)} · ${f.direcao === 'Entrada' ? 'entrada' : 'saída'} acima do normal`}
+                  valor={formatarReais(f.valor)}
+                  cor={cores.apagado}
+                />
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** 13º, férias e FGTS: fora do mês típico, com o destino sugerido pela fase. */
+function RendaExtra({ plano }: { plano: Plano }) {
+  const cores = useCores();
+  const { indice } = useCategorias();
+  const r = plano.rendaExtra!;
+  return (
+    <Cartao>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={[fonte('700'), { color: cores.texto, fontSize: 15 }]}>Renda extra</Text>
+        <Text style={[fonte('700'), { color: cores.verde, fontSize: 15 }]}>{formatarReais(r.total)}</Text>
+      </View>
+      <Texto fraco>Nos últimos {r.meses} meses. Não entra no mês típico: não é dinheiro de todo mês.</Texto>
+      {r.itens.map((i, n) => (
+        <Linha key={`${i.data}-${n}`} rotulo={`${diaMes(i.data)} · ${indice.get(i.categoriaId)?.nome ?? i.categoriaId}`} valor={formatarReais(i.valor)} />
+      ))}
+      <Texto>{r.sugestao}</Texto>
+    </Cartao>
   );
 }
 

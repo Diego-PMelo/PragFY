@@ -33,4 +33,10 @@ public sealed class Categoria
     public required string Icone { get; init; }
 
     public int Ordem { get; init; }
+
+    /// <summary>
+    /// Renda extraordinária (13º, férias, FGTS): entra no mês em que caiu, mas não no mês típico do plano.
+    /// Vem do catálogo; não fica no banco.
+    /// </summary>
+    public bool Extra { get; init; }
 }

@@ -2,12 +2,12 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import type { Transacao } from '@/api/client';
+import type { Extrato, Transacao } from '@/api/client';
 import { useCategorias, useExtrato } from '@/api/consultas';
 import { AvisoPendente, Cabecalho, Saldos, Secao } from '@/componentes/blocos';
 import { Icone, corSuave, iconeDaCategoria } from '@/componentes/icone';
 import { Aviso, Carregando, Cartao, Chips, Tela, Texto } from '@/componentes/ui';
-import { RAIO, useCores } from '@/tema/cores';
+import { RAIO, useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { diaMes, diaPorExtenso, mesAtual, nomeDoMes, somarMeses } from '@/util/datas';
 import { formatarReais } from '@/util/dinheiro';
@@ -92,6 +92,8 @@ export default function Gastos() {
             dinheiro de um empréstimo também não: conta cada parcela paga, no mês em que sai.
           </Texto>
 
+          {e.fixos && (e.fixos.jaPagos.length > 0 || e.fixos.aindaVem.length > 0) ? <FixosDoMes fixos={e.fixos} /> : null}
+
           {e.saidasPorCategoria.length > 0 ? (
             <>
               <Secao titulo="Para onde foi" />
@@ -162,12 +164,53 @@ export default function Gastos() {
 function Total({ rotulo, valor, cor }: { rotulo: string; valor: string; cor: string }) {
   const c = useCores();
   return (
-    <View style={{ flex: 1, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 9, gap: 2 }}>
+    <View style={{ flex: 1, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 8, gap: 2 }}>
       <Text style={[fonte(), { color: c.apagado, fontSize: 12 }]}>{rotulo}</Text>
-      <Text style={[fonte('700'), { color: cor, fontSize: 13.5, letterSpacing: -0.2 }]}>{valor}</Text>
+      <Text style={[fonte('700'), { color: cor, fontSize: 13, letterSpacing: -0.3 }]} numberOfLines={1} adjustsFontSizeToFit>
+        {valor}
+      </Text>
     </View>
   );
 }
+
+/** Os gastos fixos do mês: quanto se espera, o que já saiu e o que ainda vem (com o dia em que costuma cair). */
+function FixosDoMes({ fixos }: { fixos: NonNullable<Extrato['fixos']> }) {
+  const c = useCores();
+  const { indice } = useCategorias();
+  return (
+    <>
+      <Secao titulo={`Fixos do mês · ${formatarReais(fixos.esperado)}`} />
+      <Cartao>
+        <Texto fraco>
+          {fixos.jaPagos.length > 0
+            ? `${fixos.jaPagos.length} já ${fixos.jaPagos.length === 1 ? 'saiu' : 'saíram'} (${formatarReais(fixos.jaPago)}).`
+            : 'Nenhum saiu ainda.'}{' '}
+          {fixos.aindaVem.length > 0 ? 'Ainda vêm:' : 'Todos já saíram.'}
+        </Texto>
+        {fixos.aindaVem.map((f) => {
+          const cat = f.categoriaId ? indice.get(f.categoriaId) : null;
+          return (
+            <View key={f.nome} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 2 }}>
+              <Icone nome={iconeDaCategoria(cat?.icone)} cor={cat?.cor ?? c.apagado} tamanho={16} />
+              <Text style={[fonte('500'), { flex: 1, color: c.texto, fontSize: 13.5 }]} numberOfLines={1}>
+                {f.nome}
+              </Text>
+              <Text style={[fonte(), { color: c.apagado, fontSize: 12 }]}>dia {f.dia}</Text>
+              <Text style={[fonte('600'), { color: c.texto, fontSize: 13.5 }]}>{formatarReais(f.valor)}</Text>
+            </View>
+          );
+        })}
+      </Cartao>
+    </>
+  );
+}
+
+/** Marca da transação no mês típico: o variável fica sem marca, para não poluir. */
+const ETIQUETAS: Record<string, { texto: string; cor: (c: Paleta) => string }> = {
+  Fixo: { texto: 'Fixo', cor: (c) => c.link },
+  ForaDoPadrao: { texto: 'Fora do padrão', cor: (c) => c.ambar },
+  RendaExtra: { texto: 'Renda extra', cor: (c) => c.verde },
+};
 
 function ItemTransacao({ t }: { t: Transacao }) {
   const c = useCores();
@@ -194,6 +237,9 @@ function ItemTransacao({ t }: { t: Transacao }) {
           {t.descricao}
         </Text>
         <Text style={[fonte(), { color: cat ? c.apagado : c.ambar, fontSize: 12.5 }]} numberOfLines={1}>
+          {t.natureza && ETIQUETAS[t.natureza] ? (
+            <Text style={{ color: ETIQUETAS[t.natureza].cor(c) }}>{ETIQUETAS[t.natureza].texto} · </Text>
+          ) : null}
           {cat ? cat.nome : 'A classificar'} · {detalhe}
         </Text>
       </View>

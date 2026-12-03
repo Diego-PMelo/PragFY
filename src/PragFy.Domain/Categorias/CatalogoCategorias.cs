@@ -31,6 +31,9 @@ public static class CatalogoCategorias
         R("rendimentos", "Rendimentos",           "#3355ff", "bi-graph-up", 5),
         R(DePessoas,     "Transferências de pessoas", "#0d9488", "bi-people", 6),
         R("outrasrec",   "Outras entradas",       "#64748b", "bi-plus-circle", 7),
+        // Renda extra: só uma ou duas vezes por ano, fica fora do mês típico do plano
+        RendaExtra(FeriasE13, "Férias e 13º",       "#16a34a", "bi-sun", 8),
+        RendaExtra(Fgts,      "FGTS",               "#0f766e", "bi-piggy-bank", 9),
 
         // Despesas
         D("moradia",     "Moradia",             Essencial,     "#e55353", "bi-house", 10),
@@ -67,6 +70,8 @@ public static class CatalogoCategorias
     public const string EmprestimoRecebido = "emprestimo-recebido";
     public const string ParaPessoas = "para-pessoas";
     public const string DePessoas = "de-pessoas";
+    public const string FeriasE13 = "ferias-13";
+    public const string Fgts = "fgts";
 
     public static Categoria? Obter(string id) => Categorias.FirstOrDefault(c => c.Id == id);
 
@@ -78,6 +83,9 @@ public static class CatalogoCategorias
 
     private static Categoria R(string id, string nome, string cor, string icone, int ordem) =>
         new() { Id = id, Nome = nome, Tipo = TipoMovimento.Receita, Cor = cor, Icone = icone, Ordem = ordem };
+
+    private static Categoria RendaExtra(string id, string nome, string cor, string icone, int ordem) =>
+        new() { Id = id, Nome = nome, Tipo = TipoMovimento.Receita, Cor = cor, Icone = icone, Ordem = ordem, Extra = true };
 
     private static Categoria D(string id, string nome, string grupoId, string cor, string icone, int ordem) =>
         new() { Id = id, Nome = nome, Tipo = TipoMovimento.Despesa, GrupoId = grupoId, Cor = cor, Icone = icone, Ordem = ordem };

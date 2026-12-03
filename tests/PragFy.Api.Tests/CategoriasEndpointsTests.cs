@@ -22,7 +22,7 @@ public class CategoriasEndpointsTests(PragFyApiFactory factory) : IClassFixture<
         var catalogo = await _client.GetFromJsonAsync<CatalogoResposta>("/api/categorias");
 
         Assert.NotNull(catalogo);
-        Assert.Equal(7, catalogo.Receitas.Count);
+        Assert.Equal(9, catalogo.Receitas.Count);
         Assert.Equal(
             ["essencial", "ajustavel", "custo-dinheiro", "risco", "divida"],
             catalogo.Grupos.Select(g => g.Id));

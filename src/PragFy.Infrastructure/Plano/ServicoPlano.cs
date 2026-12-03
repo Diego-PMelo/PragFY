@@ -16,18 +16,43 @@ public sealed record ContextoPlano(
     PreferenciasPlano Preferencias,
     ReferenciaJuros? Juros,
     IReadOnlyDictionary<Guid, string> BancoDaDivida,
-    int MesesComDados);
+    int MesesComDados,
+    PerfilDoMes? Perfil);
 
 /// <summary>
-/// Monta a situação financeira do usuário logado. Com Open Finance, usa a média dos últimos
-/// 3 meses completos; sem ele (ou sem histórico), usa o que o usuário informou no diagnóstico.
+/// Monta a situação financeira do usuário logado. Com Open Finance, usa o mês típico dos últimos
+/// 6 meses completos (fixo, variável e o que ficou fora do padrão, ver <see cref="AnaliseDePadroes"/>);
+/// sem ele (ou sem histórico), usa o que o usuário informou no diagnóstico.
 /// </summary>
 public sealed class ServicoPlano(PragFyDbContext db, IJurosDeMercado juros, ProtecaoDeTexto protecao, TimeProvider relogio)
 {
     private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-    private static readonly string[] CategoriasDeDivida = ["parcelas", "juros"];
     private static readonly string[] VinculosDeRendaVariavel = ["autonomo", "informal", "empresario"];
-    public const int MesesDeHistorico = 3;
+
+    /// <summary>Meses completos analisados para achar o que é fixo. A IA usa os 3 mais recentes para os gastos por categoria.</summary>
+    public const int MesesDeHistorico = 6;
+
+    /// <summary>Hoje no fuso de Brasília.</summary>
+    public DateOnly Hoje() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
+
+    /// <summary>
+    /// O mês típico do usuário logado, pelos últimos meses completos. Nulo sem nenhuma transação nesses meses.
+    /// </summary>
+    public async Task<PerfilDoMes?> PerfilDoMesAsync(CancellationToken ct)
+    {
+        var primeiro = await db.Transacoes.OrderBy(t => t.Data).Select(t => (DateOnly?)t.Data).FirstOrDefaultAsync(ct);
+        if (primeiro is null) return null;
+
+        var meses = AnaliseDePadroes.MesesCompletos(Hoje(), MesesDeHistorico, primeiro);
+        if (meses.Count == 0) return null;
+        var inicio = meses[0];
+        var fim = meses[^1].AddMonths(1);
+        var transacoes = await db.Transacoes.AsNoTracking().Where(t => t.Data >= inicio && t.Data < fim).ToListAsync(ct);
+        if (transacoes.Count == 0) return null;
+
+        var regras = await db.RegrasNatureza.AsNoTracking().ToDictionaryAsync(r => (r.Direcao, r.ChaveGrupo), r => r.Natureza, ct);
+        return AnaliseDePadroes.Analisar(transacoes, meses, regras);
+    }
 
     /// <summary>Nulo enquanto o usuário não respondeu o diagnóstico.</summary>
     public async Task<ContextoPlano?> MontarAsync(CancellationToken ct)
@@ -44,25 +69,16 @@ public sealed class ServicoPlano(PragFyDbContext db, IJurosDeMercado juros, Prot
                                select new { Divida = d, c.Banco }).AsNoTracking().ToListAsync(ct);
         var dividas = dividasDb.Select(x => ParaPlano(x.Divida, referencia)).ToList();
 
-        // Últimos meses completos, no fuso de Brasília
-        var hoje = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
-        var fimJanela = new DateOnly(hoje.Year, hoje.Month, 1);
-        var inicioJanela = fimJanela.AddMonths(-MesesDeHistorico);
-        var transacoes = await db.Transacoes.AsNoTracking()
-            .Where(t => t.Data >= inicioJanela && t.Data < fimJanela)
-            .Select(t => new { t.Data, t.Valor, t.Direcao, t.CategoriaId })
-            .ToListAsync(ct);
-        var meses = transacoes.Select(t => (t.Data.Year, t.Data.Month)).Distinct().Count();
+        // O mês típico dos últimos meses completos: fixo + variável típico, sem o que fugiu do padrão
+        var perfil = await PerfilDoMesAsync(ct);
 
         decimal renda, custo, pagamentoDividas;
         OrigemDosNumeros origem;
-        if (meses > 0)
+        if (perfil is not null)
         {
-            bool Transferencia(string? id) => id is not null && CatalogoCategorias.Obter(id)?.Tipo == TipoMovimento.Transferencia;
-            var contam = transacoes.Where(t => !Transferencia(t.CategoriaId)).ToList();
-            renda = contam.Where(t => t.Direcao == Direcao.Entrada).Sum(t => t.Valor) / meses;
-            pagamentoDividas = contam.Where(t => t.Direcao == Direcao.Saida && CategoriasDeDivida.Contains(t.CategoriaId)).Sum(t => t.Valor) / meses;
-            custo = contam.Where(t => t.Direcao == Direcao.Saida && !CategoriasDeDivida.Contains(t.CategoriaId)).Sum(t => t.Valor) / meses;
+            renda = perfil.Renda;
+            custo = perfil.CustoDeVida;
+            pagamentoDividas = perfil.ParcelasTipicas;
             origem = OrigemDosNumeros.OpenFinance;
         }
         else
@@ -74,9 +90,10 @@ public sealed class ServicoPlano(PragFyDbContext db, IJurosDeMercado juros, Prot
             origem = OrigemDosNumeros.Diagnostico;
         }
 
-        // Reserva: saldo das poupanças conectadas; sem elas, o que o usuário informou
+        // Reserva: poupanças e caixinhas/aplicações conectadas; sem nenhuma, o que o usuário informou
         var poupancas = await db.Contas.Where(c => c.Tipo == TipoConta.Poupanca).Select(c => c.Saldo).ToListAsync(ct);
-        var reserva = poupancas.Count > 0 ? poupancas.Sum() : diagnostico.ReservaAtual ?? 0;
+        var aplicacoes = await db.Investimentos.Select(i => i.Saldo).ToListAsync(ct);
+        var reserva = poupancas.Count + aplicacoes.Count > 0 ? poupancas.Sum() + aplicacoes.Sum() : diagnostico.ReservaAtual ?? 0;
 
         var economias = await db.EconomiasSugeridas.Where(e => e.Escolhida).SumAsync(e => e.EconomiaMensal, ct);
 
@@ -87,7 +104,7 @@ public sealed class ServicoPlano(PragFyDbContext db, IJurosDeMercado juros, Prot
             dividas, origem, economias);
 
         return new ContextoPlano(situacao, diagnostico, protecao.AbrirTextoLivre(diagnostico.TextoLivreProtegido), preferencias,
-            referencia, dividasDb.ToDictionary(x => x.Divida.Id, x => x.Banco), meses);
+            referencia, dividasDb.ToDictionary(x => x.Divida.Id, x => x.Banco), perfil?.MesesAnalisados ?? 0, perfil);
     }
 
     /// <summary>Taxa do banco; sem ela, a mediana do Bacen para a modalidade; sem as duas, uma estimativa.</summary>

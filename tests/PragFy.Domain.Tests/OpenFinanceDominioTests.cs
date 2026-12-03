@@ -81,6 +81,10 @@ public class CategorizacaoTests
     [InlineData("Parcela Paga | Emprestimo 10 Mil", Direcao.Saida, "Loans and financing", "parcelas")]
     [InlineData("Crédito em conta", Direcao.Entrada, "Loans and financing", CatalogoCategorias.EmprestimoRecebido)]   // o dinheiro do empréstimo
     [InlineData("Liberação de empréstimo pessoal", Direcao.Entrada, "Transfers", CatalogoCategorias.EmprestimoRecebido)]
+    [InlineData("Saque Aniversário FGTS", Direcao.Entrada, "Transfers", CatalogoCategorias.Fgts)]                     // renda extra
+    [InlineData("13º Salário 1ª parcela", Direcao.Entrada, "Salary", CatalogoCategorias.FeriasE13)]
+    [InlineData("Pagamento de férias", Direcao.Entrada, "Salary", CatalogoCategorias.FeriasE13)]
+    [InlineData("Salário mensal", Direcao.Entrada, "Salary", "salario")]
     public void Classifica_pela_descricao_o_que_o_agregador_nao_resolve(string descricao, Direcao direcao, string categoriaAgregador, string esperado)
     {
         var t = Transacao(descricao, direcao, categoriaAgregador);

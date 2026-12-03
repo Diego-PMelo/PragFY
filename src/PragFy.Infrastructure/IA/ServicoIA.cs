@@ -246,11 +246,19 @@ public sealed class ServicoIA(
             fase = new { numero = (int)fase.Fase, motivo = fase.Motivo },
             numerosDoMes = new
             {
-                origem = s.Origem == OrigemDosNumeros.OpenFinance ? "contas conectadas (média dos últimos meses)" : "informado pela pessoa",
+                origem = s.Origem == OrigemDosNumeros.OpenFinance ? "contas conectadas (mês típico dos últimos meses)" : "informado pela pessoa",
                 renda = s.RendaMensal, custoDeVida = s.CustoDeVidaMensal, parcelasEJuros = s.PagamentoDividasMensal,
                 resultado = s.ResultadoMensal, reserva = s.ReservaAtual, metaDaReserva = s.MetaReserva,
                 economiasJaEscolhidas = s.EconomiasEscolhidas,
             },
+            mesTipico = ctx.Perfil is { } p ? new
+            {
+                rendaFixa = p.RendaFixa, rendaVariavel = p.RendaVariavelTipica, gastoFixo = p.GastoFixo, gastoVariavel = p.GastoVariavelTipico,
+                // Só a categoria: nomes de pessoas e lojas não vão para a IA
+                fixos = p.Fixos.Take(15).Select(f => new { categoria = f.CategoriaId ?? "sem categoria", f.Direcao, valorTipico = f.ValorTipico }),
+                foraDoPadraoNoPeriodo = p.ForaDoPadrao.Sum(f => f.Valor),
+                rendaExtraNoPeriodo = p.RendaExtra.Sum(r => r.Valor),
+            } : null,
             dividas = s.Dividas.Select(x => new
             {
                 x.Nome, x.Tipo, saldo = x.Saldo, jurosAoMes = $"{x.TaxaMensal * 100:0.##}%{(x.TaxaEstimada ? " (média do mercado)" : "")}", cara = x.Cara,
@@ -271,11 +279,14 @@ public sealed class ServicoIA(
         return $"Dados da pessoa (calculados pelo sistema):\n{Prompts.Dados(dados)}";
     }
 
+    /// <summary>Os gastos por categoria olham só os meses mais recentes: são os que a pessoa lembra.</summary>
+    private const int MesesParaGastosPorCategoria = 3;
+
     private (DateOnly Inicio, DateOnly Fim) JanelaDeMeses()
     {
         var hoje = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
         var fim = new DateOnly(hoje.Year, hoje.Month, 1);
-        return (fim.AddMonths(-ServicoPlano.MesesDeHistorico), fim);
+        return (fim.AddMonths(-MesesParaGastosPorCategoria), fim);
     }
 
     private void Registrar(string tarefa, UsoDaChamada uso, DateTimeOffset agora) =>

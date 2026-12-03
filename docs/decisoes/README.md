@@ -13,3 +13,4 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido e as consequ�
 | [0007](0007-uso-proprio-meu-pluggy.md) | Uso próprio e Open Finance pelo Meu Pluggy (gratuito) | Aceita |
 | [0008](0008-duas-edicoes.md) | Duas edições, Pessoal e Comercial, na mesma base de código | Aceita |
 | [0009](0009-pessoal-no-pc-com-tailscale.md) | Edição Pessoal no próprio PC, com Docker Compose e Tailscale | Aceita |
+| [0010](0010-mes-tipico-por-padroes.md) | Plano pelo mês típico (padrões), com renda extra e o fora do padrão à parte | Aceita |
