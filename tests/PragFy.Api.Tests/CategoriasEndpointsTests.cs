@@ -22,11 +22,11 @@ public class CategoriasEndpointsTests(PragFyApiFactory factory) : IClassFixture<
         var catalogo = await _client.GetFromJsonAsync<CatalogoResposta>("/api/categorias");
 
         Assert.NotNull(catalogo);
-        Assert.Equal(6, catalogo.Receitas.Count);
+        Assert.Equal(7, catalogo.Receitas.Count);
         Assert.Equal(
             ["essencial", "ajustavel", "custo-dinheiro", "risco", "divida"],
             catalogo.Grupos.Select(g => g.Id));
-        Assert.Equal(17, catalogo.Grupos.Sum(g => g.Categorias.Count));
+        Assert.Equal(18, catalogo.Grupos.Sum(g => g.Categorias.Count));
         Assert.Contains(catalogo.Grupos.Single(g => g.Id == "risco").Categorias, c => c.Id == "apostas");
         Assert.Equal(["entre-contas", "fatura-cartao", "investimentos"], catalogo.Transferencias.Select(c => c.Id));
     }

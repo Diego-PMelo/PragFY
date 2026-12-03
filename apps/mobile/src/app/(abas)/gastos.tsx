@@ -19,14 +19,17 @@ export default function Gastos() {
   const [mes, setMes] = useState(mesAtual());
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const extrato = useExtrato(mes);
-  const { indice } = useCategorias();
+  const { indice, transferencias } = useCategorias();
 
   const e = extrato.data;
   const resultado = Number(e?.resultado ?? 0);
   const saidas = Number(e?.saidas ?? 0);
 
+  // Entradas e Saídas mostram o que conta no Entrou/Saiu; caixinha, fatura e entre contas só aparecem em Todas
   const transacoes = (e?.transacoes ?? []).filter(
-    (t) => filtro === 'todas' || (filtro === 'entradas' ? t.direcao === 'Entrada' : t.direcao !== 'Entrada'),
+    (t) =>
+      filtro === 'todas' ||
+      (!transferencias.has(t.categoriaId ?? '') && (filtro === 'entradas' ? t.direcao === 'Entrada' : t.direcao !== 'Entrada')),
   );
   // Agrupa por dia, na ordem em que a API manda (mais recentes primeiro)
   const porDia = new Map<string, Transacao[]>();
@@ -68,7 +71,7 @@ export default function Gastos() {
             <Total rotulo="Saiu" valor={formatarReais(e.saidas)} cor={cores.vermelho} />
             <Total rotulo="Resultado" valor={`${resultado < 0 ? '−' : ''}${formatarReais(Math.abs(resultado))}`} cor={resultado < 0 ? cores.vermelho : cores.verde} />
           </View>
-          <Texto fraco>Pagamento da fatura e transferências entre suas contas não entram nessa conta.</Texto>
+          <Texto fraco>O que vai para a caixinha ou investimentos, o pagamento da fatura e as transferências entre suas contas não entram nessa conta: o dinheiro continua seu.</Texto>
 
           {e.saidasPorCategoria.length > 0 ? (
             <>
@@ -137,9 +140,11 @@ function Total({ rotulo, valor, cor }: { rotulo: string; valor: string; cor: str
 
 function ItemTransacao({ t }: { t: Transacao }) {
   const c = useCores();
-  const { indice } = useCategorias();
+  const { indice, transferencias } = useCategorias();
   const cat = t.categoriaId ? indice.get(t.categoriaId) : null;
   const entrada = t.direcao === 'Entrada';
+  // Caixinha, fatura e entre contas: o dinheiro só mudou de lugar
+  const soMudouDeLugar = transferencias.has(t.categoriaId ?? '');
   const corIcone = cat?.cor ?? c.ambar;
   return (
     <Pressable
@@ -155,11 +160,12 @@ function ItemTransacao({ t }: { t: Transacao }) {
           {t.descricao}
         </Text>
         <Text style={[fonte(), { color: cat ? c.apagado : c.ambar, fontSize: 12.5 }]} numberOfLines={1}>
-          {cat ? cat.nome : 'A classificar'} · {t.conta}
+          {cat ? cat.nome : 'A classificar'} · {soMudouDeLugar ? 'não conta como gasto' : t.conta}
         </Text>
       </View>
-      <Text style={[fonte('700'), { color: entrada ? c.verde : c.texto, fontSize: 15 }]}>
-        {entrada ? '+' : '−'} {formatarReais(t.valor)}
+      <Text style={[fonte('700'), { color: soMudouDeLugar ? c.apagado : entrada ? c.verde : c.texto, fontSize: 15 }]}>
+        {soMudouDeLugar ? '' : entrada ? '+ ' : '− '}
+        {formatarReais(t.valor)}
       </Text>
     </Pressable>
   );

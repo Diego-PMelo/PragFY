@@ -34,6 +34,7 @@ const DAS_CATEGORIAS: Record<string, NomeIcone> = {
   'bi-house': 'home-outline',
   'bi-lightning': 'flash-outline',
   'bi-mortarboard': 'school-outline',
+  'bi-people': 'people-outline',
   'bi-percent': 'flame-outline',
   'bi-phone': 'phone-portrait-outline',
   'bi-play-btn': 'play-circle-outline',
