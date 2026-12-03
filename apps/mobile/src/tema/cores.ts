@@ -111,3 +111,17 @@ export function useEscuro(): boolean {
 export function useCores(): Paleta {
   return useEscuro() ? Cores.escuro : Cores.claro;
 }
+
+/**
+ * Os destinos do dinheiro que entra, com a mesma cor e o mesmo nome em todas as telas.
+ * A API manda o id (ContasDaVida, Escolhas...); o app só dá nome e cor.
+ */
+export const DESTINOS = {
+  ContasDaVida: { nome: 'Contas da vida', cor: '#3355ff', icone: 'home-outline', descricao: 'Moradia, contas, mercado, transporte, saúde, educação' },
+  Escolhas: { nome: 'Escolhas', cor: '#f59e0b', icone: 'bag-handle-outline', descricao: 'Delivery, lazer, compras, assinaturas, Pix para pessoas' },
+  Dividas: { nome: 'Dívidas', cor: '#e05252', icone: 'card-outline', descricao: 'Parcelas, juros e tarifas' },
+  Investido: { nome: 'Investido', cor: '#1d9e63', icone: 'trending-up', descricao: 'Caixinha e investimentos' },
+  FicouNaConta: { nome: 'Ficou na conta', cor: '#7a779a', icone: 'wallet-outline', descricao: 'O que sobrou' },
+} as const;
+
+export type IdDestino = keyof typeof DESTINOS;

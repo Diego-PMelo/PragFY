@@ -7,7 +7,8 @@ namespace PragFy.Api.Categorias;
 /// <param name="Extra">Renda extra (13º, férias, FGTS): conta no mês, mas fica fora do mês típico do plano.</param>
 public sealed record CategoriaResposta(string Id, string Nome, string Cor, string Icone, bool Extra);
 
-public sealed record GrupoResposta(string Id, string Nome, string Descricao, string Cor, IReadOnlyList<CategoriaResposta> Categorias);
+/// <param name="Destino">Para qual destino do dinheiro (contas da vida, escolhas, dívidas) as categorias do grupo vão.</param>
+public sealed record GrupoResposta(string Id, string Nome, string Descricao, string Cor, IReadOnlyList<CategoriaResposta> Categorias, Destino Destino);
 
 /// <summary>Receitas; para as despesas, os grupos com as categorias de cada um; e as transferências.</summary>
 public sealed record CatalogoResposta(
@@ -38,7 +39,8 @@ public static class CategoriasEndpoints
         var despesasPorGrupo = grupos
             .Select(g => new GrupoResposta(
                 g.Id, g.Nome, g.Descricao, g.Cor,
-                categorias.Where(c => c.GrupoId == g.Id).Select(Map).ToList()))
+                categorias.Where(c => c.GrupoId == g.Id).Select(Map).ToList(),
+                Destinos.DoGrupo(g.Id) ?? Destino.Escolhas))
             .ToList();
 
         var transferencias = categorias.Where(c => c.Tipo == TipoMovimento.Transferencia).Select(Map).ToList();

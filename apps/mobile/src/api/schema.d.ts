@@ -738,6 +738,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patrimonio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O que você tem (na conta, guardado, investido) e o que deve (cartão e dívidas, uma a uma) */
+        get: operations["ObterPatrimonio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dividas": {
         parameters: {
             query?: never;
@@ -1102,6 +1119,7 @@ export interface components {
             parcelas: number | string;
             fixos: components["schemas"]["ItemFixo"][];
             foraDoPadrao: components["schemas"]["ItemForaDoPadrao"][];
+            destinos: components["schemas"]["TotalPorDestino"][];
         };
         ConexaoResposta: {
             /** Format: uuid */
@@ -1141,6 +1159,8 @@ export interface components {
             /** Format: double */
             limiteCredito: null | number | string;
         };
+        /** @enum {unknown} */
+        Destino: "ContasDaVida" | "Escolhas" | "Dividas" | "Investido" | "FicouNaConta";
         DiagnosticoResposta: {
             vinculo: string;
             dependentes: string;
@@ -1164,6 +1184,18 @@ export interface components {
         Dificuldade: "Facil" | "Medio" | "Dificil";
         /** @enum {unknown} */
         Direcao: "Entrada" | "Saida";
+        DividaDoPatrimonio: {
+            tipo: components["schemas"]["TipoDivida"];
+            nome: string;
+            /** Format: double */
+            saldo: number | string;
+            /** Format: double */
+            parcelaMensal: null | number | string;
+            /** Format: int32 */
+            parcelasRestantes: null | number | string;
+            /** Format: double */
+            taxaMensal: null | number | string;
+        };
         DividaNoPlano: {
             /** Format: uuid */
             id: string;
@@ -1263,6 +1295,14 @@ export interface components {
             /** Format: double */
             guardado: number | string;
             fixos: null | components["schemas"]["FixosDoMesResposta"];
+            /** Format: double */
+            emprestado: number | string;
+            entradasPorCategoria: components["schemas"]["TotalPorCategoria"][];
+            destinos: components["schemas"]["TotalPorDestino"][];
+            /** Format: double */
+            aplicado: number | string;
+            /** Format: double */
+            resgatado: number | string;
         };
         /** @enum {unknown} */
         Fase: "SairDoVermelho" | "CriarUmColchao" | "FazerODinheiroCrescer";
@@ -1305,6 +1345,7 @@ export interface components {
             descricao: string;
             cor: string;
             categorias: components["schemas"]["CategoriaResposta"][];
+            destino: components["schemas"]["Destino"];
         };
         HttpValidationProblemDetails: {
             type?: null | string;
@@ -1429,6 +1470,27 @@ export interface components {
         OrigemCategoria: "Agregador" | "Regra" | "Usuario" | null;
         /** @enum {unknown} */
         OrigemDosNumeros: "OpenFinance" | "Diagnostico";
+        PatrimonioResposta: {
+            /** Format: double */
+            naConta: number | string;
+            /** Format: double */
+            guardado: number | string;
+            /** Format: double */
+            investido: number | string;
+            /** Format: double */
+            limiteUsado: number | string;
+            /** Format: double */
+            faturaAtual: number | string;
+            /** Format: double */
+            parcelasFuturas: number | string;
+            dividas: components["schemas"]["DividaDoPatrimonio"][];
+            /** Format: double */
+            totalDasDividas: number | string;
+            /** Format: double */
+            deve: number | string;
+            temCartao: boolean;
+            temInvestimentos: boolean;
+        };
         /** @enum {unknown} */
         PerfilInvestidor: "Conservador" | "Moderado" | "Arrojado";
         PerguntaRequisicao: {
@@ -1643,6 +1705,14 @@ export interface components {
             /** Format: double */
             total: number | string;
         };
+        TotalPorDestino: {
+            destino: components["schemas"]["Destino"];
+            /** Format: double */
+            total: number | string;
+            /** Format: double */
+            percentual: number | string;
+            categorias: components["schemas"]["TotalPorCategoria"][];
+        };
         TransacaoDetalheResposta: {
             transacao: components["schemas"]["TransacaoResposta"];
             /** Format: int32 */
@@ -1670,6 +1740,7 @@ export interface components {
             chaveDescricao: string;
             prevista: boolean;
             natureza: null | components["schemas"]["Natureza"];
+            destino: null | components["schemas"]["Destino"];
         };
         TwoFactorRequest: {
             enable?: null | boolean;
@@ -2293,6 +2364,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ObterPatrimonio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatrimonioResposta"];
+                };
             };
         };
     };

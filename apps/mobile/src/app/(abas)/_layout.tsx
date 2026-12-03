@@ -40,7 +40,7 @@ export default function LayoutAbas() {
         tabBarLabelStyle: { ...fonte('600'), fontSize: 11 },
       }}>
       <Tabs.Screen name="inicio" options={aba('Início', 'home', 'home-outline')} />
-      <Tabs.Screen name="gastos" options={aba('Gastos', 'swap-horizontal', 'swap-horizontal-outline', (pendentes.data?.length ?? 0) > 0)} />
+      <Tabs.Screen name="gastos" options={aba('Extrato', 'swap-horizontal', 'swap-horizontal-outline', (pendentes.data?.length ?? 0) > 0)} />
       <Tabs.Screen name="plano" options={aba('Plano', 'trail-sign', 'trail-sign-outline')} />
       <Tabs.Screen name="conta" options={aba('Conta', 'person-circle', 'person-circle-outline')} />
     </Tabs>

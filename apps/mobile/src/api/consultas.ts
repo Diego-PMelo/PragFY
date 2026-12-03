@@ -14,6 +14,7 @@ import {
   type Extrato,
   type Investimento,
   type Notificacao,
+  type Patrimonio,
   type OpcoesDiagnostico,
   type Analise,
   type Economias,
@@ -39,6 +40,7 @@ export const chaves = {
   conexoes: ['conexoes'] as const,
   contas: ['contas'] as const,
   investimentos: ['investimentos'] as const,
+  patrimonio: ['patrimonio'] as const,
   transacao: (id: string) => ['transacao', id] as const,
   extrato: (mes: string) => ['extrato', mes] as const,
   pendentes: ['pendentes'] as const,
@@ -47,7 +49,7 @@ export const chaves = {
 
 /** Recarrega tudo o que muda quando chegam dados do banco ou uma transação é classificada. */
 export async function recarregarDadosBancarios(qc: QueryClient) {
-  await Promise.all(['conexoes', 'contas', 'investimentos', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  await Promise.all(['conexoes', 'contas', 'investimentos', 'patrimonio', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 function useLogado() {
@@ -87,22 +89,13 @@ export function useInvestimentos() {
   });
 }
 
-/**
- * Quanto há nas contas hoje, quanto está na fatura do cartão e quanto está guardado na caixinha
- * (o que o banco informa). `caixinha` é `null` quando o banco não mostra investimentos.
- * `null` enquanto não houver contas.
- */
-export function useSaldos(): { naConta: number; fatura: number; temCartao: boolean; caixinha: number | null } | null {
-  const contas = useContas().data;
-  const investimentos = useInvestimentos().data;
-  if (!contas?.length) return null;
-  const cartoes = contas.filter((c) => c.tipo === 'Cartao');
-  return {
-    naConta: contas.filter((c) => c.tipo !== 'Cartao').reduce((soma, c) => soma + Number(c.saldo), 0),
-    fatura: cartoes.reduce((soma, c) => soma + Number(c.saldo), 0),
-    temCartao: cartoes.length > 0,
-    caixinha: investimentos?.length ? investimentos.reduce((soma, i) => soma + Number(i.saldo), 0) : null,
-  };
+/** Quanto o usuário tem: na conta, guardado, investido, e quanto deve. */
+export function usePatrimonio() {
+  return useQuery({
+    queryKey: chaves.patrimonio,
+    enabled: useLogado(),
+    queryFn: (): Promise<Patrimonio> => exigir(api.GET('/api/patrimonio')),
+  });
 }
 
 export function useTransacao(id: string) {

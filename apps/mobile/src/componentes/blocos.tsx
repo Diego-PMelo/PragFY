@@ -6,11 +6,9 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { useSaldos } from '@/api/consultas';
 import { Icone, type NomeIcone } from '@/componentes/icone';
 import { BrilhoDoDegrade, Degrades, RAIO, useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
-import { formatarReais } from '@/util/dinheiro';
 
 export type Tom = 'vermelho' | 'ambar' | 'verde' | 'violeta' | 'azul';
 
@@ -326,42 +324,3 @@ export function Cabecalho({ titulo, sub, voltar, direita }: { titulo: string; su
     </View>
   );
 }
-
-/**
- * Quanto há nas contas, na caixinha e na fatura hoje, como o banco informa. Fica separado do resultado do mês:
- * o resultado é o que entrou menos o que saiu, e o saldo é o dinheiro que você tem.
- */
-export function Saldos() {
-  const c = useCores();
-  const saldos = useSaldos();
-  if (!saldos) return null;
-  const itens: { icone: NomeIcone; rotulo: string; valor: number; cor: string }[] = [
-    { icone: 'wallet-outline', rotulo: 'Saldo na conta hoje', valor: saldos.naConta, cor: c.verde },
-    ...(saldos.caixinha !== null ? [{ icone: 'lock-closed-outline' as NomeIcone, rotulo: 'Na caixinha', valor: saldos.caixinha, cor: c.link }] : []),
-    ...(saldos.temCartao ? [{ icone: 'card-outline' as NomeIcone, rotulo: 'Fatura do cartão', valor: saldos.fatura, cor: c.texto }] : []),
-  ];
-  // No máximo dois por linha: três lado a lado espremem o texto no celular
-  const linhas = itens.length > 2 ? [itens.slice(0, 2), itens.slice(2)] : [itens];
-  return (
-    <View style={{ gap: 8 }}>
-      {linhas.map((linha) => (
-        <View key={linha[0].rotulo} style={{ flexDirection: 'row', gap: 8 }}>
-          {linha.map((i) => (
-            <View key={i.rotulo} style={{ flex: 1, minWidth: 0, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, padding: 12, gap: 3 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <Icone nome={i.icone} cor={c.apagado} tamanho={14} />
-                <Text style={[fonte(), { flex: 1, color: c.apagado, fontSize: 12 }]} numberOfLines={1}>
-                  {i.rotulo}
-                </Text>
-              </View>
-              <Text style={[fonte('700'), { color: i.cor, fontSize: 16, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit>
-                {formatarReais(i.valor)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      ))}
-    </View>
-  );
-}
-

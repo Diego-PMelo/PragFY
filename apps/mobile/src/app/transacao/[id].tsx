@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 
 import { api, detalheDoProblema, errosDeValidacao } from '@/api/client';
 import { recarregarDadosBancarios, useCategorias, useTransacao } from '@/api/consultas';
@@ -119,28 +119,25 @@ export default function TrocarCategoria() {
 }
 
 const NOMES_NATUREZA: Record<string, string> = {
-  Fixo: 'fixo, de todo mês',
-  Variavel: 'variável',
-  ForaDoPadrao: 'fora do padrão',
-  RendaExtra: 'renda extra (fica fora do mês típico)',
+  Fixo: 'todo mês',
+  Variavel: 'varia de mês para mês',
+  ForaDoPadrao: 'fora do normal',
+  RendaExtra: 'renda extra',
 };
 
 /**
- * Fixo, variável ou só desta vez, para o plano usar o mês típico certo.
- * Fixo e variável valem para o grupo (mesma descrição, ou a mesma pessoa no Pix); "só desta vez", só para esta.
+ * Como a transação conta no "mês normal" do plano: todo mês, varia, ou só desta vez. Fica recolhido:
+ * o PragFy decide sozinho, e o usuário só abre para corrigir.
+ * Todo mês e varia valem para o grupo (mesma descrição, ou a mesma pessoa no Pix); "só desta vez", só para esta.
  */
 function NaturezaDaTransacao({ id, natureza, escolha }: { id: string; natureza: string; escolha: string }) {
   const cores = useCores();
   const qc = useQueryClient();
+  const [aberto, setAberto] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   if (natureza === 'RendaExtra')
-    return (
-      <Cartao>
-        <Pergunta>No plano</Pergunta>
-        <Texto fraco>É renda extra: conta no mês em que caiu, mas fica fora do mês típico do plano.</Texto>
-      </Cartao>
-    );
+    return <Texto fraco>É renda extra (13º, férias, FGTS): conta no mês em que caiu, mas não no mês normal do plano.</Texto>;
 
   const escolher = async (nova: string) => {
     if (salvando || nova === escolha) return;
@@ -160,23 +157,33 @@ function NaturezaDaTransacao({ id, natureza, escolha }: { id: string; natureza: 
 
   return (
     <Cartao>
-      <Pergunta>No plano</Pergunta>
-      <Text style={[fonte(), { color: cores.texto2, fontSize: 13.5 }]}>
-        {escolha === 'Automatico' ? 'O PragFy considera' : 'Você marcou como'}{' '}
-        <Text style={fonte('600')}>{NOMES_NATUREZA[natureza] ?? natureza}</Text>.
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: aberto }}
+        onPress={() => setAberto((v) => !v)}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Text style={[fonte(), { flex: 1, color: cores.texto2, fontSize: 13.5 }]}>
+          No plano, conta como <Text style={fonte('600')}>{NOMES_NATUREZA[natureza] ?? natureza}</Text>
+          {escolha === 'Automatico' ? '' : ' (você escolheu)'}
+        </Text>
+        <Text style={[fonte('600'), { color: cores.link, fontSize: 13.5 }]}>{aberto ? 'Fechar' : 'Ajustar'}</Text>
+      </Pressable>
+      {aberto ? (
+        <>
       <Chips
         opcoes={[
           { id: 'Automatico', rotulo: 'O PragFy decide' },
-          { id: 'Fixo', rotulo: 'Fixo todo mês' },
-          { id: 'Variavel', rotulo: 'Variável' },
+          { id: 'Fixo', rotulo: 'Todo mês' },
+          { id: 'Variavel', rotulo: 'Varia' },
           { id: 'SoDestaVez', rotulo: 'Só desta vez' },
         ]}
         valor={escolha}
         onChange={escolher}
       />
-      <Texto fraco>Fixo e variável valem para todas com esta descrição (ou com esta pessoa, no Pix). “Só desta vez” vale só para esta.</Texto>
+      <Texto fraco>“Todo mês” e “Varia” valem para todas com esta descrição (ou com esta pessoa, no Pix). “Só desta vez” vale só para esta.</Texto>
       {erro ? <Aviso>{erro}</Aviso> : null}
+        </>
+      ) : null}
     </Cartao>
   );
 }

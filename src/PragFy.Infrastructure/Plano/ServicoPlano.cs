@@ -90,9 +90,11 @@ public sealed class ServicoPlano(PragFyDbContext db, IJurosDeMercado juros, Prot
             origem = OrigemDosNumeros.Diagnostico;
         }
 
-        // Reserva: poupanças e caixinhas/aplicações conectadas; sem nenhuma, o que o usuário informou
+        // Reserva: o que está guardado (poupança, caixinhas, CDB), o mesmo "Guardado" do app; Tesouro, fundos e ações são investimento.
+        // Sem nada conectado, o que o usuário informou.
         var poupancas = await db.Contas.Where(c => c.Tipo == TipoConta.Poupanca).Select(c => c.Saldo).ToListAsync(ct);
-        var aplicacoes = await db.Investimentos.Select(i => i.Saldo).ToListAsync(ct);
+        var aplicacoes = (await db.Investimentos.Select(i => new { i.Tipo, i.Subtipo, i.Saldo }).ToListAsync(ct))
+            .Where(i => CalculoPatrimonio.EhGuardado(i.Tipo, i.Subtipo)).Select(i => i.Saldo).ToList();
         var reserva = poupancas.Count + aplicacoes.Count > 0 ? poupancas.Sum() + aplicacoes.Sum() : diagnostico.ReservaAtual ?? 0;
 
         var economias = await db.EconomiasSugeridas.Where(e => e.Escolhida).SumAsync(e => e.EconomiaMensal, ct);

@@ -222,7 +222,40 @@ Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses núm
   - **Correção do usuário** (`PUT /api/transacoes/{id}/natureza`):
     - "Fixo todo mês" e "Variável" gravam uma `RegraNatureza` para o grupo.
     - "Só desta vez" marca só a transação (`SoDestaVez`), que vai para fora do padrão.
-  - **No app:** o Plano mostra a composição e "Como o PragFy chegou nesses números". Em Gastos aparecem os fixos do mês (os que já saíram e os que ainda vêm, com o dia) e a etiqueta de cada transação.
+  - **No app:**
+    - O Plano mostra o mês normal pelos mesmos destinos do mês real, com "Como o PragFy chegou nesses números" recolhido.
+    - O Início mostra as contas fixas que ainda vêm no mês.
+    - A correção de cada transação fica recolhida em "No plano, conta como…".
+
+## Para onde vai o dinheiro (destinos), saldo e dívidas
+
+O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0011-destinos-do-dinheiro.md)): quanto tem na conta, quanto entrou, quanto saiu (e com o quê), quanto foi investido, quanto deve e o que fazer agora.
+
+- **Destinos** (`Categorias/Destinos.cs`):
+  - **Contas da vida:** o grupo Essencial.
+  - **Escolhas:** Dá para ajustar e Risco. O que ainda está a classificar também entra aqui.
+  - **Dívidas:** parcelas, juros e tarifas.
+  - **Investido:** caixinha e investimentos, menos o que voltou. Não é gasto: fica fora do "Saiu".
+  - **Ficou na conta:** o resto. O mês real não mostra; no plano, é a sobra do mês normal.
+- **O mês real mostra três linhas,** como numa planilha, e cada uma abre no detalhe:
+  - **Entrou:** de onde veio, por categoria. O dinheiro de empréstimo aparece como "Empréstimo", à parte da renda.
+  - **Saiu:** contas da vida, escolhas e dívidas, que abrem nas categorias.
+  - **Investido:** quanto aplicou e quanto resgatou (`Aplicado` e `Resgatado` no extrato).
+
+  Fatura e transferências entre contas ficam de fora.
+- **Cálculo:**
+  - `CalculoResumoMensal` faz o mês real.
+  - `PerfilDoMes.Destinos` faz o mês normal: os fixos de cada categoria, mais o variável típico repartido pelo peso de cada categoria.
+  - O app mostra os dois com a mesma barra (`componentes/dinheiro.tsx`), e as cores ficam em `DESTINOS` (`tema/cores.ts`).
+- **Saldo e dívidas** (`CalculoPatrimonio`, `GET /api/patrimonio`):
+  - **Na conta:** as contas correntes.
+  - **Investido:** caixinha, poupança e investimentos. A API separa o guardado (poupança e renda fixa bancária: caixinha, CDB, LCI, LCA), que é a reserva do plano, do resto (Tesouro, fundos, ações, previdência). O app mostra a soma.
+  - **Dívidas:** cada empréstimo ou financiamento (saldo, parcelas e juros) e o limite usado do cartão. O rotativo fica de fora, porque já está no limite usado.
+  - **Limite usado do cartão:** é o saldo que o banco informa, e inclui as parcelas que ainda vão cair nas próximas faturas. A API separa a **fatura atual** das **parcelas futuras** (as transações do cartão com data depois de hoje).
+- **Telas:**
+  - **Início:** o saldo na conta; o mês (com setas para trocar) em Entrou, Saiu e Investido; as dívidas; e a fase do plano.
+  - **Extrato:** a lista do mês, com filtro por destino.
+  - **Plano:** a fase e o mês normal.
 - **Fase** (`DeterminacaoFase`):
   - **1 · Sair do vermelho:** dívida cara (rotativo, cheque especial ou juros a partir de 4% ao mês), contas atrasadas ou mês no negativo.
   - **2 · Criar um colchão:** reserva menor que 3 meses de gastos.
