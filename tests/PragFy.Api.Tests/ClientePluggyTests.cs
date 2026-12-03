@@ -156,4 +156,19 @@ public class ClientePluggyTests
         Assert.Equal(0.03m, decimal.Round(emprestimo.TaxaMensal!.Value, 4));
         Assert.Equal(6, emprestimo.ParcelasRestantes);
     }
+
+    [Fact]
+    public async Task Caixinhas_vem_dos_investimentos_com_o_saldo_liquido()
+    {
+        var (provider, pluggy) = Criar();
+        pluggy.Respostas["/investments?itemId=i1&pageSize=500&page=1"] = """
+            {"page":1,"total":2,"totalPages":1,"results":[
+              {"id":"v1","itemId":"i1","name":"Caixinha Viagem","type":"FIXED_INCOME","subtype":"CDB","status":"ACTIVE","amount":10120.5,"balance":10095.3},
+              {"id":"v2","itemId":"i1","name":"Caixinha antiga","type":"FIXED_INCOME","subtype":"CDB","status":"TOTAL_WITHDRAWAL","amount":0,"balance":0}]}
+            """;
+
+        var investimentos = await provider.ListarInvestimentosAsync("i1", default);
+        Assert.Equal([("Caixinha Viagem", 10095.3m, true), ("Caixinha antiga", 0m, false)], investimentos.Select(i => (i.Nome, i.Saldo, i.Ativo)));
+        Assert.Equal("CDB", investimentos[0].Subtipo);
+    }
 }

@@ -337,12 +337,13 @@ export function Saldos() {
   if (!saldos) return null;
   const itens: { icone: NomeIcone; rotulo: string; valor: number; cor: string }[] = [
     { icone: 'wallet-outline', rotulo: 'Saldo na conta hoje', valor: saldos.naConta, cor: c.verde },
+    ...(saldos.caixinha !== null ? [{ icone: 'lock-closed-outline' as NomeIcone, rotulo: 'Na caixinha', valor: saldos.caixinha, cor: c.link }] : []),
     ...(saldos.temCartao ? [{ icone: 'card-outline' as NomeIcone, rotulo: 'Fatura do cartão', valor: saldos.fatura, cor: c.texto }] : []),
   ];
   return (
-    <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       {itens.map((i) => (
-        <View key={i.rotulo} style={{ flex: 1, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, padding: 12, gap: 3 }}>
+        <View key={i.rotulo} style={{ flexGrow: 1, flexBasis: itens.length > 2 ? '40%' : 0, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, padding: 12, gap: 3 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Icone nome={i.icone} cor={c.apagado} tamanho={14} />
             <Text style={[fonte(), { color: c.apagado, fontSize: 12 }]}>{i.rotulo}</Text>

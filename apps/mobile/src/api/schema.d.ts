@@ -636,6 +636,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Caixinhas e aplicações, com o saldo informado pelo banco */
+        get: operations["ListarInvestimentos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transacoes": {
         parameters: {
             query?: never;
@@ -1206,6 +1223,8 @@ export interface components {
             transacoes: components["schemas"]["TransacaoResposta"][];
             /** Format: double */
             saidasPrevistas: number | string;
+            /** Format: double */
+            guardado: number | string;
         };
         /** @enum {unknown} */
         Fase: "SairDoVermelho" | "CriarUmColchao" | "FazerODinheiroCrescer";
@@ -1252,6 +1271,18 @@ export interface components {
         InfoResponse: {
             email: string;
             isEmailConfirmed: boolean;
+        };
+        InvestimentoResposta: {
+            /** Format: uuid */
+            id: string;
+            banco: string;
+            nome: string;
+            tipo: string;
+            subtipo: null | string;
+            /** Format: double */
+            saldo: number | string;
+            /** Format: date-time */
+            atualizadoEm: string;
         };
         LeituraResposta: {
             titulo: string;
@@ -1979,6 +2010,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContaResposta"][];
+                };
+            };
+        };
+    };
+    ListarInvestimentos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestimentoResposta"][];
                 };
             };
         };

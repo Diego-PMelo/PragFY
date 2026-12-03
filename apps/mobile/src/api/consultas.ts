@@ -12,6 +12,7 @@ import {
   type Diagnostico,
   type Eu,
   type Extrato,
+  type Investimento,
   type Notificacao,
   type OpcoesDiagnostico,
   type Analise,
@@ -37,6 +38,7 @@ export const chaves = {
   categorias: ['categorias'] as const,
   conexoes: ['conexoes'] as const,
   contas: ['contas'] as const,
+  investimentos: ['investimentos'] as const,
   transacao: (id: string) => ['transacao', id] as const,
   extrato: (mes: string) => ['extrato', mes] as const,
   pendentes: ['pendentes'] as const,
@@ -45,7 +47,7 @@ export const chaves = {
 
 /** Recarrega tudo o que muda quando chegam dados do banco ou uma transação é classificada. */
 export async function recarregarDadosBancarios(qc: QueryClient) {
-  await Promise.all(['conexoes', 'contas', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  await Promise.all(['conexoes', 'contas', 'investimentos', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 function useLogado() {
@@ -76,18 +78,30 @@ export function useContas() {
   return useQuery({ queryKey: chaves.contas, enabled: useLogado(), queryFn: (): Promise<Conta[]> => exigir(api.GET('/api/contas')) });
 }
 
+/** Caixinhas e investimentos que o banco informa, com o valor líquido de hoje. */
+export function useInvestimentos() {
+  return useQuery({
+    queryKey: chaves.investimentos,
+    enabled: useLogado(),
+    queryFn: (): Promise<Investimento[]> => exigir(api.GET('/api/investimentos')),
+  });
+}
+
 /**
- * Quanto há nas contas hoje e quanto está na fatura do cartão (o saldo que o banco informa).
+ * Quanto há nas contas hoje, quanto está na fatura do cartão e quanto está guardado na caixinha
+ * (o que o banco informa). `caixinha` é `null` quando o banco não mostra investimentos.
  * `null` enquanto não houver contas.
  */
-export function useSaldos(): { naConta: number; fatura: number; temCartao: boolean } | null {
+export function useSaldos(): { naConta: number; fatura: number; temCartao: boolean; caixinha: number | null } | null {
   const contas = useContas().data;
+  const investimentos = useInvestimentos().data;
   if (!contas?.length) return null;
   const cartoes = contas.filter((c) => c.tipo === 'Cartao');
   return {
     naConta: contas.filter((c) => c.tipo !== 'Cartao').reduce((soma, c) => soma + Number(c.saldo), 0),
     fatura: cartoes.reduce((soma, c) => soma + Number(c.saldo), 0),
     temCartao: cartoes.length > 0,
+    caixinha: investimentos?.length ? investimentos.reduce((soma, i) => soma + Number(i.saldo), 0) : null,
   };
 }
 

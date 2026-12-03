@@ -184,7 +184,8 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - o Client Secret vale 180 dias, então o app avisa antes de vencer.
 - **Autenticação:** `POST /auth` troca as credenciais por uma API key que vale 2 horas. O cliente renova essa chave sozinho.
 - **Conexões:** a API da Pluggy **não lista** os items de uma conta Meu Pluggy. Por isso, cada `itemId` é cadastrado no PragFy, na tabela `conexoes`, por um endpoint de administração. A partir daí, a API consulta o status, o banco e a validade da autorização com `GET /items/{id}`.
-- **Sincronização:** um job diário lê `/accounts`, `/transactions`, `/bills` (faturas do cartão) e `/loans` (empréstimos) de cada item.
+- **Sincronização:** um job diário lê `/accounts`, `/transactions`, `/bills` (faturas do cartão), `/loans` (empréstimos) e `/investments` (caixinhas e investimentos) de cada item.
+  - Investimentos ativos viram registros em `investimentos`, com o valor líquido de hoje. Os resgatados por inteiro somem. Se o banco não liberar `/investments`, a sincronização segue sem eles.
   - Empréstimos e o saldo rotativo do cartão viram registros em `dividas`, com saldo e juros.
   - O ID externo de cada transação é a chave de idempotência, então nada é duplicado.
 - **Webhooks (opcional):** funcionam com items do Meu Pluggy (`transactions/created`, `item/updated`, `item/error`), mas exigem uma URL HTTPS pública. Entram quando a API estiver no Azure; no desenvolvimento, o job diário basta.
@@ -257,7 +258,7 @@ Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa 
 
 **Parcelas futuras ficam fora até o dia.** O banco já lista as próximas parcelas de uma compra no cartão, com a data de cada mês (`Mercadolivre*Mercadol 6/10` em 16/12). Elas aparecem no extrato em "Próximas parcelas" (`prevista: true`, total em `saidasPrevistas`), mas só entram no Entrou/Saiu quando chegar a data, no fuso de Brasília.
 
-**Resultado não é saldo.** O resultado do mês é o que entrou menos o que saiu. O saldo da conta e a fatura do cartão vêm de `/api/contas` e aparecem separados, no Início e em Gastos.
+**Resultado não é saldo.** O resultado do mês é o que entrou menos o que saiu. O saldo da conta e a fatura do cartão vêm de `/api/contas`, e o total na caixinha vem de `/api/investimentos`. Eles aparecem separados, no Início e em Gastos. O extrato também traz `guardado`: o que foi para a caixinha no mês menos o que foi resgatado. Assim dá para fechar a conta: saldo = o que havia + resultado − guardado.
 
 **Toda categoria pode ser trocada.** No extrato, tocar numa transação classificada abre a troca de categoria (`GET /api/transacoes/{id}`, que também diz quantas outras têm a mesma descrição). Com "lembrar", a troca vale para as iguais e para as próximas. Exemplo: um Pix do próprio nome vindo de um banco que não está conectado chega como "Entre suas contas" e não conta como entrada; se for o salário, o usuário troca uma vez e todos os meses passam a contar.
 

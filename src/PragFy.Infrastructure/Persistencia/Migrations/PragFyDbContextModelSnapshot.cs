@@ -1182,6 +1182,67 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                     b.ToTable("dividas", (string)null);
                 });
 
+            modelBuilder.Entity("PragFy.Domain.OpenFinance.Investimento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<Guid>("ConexaoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("conexao_id");
+
+                    b.Property<string>("IdExterno")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("id_externo");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("nome");
+
+                    b.Property<decimal>("Saldo")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("saldo");
+
+                    b.Property<string>("Subtipo")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("subtipo");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tipo");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_investimentos");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_investimentos_usuario_id");
+
+                    b.HasIndex("ConexaoId", "IdExterno")
+                        .IsUnique()
+                        .HasDatabaseName("ix_investimentos_conexao_id_id_externo");
+
+                    b.ToTable("investimentos", (string)null);
+                });
+
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Notificacao", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1743,6 +1804,16 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_dividas_conexoes_conexao_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.OpenFinance.Investimento", b =>
+                {
+                    b.HasOne("PragFy.Domain.OpenFinance.Conexao", null)
+                        .WithMany()
+                        .HasForeignKey("ConexaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_investimentos_conexoes_conexao_id");
                 });
 
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Notificacao", b =>

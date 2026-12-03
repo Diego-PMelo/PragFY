@@ -69,6 +69,13 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
             (b.FinanceCharges ?? []).Where(c => c.Type.StartsWith("LATE_PAYMENT", StringComparison.Ordinal)).Sum(c => c.Amount))).ToList();
     }
 
+    public async Task<IReadOnlyList<InvestimentoExterno>> ListarInvestimentosAsync(string itemId, CancellationToken ct)
+    {
+        var investimentos = await TodasAsPaginasAsync<PluggyInvestment>($"/investments?itemId={Uri.EscapeDataString(itemId)}", ct);
+        // TOTAL_WITHDRAWAL: resgatado por inteiro, não existe mais
+        return investimentos.Select(i => new InvestimentoExterno(i.Id, i.Name, i.Type, i.Subtype, i.Balance, i.Status != "TOTAL_WITHDRAWAL")).ToList();
+    }
+
     public async Task<IReadOnlyList<EmprestimoExterno>> ListarEmprestimosAsync(string itemId, CancellationToken ct)
     {
         var emprestimos = await TodasAsPaginasAsync<PluggyLoan>($"/loans?itemId={Uri.EscapeDataString(itemId)}", ct);

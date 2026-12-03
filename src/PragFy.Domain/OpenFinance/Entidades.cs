@@ -213,6 +213,38 @@ public sealed class RegraCategoria : IDadoDoUsuario
     public void Trocar(string categoriaId) => CategoriaId = categoriaId;
 }
 
+/// <summary>Caixinha ou aplicação do usuário, como o banco informa. Dinheiro dele, que não é gasto.</summary>
+public sealed class Investimento : IDadoDoUsuario
+{
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public Guid ConexaoId { get; private set; }
+    public string IdExterno { get; private set; } = null!;
+    public string Nome { get; private set; } = null!;
+    public string Tipo { get; private set; } = null!;
+    public string? Subtipo { get; private set; }
+    public decimal Saldo { get; private set; }
+    public DateTimeOffset AtualizadoEm { get; private set; }
+
+    private Investimento() { }
+
+    public static Investimento Criar(Conexao conexao, InvestimentoExterno e, DateTimeOffset agora)
+    {
+        var i = new Investimento { Id = Guid.CreateVersion7(), UsuarioId = conexao.UsuarioId, ConexaoId = conexao.Id, IdExterno = e.Id };
+        i.Atualizar(e, agora);
+        return i;
+    }
+
+    public void Atualizar(InvestimentoExterno e, DateTimeOffset agora)
+    {
+        Nome = e.Nome.Length > 160 ? e.Nome[..160] : e.Nome;
+        Tipo = e.Tipo;
+        Subtipo = e.Subtipo;
+        Saldo = e.Saldo;
+        AtualizadoEm = agora;
+    }
+}
+
 public enum TipoDivida
 {
     CartaoRotativo = 1,

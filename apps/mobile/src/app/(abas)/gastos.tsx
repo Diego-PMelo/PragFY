@@ -24,6 +24,7 @@ export default function Gastos() {
   const e = extrato.data;
   const resultado = Number(e?.resultado ?? 0);
   const saidas = Number(e?.saidas ?? 0);
+  const guardado = Number(e?.guardado ?? 0);
 
   // Entradas e Saídas mostram o que conta no Entrou/Saiu; caixinha, fatura e entre contas só aparecem em Todas
   const transacoes = (e?.transacoes ?? []).filter(
@@ -77,6 +78,15 @@ export default function Gastos() {
             <Total rotulo="Saiu" valor={formatarReais(e.saidas)} cor={cores.vermelho} />
             <Total rotulo="Resultado" valor={`${resultado < 0 ? '−' : ''}${formatarReais(Math.abs(resultado))}`} cor={resultado < 0 ? cores.vermelho : cores.verde} />
           </View>
+          {guardado !== 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Icone nome="lock-closed-outline" cor={cores.link} tamanho={15} />
+              <Text style={[fonte('500'), { flex: 1, color: cores.texto, fontSize: 13.5 }]}>
+                {guardado > 0 ? 'Guardou na caixinha' : 'Resgatou da caixinha'}{' '}
+                <Text style={[fonte('700'), { color: cores.link }]}>{formatarReais(Math.abs(guardado))}</Text> neste mês
+              </Text>
+            </View>
+          ) : null}
           <Texto fraco>
             Caixinha e investimentos, pagamento da fatura e transferências entre suas contas não entram nessa conta: o dinheiro continua seu. O
             dinheiro de um empréstimo também não: conta cada parcela paga, no mês em que sai.

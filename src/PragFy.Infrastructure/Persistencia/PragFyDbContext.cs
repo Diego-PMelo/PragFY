@@ -32,6 +32,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<Transacao> Transacoes => Set<Transacao>();
     public DbSet<RegraCategoria> RegrasCategoria => Set<RegraCategoria>();
     public DbSet<Divida> Dividas => Set<Divida>();
+    public DbSet<Investimento> Investimentos => Set<Investimento>();
     public DbSet<Notificacao> Notificacoes => Set<Notificacao>();
     public DbSet<PreferenciasPlano> PreferenciasPlano => Set<PreferenciasPlano>();
     public DbSet<LeituraIA> LeiturasIA => Set<LeituraIA>();
@@ -271,6 +272,20 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(d => d.Saldo).HasPrecision(14, 2);
             e.Property(d => d.TaxaMensal).HasPrecision(9, 6);
             e.Property(d => d.ParcelaMensal).HasPrecision(14, 2);
+        });
+
+        modelBuilder.Entity<Investimento>(e =>
+        {
+            e.ToTable("investimentos");
+            e.HasKey(i => i.Id);
+            e.HasIndex(i => new { i.ConexaoId, i.IdExterno }).IsUnique();
+            e.HasIndex(i => i.UsuarioId);
+            e.HasOne<Conexao>().WithMany().HasForeignKey(i => i.ConexaoId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(i => i.IdExterno).HasMaxLength(100);
+            e.Property(i => i.Nome).HasMaxLength(160);
+            e.Property(i => i.Tipo).HasMaxLength(30);
+            e.Property(i => i.Subtipo).HasMaxLength(30);
+            e.Property(i => i.Saldo).HasPrecision(14, 2);
         });
 
         modelBuilder.Entity<Notificacao>(e =>

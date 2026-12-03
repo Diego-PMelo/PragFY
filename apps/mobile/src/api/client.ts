@@ -87,6 +87,7 @@ export type Extrato = S['ExtratoResposta'];
 export type Transacao = S['TransacaoResposta'];
 export type TransacaoDetalhe = S['TransacaoDetalheResposta'];
 export type Conta = S['ContaResposta'];
+export type Investimento = S['InvestimentoResposta'];
 export type Notificacao = S['NotificacaoResposta'];
 export type Divida = S['DividaResposta'];
 export type Plano = S['PlanoResposta'];
