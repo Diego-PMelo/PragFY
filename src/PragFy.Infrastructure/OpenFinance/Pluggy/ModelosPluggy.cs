@@ -20,7 +20,8 @@ public sealed record PluggyCursor<T>(List<T>? Results, string? Next);
 
 public sealed record PluggyBankData(decimal? OverdraftUsedLimit);
 
-public sealed record PluggyCreditData(decimal? CreditLimit, decimal? MinimumPayment);
+/// <summary>Do cartão: limite, pagamento mínimo e quando a fatura aberta fecha e vence.</summary>
+public sealed record PluggyCreditData(decimal? CreditLimit, decimal? MinimumPayment, DateTimeOffset? BalanceCloseDate = null, DateTimeOffset? BalanceDueDate = null);
 
 public sealed record PluggyAccount(
     string Id,
@@ -69,7 +70,7 @@ public sealed record PluggyBill(
 
 public sealed record PluggyInterestRate(string? TaxPeriodicity, decimal? PreFixedRate, decimal? PostFixedRate);
 
-public sealed record PluggyInstallments(int? DueInstallments);
+public sealed record PluggyInstallments(int? DueInstallments, int? TotalNumberOfInstallments = null, int? PaidInstallments = null);
 
 public sealed record PluggyLoanPayments(decimal? ContractOutstandingBalance);
 

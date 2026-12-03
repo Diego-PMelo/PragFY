@@ -789,6 +789,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dividas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Um empréstimo em detalhe: contrato, parcelas, o que falta pagar e as parcelas pagas no extrato */
+        get: operations["ObterDivida"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cartao/fatura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A fatura aberta de cada cartão: fixos (assinaturas), compras e as parcelas de cada compra */
+        get: operations["ObterFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notificacoes": {
         parameters: {
             query?: never;
@@ -1177,7 +1211,7 @@ export interface components {
             limiteCredito: null | number | string;
         };
         /** @enum {unknown} */
-        Destino: "ContasDaVida" | "Escolhas" | "Dividas" | "Investido" | "FicouNaConta" | "Transacoes";
+        Destino: "ContasDaVida" | "Outros" | "Dividas" | "Investido" | "FicouNaConta" | "Transacoes" | "Servicos";
         DiagnosticoResposta: {
             vinculo: string;
             dependentes: string;
@@ -1201,7 +1235,38 @@ export interface components {
         Dificuldade: "Facil" | "Medio" | "Dificil";
         /** @enum {unknown} */
         Direcao: "Entrada" | "Saida";
+        DividaDetalheResposta: {
+            /** Format: uuid */
+            id: string;
+            banco: string;
+            tipo: components["schemas"]["TipoDivida"];
+            nome: string;
+            /** Format: double */
+            saldo: number | string;
+            /** Format: double */
+            taxaMensal: null | number | string;
+            /** Format: double */
+            parcelaMensal: null | number | string;
+            /** Format: int32 */
+            parcelasRestantes: null | number | string;
+            /** Format: int32 */
+            parcelasTotal: null | number | string;
+            /** Format: int32 */
+            parcelasPagas: null | number | string;
+            /** Format: date */
+            dataContratacao: null | string;
+            /** Format: double */
+            valorContratado: null | number | string;
+            /** Format: double */
+            faltaPagar: null | number | string;
+            /** Format: date */
+            terminaEm: null | string;
+            parcelasPagasNoExtrato: components["schemas"]["ParcelaPagaResposta"][];
+            podeMisturar: boolean;
+        };
         DividaDoPatrimonio: {
+            /** Format: uuid */
+            id: string;
             tipo: components["schemas"]["TipoDivida"];
             nome: string;
             /** Format: double */
@@ -1328,6 +1393,30 @@ export interface components {
             /** Format: double */
             valorDoMes: number | string;
         };
+        FaturaDetalhada: {
+            /** Format: uuid */
+            contaId: string;
+            cartao: string;
+            /** Format: date */
+            inicio: string;
+            /** Format: date */
+            fechamento: string;
+            /** Format: date */
+            vencimento: null | string;
+            cicloEstimado: boolean;
+            /** Format: double */
+            faturaAtual: number | string;
+            /** Format: double */
+            parcelasFuturas: number | string;
+            fixos: components["schemas"]["LancamentoDaFatura"][];
+            compras: components["schemas"]["LancamentoDaFatura"][];
+            /** Format: double */
+            outros: number | string;
+            /** Format: double */
+            totalFixos?: number | string;
+            /** Format: double */
+            totalCompras?: number | string;
+        };
         FixoDoMes: {
             nome: string;
             categoriaId: null | string;
@@ -1423,6 +1512,19 @@ export interface components {
             /** Format: double */
             valor: number | string;
         };
+        LancamentoDaFatura: {
+            /** Format: uuid */
+            transacaoId: string;
+            /** Format: date */
+            data: string;
+            descricao: string;
+            servico: null | string;
+            categoriaId: null | string;
+            /** Format: double */
+            valor: number | string;
+            direcao: components["schemas"]["Direcao"];
+            parcelas: null | components["schemas"]["ParcelasDaCompra"];
+        };
         LeituraResposta: {
             titulo: string;
             resumo: string;
@@ -1485,6 +1587,41 @@ export interface components {
         OrigemCategoria: "Agregador" | "Regra" | "Usuario" | null;
         /** @enum {unknown} */
         OrigemDosNumeros: "OpenFinance" | "Diagnostico";
+        ParcelaDaCompra: {
+            /** Format: int32 */
+            numero: number | string;
+            /** Format: date */
+            data: string;
+            /** Format: double */
+            valor: number | string;
+            situacao: components["schemas"]["SituacaoParcela"];
+            /** Format: uuid */
+            transacaoId: null | string;
+        };
+        ParcelaPagaResposta: {
+            /** Format: uuid */
+            transacaoId: string;
+            /** Format: date */
+            data: string;
+            descricao: string;
+            /** Format: double */
+            valor: number | string;
+        };
+        ParcelasDaCompra: {
+            /** Format: int32 */
+            atual: number | string;
+            /** Format: int32 */
+            total: number | string;
+            /** Format: double */
+            valorDaParcela: number | string;
+            /** Format: double */
+            totalDaCompra: number | string;
+            /** Format: int32 */
+            restantes: number | string;
+            /** Format: double */
+            valorRestante: number | string;
+            lista: components["schemas"]["ParcelaDaCompra"][];
+        };
         PatrimonioResposta: {
             /** Format: double */
             naConta: number | string;
@@ -1686,6 +1823,8 @@ export interface components {
             /** Format: int32 */
             dividas: number | string;
         };
+        /** @enum {unknown} */
+        SituacaoParcela: "Paga" | "NestaFatura" | "Proxima";
         SituacaoResposta: {
             /** Format: double */
             rendaMensal: number | string;
@@ -1765,6 +1904,7 @@ export interface components {
             meioDePagamento: null | string;
             contraparte: null | string;
             chaveContraparte: null | string;
+            servico: null | string;
         };
         TwoFactorRequest: {
             enable?: null | boolean;
@@ -2447,6 +2587,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DividaResposta"][];
+                };
+            };
+        };
+    };
+    ObterDivida: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DividaDetalheResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ObterFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaturaDetalhada"][];
                 };
             };
         };

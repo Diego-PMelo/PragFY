@@ -1,3 +1,4 @@
+using PragFy.Domain.Categorias;
 using System.Collections.Concurrent;
 using PragFy.Domain.IA;
 using PragFy.Domain.OpenFinance;
@@ -31,7 +32,7 @@ internal sealed class IAFalsa : IAssistenteIA, ILoteDeAnalises
         IReadOnlyList<EconomiaProposta> propostas =
         [
             new("apostas", "Parar com as apostas", "R$ 80 em sites de apostas no mês.", 80m, Dificuldade.Dificil),
-            new("delivery", "Pedir delivery menos vezes", "Trocar metade por marmita.", 9999m, Dificuldade.Medio),   // maior que o gasto
+            new(CatalogoCategorias.DeliveryApp, "Pedir delivery menos vezes", "Trocar metade por marmita.", 9999m, Dificuldade.Medio),   // maior que o gasto
             new("mercado", "Cortar o mercado", "Essencial não se corta.", 100m, Dificuldade.Facil),              // essencial
         ];
         return Task.FromResult(new RespostaIA<IReadOnlyList<EconomiaProposta>>(propostas, Uso));

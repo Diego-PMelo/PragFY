@@ -23,7 +23,7 @@ public class CategorizacaoTests
     [InlineData("Salary", Direcao.Entrada, "salario")]
     [InlineData("Groceries", Direcao.Saida, "mercado")]
     [InlineData("Gas stations", Direcao.Saida, "transporte")]
-    [InlineData("Food delivery", Direcao.Saida, "delivery")]
+    [InlineData("Food delivery", Direcao.Saida, "delivery-app")]
     [InlineData("Gambling", Direcao.Saida, "apostas")]
     [InlineData("Bank fees", Direcao.Saida, "tarifas")]
     [InlineData("Interests charged", Direcao.Saida, "juros")]
@@ -70,10 +70,10 @@ public class CategorizacaoTests
     [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]   // todo Pix, até para empresa
     [InlineData("Transferência enviada pelo Pix - NUUVEM LTDA", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]
     [InlineData("LATAM AIR*FMYZJS", Direcao.Saida, "Airport and airlines", "lazer")]
-    [InlineData("EBN*CRUNCHYRO", Direcao.Saida, "Services", "assinaturas")]
-    [InlineData("EC *MELIMAIS", Direcao.Saida, "Online shopping", "assinaturas")]
-    [InlineData("MERCADOLIVRE*MERCADOL", Direcao.Saida, "Shopping", "outros")]
-    [InlineData("MERCADO*MERCADOLIVRE", Direcao.Saida, "Shopping", "outros")]          // não é supermercado
+    [InlineData("EBN*CRUNCHYRO", Direcao.Saida, "Services", "streaming")]
+    [InlineData("EC *MELIMAIS", Direcao.Saida, "Online shopping", "streaming")]
+    [InlineData("MERCADOLIVRE*MERCADOL", Direcao.Saida, "Shopping", "compras-online")]
+    [InlineData("MERCADO*MERCADOLIVRE", Direcao.Saida, "Shopping", "compras-online")]          // não é supermercado
     [InlineData("PG *CATARSE CRIS ORDE", Direcao.Saida, "Shopping", "outros")]
     [InlineData("Pagamento efetuado PAGSEGURO TECNOLOGIA LTDA", Direcao.Saida, "Services", "outros")]   // compra genérica
     [InlineData("Pagamento efetuado EUGENIO RAULINO KOERICH S A", Direcao.Saida, "Houseware", "outros")]

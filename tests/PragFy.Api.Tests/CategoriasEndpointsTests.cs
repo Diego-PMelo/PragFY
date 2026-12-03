@@ -24,9 +24,9 @@ public class CategoriasEndpointsTests(PragFyApiFactory factory) : IClassFixture<
         Assert.NotNull(catalogo);
         Assert.Equal(12, catalogo.Receitas.Count);
         Assert.Equal(
-            ["essencial", "ajustavel", "custo-dinheiro", "risco", "divida", "transacoes"],
+            ["essencial", "ajustavel", "custo-dinheiro", "risco", "divida", "transacoes", "servicos"],
             catalogo.Grupos.Select(g => g.Id));
-        Assert.Equal(19, catalogo.Grupos.Sum(g => g.Categorias.Count));
+        Assert.Equal(22, catalogo.Grupos.Sum(g => g.Categorias.Count));
         Assert.Equal(["pix-saida", "ted-saida"], catalogo.Grupos.Single(g => g.Id == "transacoes").Categorias.Select(c => c.Id));
         Assert.Contains(catalogo.Grupos.Single(g => g.Id == "risco").Categorias, c => c.Id == "apostas");
         Assert.Equal(["entre-contas", "fatura-cartao", "investimentos"], catalogo.Transferencias.Select(c => c.Id));

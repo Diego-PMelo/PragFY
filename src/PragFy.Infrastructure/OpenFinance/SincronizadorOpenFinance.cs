@@ -118,7 +118,12 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
             }
 
             if (externa.Tipo == TipoConta.Cartao)
+            {
                 faturasPorCartao[externa.Id] = await openFinance.ListarFaturasAsync(externa.Id, ct);
+                // Sem o fechamento do banco, estima pelas faturas fechadas: a fatura fecha uns dias antes de vencer
+                var estimado = CicloDaFatura.EstimarPelasFaturas(faturasPorCartao[externa.Id], hoje);
+                conta.EstimarCicloDaFatura(estimado?.Fechamento, estimado?.Vencimento);
+            }
         }
 
         // O histórico fora da janela também acompanha as regras: as do PragFy melhoram a cada versão

@@ -40,7 +40,7 @@ public static class CategoriasEndpoints
             .Select(g => new GrupoResposta(
                 g.Id, g.Nome, g.Descricao, g.Cor,
                 categorias.Where(c => c.GrupoId == g.Id).Select(Map).ToList(),
-                Destinos.DoGrupo(g.Id) ?? Destino.Escolhas))
+                Destinos.DoGrupo(g.Id) ?? Destino.Outros))
             .ToList();
 
         var transferencias = categorias.Where(c => c.Tipo == TipoMovimento.Transferencia).Select(Map).ToList();

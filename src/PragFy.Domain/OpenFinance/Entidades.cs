@@ -74,6 +74,13 @@ public sealed class Conta : IDadoDoUsuario
     public decimal Saldo { get; private set; }
     public decimal? LimiteCredito { get; private set; }
     public decimal? ChequeEspecialUsado { get; private set; }
+
+    /// <summary>Cartão: quando a fatura aberta fecha e vence. Do banco ou estimado pelas faturas fechadas.</summary>
+    public DateOnly? FechamentoFatura { get; private set; }
+    public DateOnly? VencimentoFatura { get; private set; }
+
+    /// <summary>O fechamento foi estimado pelas faturas fechadas, porque o banco não informou.</summary>
+    public bool FechamentoEstimado { get; private set; }
     public DateTimeOffset AtualizadaEm { get; private set; }
 
     private Conta() { }
@@ -93,7 +100,19 @@ public sealed class Conta : IDadoDoUsuario
         Saldo = e.Saldo;
         LimiteCredito = e.LimiteCredito;
         ChequeEspecialUsado = e.ChequeEspecialUsado;
+        FechamentoFatura = e.FechamentoFatura;
+        VencimentoFatura = e.VencimentoFatura;
+        FechamentoEstimado = false;
         AtualizadaEm = agora;
+    }
+
+    /// <summary>Sem o fechamento do banco, usa a estimativa pelas faturas fechadas.</summary>
+    public void EstimarCicloDaFatura(DateOnly? fechamento, DateOnly? vencimento)
+    {
+        if (FechamentoFatura is not null || fechamento is null) return;
+        FechamentoFatura = fechamento;
+        VencimentoFatura = vencimento;
+        FechamentoEstimado = true;
     }
 }
 
@@ -141,6 +160,9 @@ public sealed class Transacao : IDadoDoUsuario
 
     /// <summary>Junta as variações do nome ("64 385 096 FULANO" e "Fulano") para somar no extrato.</summary>
     public string? ChaveContraparte => ContraparteParaExibir is { } c ? NormalizacaoDescricao.Chave(c) : null;
+
+    /// <summary>O serviço online reconhecido pela descrição (iFood, Uber, Netflix...). Junta as compras no extrato.</summary>
+    public string? Servico => Categorias.Servicos.Reconhecer(DescricaoOriginal ?? Descricao)?.Nome;
 
     public string? CategoriaId { get; private set; }
     public OrigemCategoria? OrigemCategoria { get; private set; }
@@ -333,6 +355,10 @@ public sealed class Divida : IDadoDoUsuario
     /// <summary>Quando o empréstimo foi contratado e por quanto, se o banco informa: reconhecem o dinheiro dele entrando na conta.</summary>
     public DateOnly? DataContratacao { get; private set; }
     public decimal? ValorContratado { get; private set; }
+
+    /// <summary>Quantas parcelas o contrato tem e quantas já foram pagas, se o banco informa.</summary>
+    public int? ParcelasTotal { get; private set; }
+    public int? ParcelasPagas { get; private set; }
     public DateTimeOffset AtualizadaEm { get; private set; }
 
     private Divida() { }
@@ -354,6 +380,8 @@ public sealed class Divida : IDadoDoUsuario
         ParcelaMensal = d.ParcelaMensal;
         DataContratacao = d.DataContratacao ?? DataContratacao;
         ValorContratado = d.ValorContratado ?? ValorContratado;
+        ParcelasTotal = d.ParcelasTotal ?? ParcelasTotal;
+        ParcelasPagas = d.ParcelasPagas ?? ParcelasPagas;
         AtualizadaEm = agora;
     }
 }

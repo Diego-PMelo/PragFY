@@ -6,6 +6,8 @@ public sealed record DividaEncontrada(string IdExterno, TipoDivida Tipo, string 
 {
     public DateOnly? DataContratacao { get; init; }
     public decimal? ValorContratado { get; init; }
+    public int? ParcelasTotal { get; init; }
+    public int? ParcelasPagas { get; init; }
 }
 
 /// <summary>Quando e por quanto um empréstimo foi contratado: o crédito dele na conta vira "Empréstimo".</summary>
@@ -48,6 +50,8 @@ public static class IdentificacaoDividas
             {
                 DataContratacao = e.DataContratacao,
                 ValorContratado = e.ValorContratado,
+                ParcelasTotal = e.ParcelasTotal,
+                ParcelasPagas = e.ParcelasPagas,
             };
         }
     }

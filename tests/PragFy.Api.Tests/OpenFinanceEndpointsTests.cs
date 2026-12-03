@@ -30,6 +30,51 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         (await client.GetFromJsonAsync<ExtratoResposta>($"/api/transacoes?mes={Mes}", JsonTeste.Opcoes))!;
 
     [Fact]
+    public async Task A_fatura_aberta_separa_fixos_e_compras_com_as_parcelas()
+    {
+        var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, "fatura-of@pragfy.test");
+        var itemId = Guid.NewGuid().ToString();
+        var cenario = factory.OpenFinance.CenarioMaria(itemId, Dia);
+        // O cartão com o fechamento informado pelo banco, e uma compra em 3 parcelas: a 2ª nesta fatura, a 3ª na próxima
+        var cartao = cenario.Contas[1] with { FechamentoFatura = Dia.AddDays(10), VencimentoFatura = Dia.AddDays(17) };
+        cenario.Contas[1] = cartao;
+        TransacaoExterna T(string id, string descricao, decimal valor, DateOnly data) =>
+            new($"{itemId[..8]}-{id}", data, descricao, descricao.ToUpperInvariant(), valor, Direcao.Saida, "Shopping", null, true);
+        cenario.Transacoes[cartao.Id].AddRange([
+            T("p1", "Loja Exemplo 1/3", 100m, Dia.AddMonths(-1)),
+            T("p2", "Loja Exemplo 2/3", 100m, Dia),
+            T("p3", "Loja Exemplo 3/3", 100m, Dia.AddMonths(1)),
+        ]);
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/conexoes", new { itemId })).StatusCode);
+
+        var f = Assert.Single((await client.GetFromJsonAsync<List<FaturaDetalhada>>("/api/cartao/fatura", JsonTeste.Opcoes))!);
+
+        Assert.Equal((Dia.AddDays(10), Dia.AddDays(17), false), (f.Fechamento, f.Vencimento, f.CicloEstimado));
+        Assert.Equal(100m, f.ParcelasFuturas);
+        Assert.Equal(3200m - 100m, f.FaturaAtual);
+        Assert.Contains(f.Compras, c => c.Servico == "iFood" && c.Valor == 62m);
+        var parcelada = Assert.Single(f.Compras, c => c.Parcelas is not null);
+        Assert.Equal((2, 3, 1, 100m), (parcelada.Parcelas!.Atual, parcelada.Parcelas.Total, parcelada.Parcelas.Restantes, parcelada.Parcelas.ValorRestante));
+        Assert.Equal([SituacaoParcela.Paga, SituacaoParcela.NestaFatura, SituacaoParcela.Proxima], parcelada.Parcelas.Lista.Select(p => p.Situacao));
+        Assert.Equal(f.FaturaAtual - f.TotalFixos - f.TotalCompras, f.Outros);
+    }
+
+    [Fact]
+    public async Task O_emprestimo_abre_com_as_parcelas_e_o_que_falta_pagar()
+    {
+        var (client, _, _) = await MariaConectadaAsync("divida-detalhe@pragfy.test");
+        var patrimonio = await client.GetFromJsonAsync<PatrimonioResposta>("/api/patrimonio", JsonTeste.Opcoes);
+        var crediario = Assert.Single(patrimonio!.Dividas, d => d.Nome == "Crediário Geladeira");
+
+        var d = await client.GetFromJsonAsync<DividaDetalheResposta>($"/api/dividas/{crediario.Id}", JsonTeste.Opcoes);
+
+        Assert.Equal(("Banco Horizonte", 6, 1080m), (d!.Banco, d.ParcelasRestantes, d.Saldo));
+        Assert.Equal(6 * d.ParcelaMensal, d.FaltaPagar);
+        Assert.Empty(d.ParcelasPagasNoExtrato);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/dividas/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Cadastrar_o_item_sincroniza_contas_transacoes_dividas_e_avisa_o_que_classificar()
     {
         var (client, sync, _) = await MariaConectadaAsync("maria-of@pragfy.test");
@@ -45,7 +90,9 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         Assert.Equal("salario", Categoria("Salário"));
         Assert.Equal("mercado", Categoria("Atacarejo"));
         Assert.Equal("apostas", Categoria("Site de apostas"));
-        Assert.Equal("delivery", Categoria("Lanche"));
+        Assert.Equal(CatalogoCategorias.DeliveryApp, Categoria("Lanche"));   // a Pluggy diz "Food delivery"
+        Assert.Equal("iFood", extrato.Transacoes.Single(t => t.Descricao.StartsWith("Lanche")).Servico);
+        Assert.Null(extrato.Transacoes.Single(t => t.Descricao.StartsWith("Atacarejo")).Servico);
         Assert.Equal("fatura-cartao", Categoria("Pagamento fatura"));
         Assert.Equal("outros", Categoria("Compra deb"));
 

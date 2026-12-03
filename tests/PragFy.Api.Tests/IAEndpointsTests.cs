@@ -1,3 +1,4 @@
+using PragFy.Domain.Categorias;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
@@ -63,8 +64,8 @@ public class IAEndpointsTests(PragFyApiFactory factory) : IClassFixture<PragFyAp
         var economias = await r.Content.ReadFromJsonAsync<EconomiasResposta>(JsonTeste.Opcoes);
 
         // A IA sugeriu 3; o mercado (essencial) caiu e o delivery foi limitado ao gasto real
-        Assert.Equal(["apostas", "delivery"], economias!.Sugestoes.Select(s => s.CategoriaId).Order());
-        var delivery = economias.Sugestoes.Single(s => s.CategoriaId == "delivery");
+        Assert.Equal(["apostas", CatalogoCategorias.DeliveryApp], economias!.Sugestoes.Select(s => s.CategoriaId).Order());
+        var delivery = economias.Sugestoes.Single(s => s.CategoriaId == CatalogoCategorias.DeliveryApp);
         Assert.Equal(delivery.ValorAtual, delivery.EconomiaMensal);
         Assert.Equal(62m, delivery.ValorAtual);
 

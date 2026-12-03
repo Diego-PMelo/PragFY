@@ -72,7 +72,7 @@ internal sealed class OpenFinanceFalso : IOpenFinanceProvider
         ];
         cenario.Transacoes[cartao.Id] =
         [
-            T("k1", "Lanche delivery", 62m, Direcao.Saida, "Food delivery"),
+            T("k1", "Lanche delivery iFood", 62m, Direcao.Saida, "Food delivery"),
             T("k2", "Compra deb 2211 Loja 04", 89m, Direcao.Saida, "Shopping"),
         ];
         cenario.Faturas[cartao.Id] = [new($"{p}-f1", dia.AddDays(-20), 3100m, 200m, 416m)];

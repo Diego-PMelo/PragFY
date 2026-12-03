@@ -16,3 +16,4 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido e as consequ�
 | [0010](0010-mes-tipico-por-padroes.md) | Plano pelo mês típico (padrões), com renda extra e o fora do padrão à parte | Aceita |
 | [0011](0011-destinos-do-dinheiro.md) | App organizado por destinos do dinheiro (planilha automática) e patrimônio | Aceita |
 | [0012](0012-transacoes-pix-ted-e-emprestimo.md) | Transações (PIX e TED) como destino, extrato por categoria e empréstimo como entrada | Aceita |
+| [0013](0013-servicos-online.md) | Serviços online como destino próprio; Escolhas vira Outros | Aceita |

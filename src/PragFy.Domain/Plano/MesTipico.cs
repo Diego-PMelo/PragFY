@@ -222,7 +222,7 @@ public static class AnaliseDePadroes
             foreach (var g in variavelSaida.GroupBy(t => t.CategoriaId ?? ""))
                 porCategoria[g.Key] = porCategoria.GetValueOrDefault(g.Key) + decimal.Round(gastoVariavel * g.Sum(t => t.Valor) / totalVariavel, 2);
         var porDestino = porCategoria
-            .GroupBy(kv => Categorias.Destinos.DaCategoria(kv.Key == "" ? null : kv.Key) ?? Destino.Escolhas)
+            .GroupBy(kv => Categorias.Destinos.DaCategoria(kv.Key == "" ? null : kv.Key) ?? Destino.Outros)
             .ToDictionary(g => g.Key, g => g.Select(kv => new TotalPorCategoria(kv.Key, kv.Value)).Where(c => c.Total > 0).OrderByDescending(c => c.Total).ToList());
 
         return new PerfilDoMes(n, porPadroes, rendaFixa, rendaVariavel, gastoFixo, gastoVariavel, parcelas,
