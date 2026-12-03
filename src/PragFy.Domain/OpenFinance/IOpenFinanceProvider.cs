@@ -61,6 +61,15 @@ public sealed record EmprestimoExterno(
     decimal? TaxaMensal,
     int? ParcelasRestantes);
 
+/// <summary>Aplicação no banco (caixinha, CDB, fundo...). Saldo líquido de impostos e taxas.</summary>
+public sealed record InvestimentoExterno(
+    string Id,
+    string Nome,
+    string Tipo,
+    string? Subtipo,
+    decimal Saldo,
+    bool Ativo);
+
 /// <summary>
 /// Porta de entrada do Open Finance (ADR 0004, 0007 e 0008). Na edição Pessoal é o Meu Pluggy;
 /// na Comercial será o plano pago da Pluggy. O resto do sistema não sabe qual está em uso.
@@ -78,6 +87,9 @@ public interface IOpenFinanceProvider
     Task<IReadOnlyList<TransacaoExterna>> ListarTransacoesAsync(string contaId, DateOnly desde, CancellationToken ct);
 
     Task<IReadOnlyList<FaturaExterna>> ListarFaturasAsync(string contaId, CancellationToken ct);
+
+    /// <summary>Caixinhas e aplicações do item (no Nubank, as caixinhas vêm como CDB).</summary>
+    Task<IReadOnlyList<InvestimentoExterno>> ListarInvestimentosAsync(string itemId, CancellationToken ct);
 
     Task<IReadOnlyList<EmprestimoExterno>> ListarEmprestimosAsync(string itemId, CancellationToken ct);
 }

@@ -133,6 +133,9 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
         // Dívida que sumiu do banco foi quitada
         db.Dividas.RemoveRange(dividas.Where(x => encontradas.All(d => d.IdExterno != x.IdExterno)));
 
+        // Caixinhas e aplicações. Se o banco não liberar investimentos, a sincronização vale mesmo assim
+        await SincronizarInvestimentosAsync(conexao, agora, ct);
+
         // Notificações
         if (novasPendentes > 0)
             Notificar(conexao.UsuarioId, Notificacao.TipoAClassificar,
@@ -155,6 +158,30 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
 
         var pendentesTotal = await db.Transacoes.CountAsync(t => t.CategoriaId == null, ct);
         return new(contasExternas.Count, novas, pendentesTotal, encontradas.Count);
+    }
+
+    private async Task SincronizarInvestimentosAsync(Conexao conexao, DateTimeOffset agora, CancellationToken ct)
+    {
+        IReadOnlyList<InvestimentoExterno> externos;
+        try
+        {
+            externos = await openFinance.ListarInvestimentosAsync(conexao.ItemId, ct);
+        }
+        catch (Exception e) when (e is OpenFinanceIndisponivelException or HttpRequestException)
+        {
+            return;
+        }
+
+        var ativos = externos.Where(i => i.Ativo).ToList();
+        var existentes = await db.Investimentos.Where(i => i.ConexaoId == conexao.Id).ToListAsync(ct);
+        foreach (var e in ativos)
+        {
+            var existente = existentes.FirstOrDefault(x => x.IdExterno == e.Id);
+            if (existente is null) db.Investimentos.Add(Investimento.Criar(conexao, e, agora));
+            else existente.Atualizar(e, agora);
+        }
+        // Resgatado por inteiro ou encerrado
+        db.Investimentos.RemoveRange(existentes.Where(x => ativos.All(e => e.Id != x.IdExterno)));
     }
 
     private Task<bool> JaNotificadoAsync(string tipo, string banco, DateTimeOffset desde, CancellationToken ct) =>

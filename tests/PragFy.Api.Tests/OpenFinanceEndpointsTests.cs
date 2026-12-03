@@ -177,6 +177,45 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Caixinhas_aparecem_com_o_saldo_e_o_guardado_no_mes()
+    {
+        var (client, sync, itemId) = await MariaConectadaAsync("caixinha@pragfy.test");
+        var cenario = factory.OpenFinance.Itens[itemId];
+        cenario.Investimentos.Add(new($"{itemId[..8]}-v1", "Caixinha Reserva", "FIXED_INCOME", "CDB", 10095.30m, true));
+        cenario.Investimentos.Add(new($"{itemId[..8]}-v2", "Caixinha antiga", "FIXED_INCOME", "CDB", 0m, false));
+        var corrente = cenario.Contas[0].Id;
+        cenario.Transacoes[corrente].Add(new($"{itemId[..8]}-a1", Dia, "Aplicação RDB", null, 1000m, Direcao.Saida, "Investments", null, true));
+        cenario.Transacoes[corrente].Add(new($"{itemId[..8]}-a2", Dia, "Resgate RDB", null, 300m, Direcao.Entrada, "Investments", null, true));
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+
+        var investimentos = await client.GetFromJsonAsync<List<InvestimentoResposta>>("/api/investimentos", JsonTeste.Opcoes);
+        var caixinha = Assert.Single(investimentos!);   // a resgatada por inteiro não aparece
+        Assert.Equal(("Caixinha Reserva", 10095.30m), (caixinha.Nome, caixinha.Saldo));
+        Assert.Equal(700m, (await ExtratoAsync(client)).Guardado);
+
+        // Resgatou tudo: some na próxima sincronização
+        cenario.Investimentos.Clear();
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+        Assert.Empty((await client.GetFromJsonAsync<List<InvestimentoResposta>>("/api/investimentos", JsonTeste.Opcoes))!);
+    }
+
+    [Fact]
+    public async Task Banco_sem_investimentos_liberados_nao_impede_a_sincronizacao()
+    {
+        var (client, sync, _) = await MariaConectadaAsync("sem-investimentos@pragfy.test");
+        factory.OpenFinance.InvestimentosRecusados = true;
+        try
+        {
+            var r = await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        }
+        finally
+        {
+            factory.OpenFinance.InvestimentosRecusados = false;
+        }
+    }
+
+    [Fact]
     public async Task Classificar_a_ultima_pendente_encerra_o_aviso()
     {
         var (client, _, _) = await MariaConectadaAsync("aviso@pragfy.test");

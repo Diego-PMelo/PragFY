@@ -22,6 +22,8 @@ public sealed record CadastrarConexaoRequisicao(string ItemId);
 
 public sealed record SincronizacaoResposta(ConexaoResposta Conexao, int TransacoesNovas, int Pendentes, int Dividas);
 
+public sealed record InvestimentoResposta(Guid Id, string Banco, string Nome, string Tipo, string? Subtipo, decimal Saldo, DateTimeOffset AtualizadoEm);
+
 public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoConta Tipo, string Nome, string? Numero, decimal Saldo, decimal? LimiteCredito);
 
 public sealed record TransacaoResposta(
@@ -31,7 +33,8 @@ public sealed record TransacaoResposta(
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
-    IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, IReadOnlyList<TransacaoResposta> Transacoes, decimal SaidasPrevistas);
+    IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, IReadOnlyList<TransacaoResposta> Transacoes, decimal SaidasPrevistas,
+    decimal Guardado);
 
 /// <summary>Uma transação e quantas outras têm a mesma descrição e o mesmo sentido (o "lembrar" vale para elas).</summary>
 public sealed record TransacaoDetalheResposta(TransacaoResposta Transacao, int Iguais);
@@ -59,6 +62,8 @@ public static class OpenFinanceEndpoints
 
         var dados = app.MapGroup("/api").WithTags("Open Finance").RequireAuthorization();
         dados.MapGet("/contas", ListarContasAsync).WithName("ListarContas");
+        dados.MapGet("/investimentos", ListarInvestimentosAsync).WithName("ListarInvestimentos")
+            .WithSummary("Caixinhas e aplicações, com o saldo informado pelo banco");
         dados.MapGet("/transacoes", ExtratoAsync).WithName("ObterExtrato").WithSummary("Transações e resumo de um mês (?mes=2026-11)");
         dados.MapGet("/transacoes/{id:guid}", ObterTransacaoAsync).WithName("ObterTransacao").WithSummary("Uma transação, para trocar a categoria");
         dados.MapGet("/transacoes/pendentes", PendentesAsync).WithName("ListarPendentes").WithSummary("Transações sem categoria (\"A classificar\")");
@@ -190,7 +195,7 @@ public static class OpenFinanceEndpoints
 
         return TypedResults.Ok(new ExtratoResposta(
             inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture), resumo.Entradas, resumo.Saidas, resumo.Resultado,
-            resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje)).ToList(), resumo.SaidasPrevistas));
+            resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje)).ToList(), resumo.SaidasPrevistas, resumo.Guardado));
     }
 
     private static async Task<Results<Ok<TransacaoDetalheResposta>, NotFound>> ObterTransacaoAsync(
@@ -265,6 +270,13 @@ public static class OpenFinanceEndpoints
         var nomes = await NomesDasContasAsync(db, ct);
         return TypedResults.Ok(new ClassificacaoResposta(Mapear(transacao, nomes, Hoje(relogio)), outras));
     }
+
+    private static async Task<List<InvestimentoResposta>> ListarInvestimentosAsync(PragFyDbContext db, CancellationToken ct) =>
+        await (from i in db.Investimentos
+               join x in db.Conexoes on i.ConexaoId equals x.Id
+               orderby i.Saldo descending
+               select new InvestimentoResposta(i.Id, x.Banco, i.Nome, i.Tipo, i.Subtipo, i.Saldo, i.AtualizadoEm))
+              .ToListAsync(ct);
 
     private static async Task<List<DividaResposta>> ListarDividasAsync(PragFyDbContext db, CancellationToken ct) =>
         await (from d in db.Dividas

@@ -44,6 +44,14 @@ public sealed record PluggyTransaction(
     string? Category,
     string? CategoryId);
 
+public sealed record PluggyInvestment(
+    string Id,
+    string Name,
+    string Type,
+    string? Subtype,
+    string? Status,
+    decimal Balance);
+
 public sealed record PluggyFinanceCharge(string Type, decimal Amount);
 
 public sealed record PluggyBill(

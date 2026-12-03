@@ -60,9 +60,10 @@ export default function Inicio() {
             valor={`${resultado < 0 ? '−' : ''}${formatarReais(Math.abs(resultado))}`}
             degrade={resultado < 0 ? 'vermelho' : 'azul'}
             nota={
-              resultado < 0
+              (resultado < 0
                 ? 'Até agora saiu mais do que entrou neste mês. Caixinha e transferências entre suas contas não contam.'
-                : 'Até agora entrou mais do que saiu neste mês.'
+                : 'Até agora entrou mais do que saiu neste mês.') +
+              (Number(e.guardado) > 0 ? ` Você guardou ${formatarReais(e.guardado)} na caixinha.` : '')
             }
             blocos={[
               { icone: 'arrow-down-circle-outline', rotulo: 'Entrou', valor: formatarReais(e.entradas) },

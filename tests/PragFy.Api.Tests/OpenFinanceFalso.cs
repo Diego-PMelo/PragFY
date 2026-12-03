@@ -11,6 +11,7 @@ internal sealed class CenarioItem
     public Dictionary<string, List<TransacaoExterna>> Transacoes { get; } = [];
     public Dictionary<string, List<FaturaExterna>> Faturas { get; } = [];
     public List<EmprestimoExterno> Emprestimos { get; } = [];
+    public List<InvestimentoExterno> Investimentos { get; } = [];
 }
 
 /// <summary>Open Finance de mentira para os testes: nenhum teste chama a Pluggy de verdade.</summary>
@@ -32,6 +33,14 @@ internal sealed class OpenFinanceFalso : IOpenFinanceProvider
 
     public Task<IReadOnlyList<FaturaExterna>> ListarFaturasAsync(string contaId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<FaturaExterna>>(Itens.Values.SelectMany(c => c.Faturas.TryGetValue(contaId, out var l) ? l : []).ToList());
+
+    /// <summary>Simula um banco que não libera investimentos para as credenciais.</summary>
+    public bool InvestimentosRecusados { get; set; }
+
+    public Task<IReadOnlyList<InvestimentoExterno>> ListarInvestimentosAsync(string itemId, CancellationToken ct) =>
+        InvestimentosRecusados
+            ? throw new OpenFinanceIndisponivelException("A Pluggy recusou o acesso a /investments (403).")
+            : Task.FromResult<IReadOnlyList<InvestimentoExterno>>(Itens[itemId].Investimentos.ToList());
 
     public Task<IReadOnlyList<EmprestimoExterno>> ListarEmprestimosAsync(string itemId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<EmprestimoExterno>>(Itens[itemId].Emprestimos.ToList());

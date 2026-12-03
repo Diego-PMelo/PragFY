@@ -5,7 +5,8 @@ namespace PragFy.Domain.OpenFinance;
 public sealed record TotalPorCategoria(string CategoriaId, decimal Total);
 
 public sealed record ResumoMensal(
-    decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes, IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, decimal SaidasPrevistas);
+    decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes, IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, decimal SaidasPrevistas,
+    decimal Guardado);
 
 /// <summary>
 /// Resumo do mês. Transferências (fatura, entre contas, aplicações) ficam de fora para não contar
@@ -21,6 +22,12 @@ public static class CalculoResumoMensal
         var contam = naoSaoTransferencia.Where(t => !t.Prevista(hoje)).ToList();
         var previstas = naoSaoTransferencia.Where(t => t.Prevista(hoje) && t.Direcao == Direcao.Saida).Sum(t => t.Valor);
 
+        // Quanto foi para a caixinha e investimentos, menos o que voltou (negativo: resgatou mais do que guardou).
+        // Não é gasto, mas saiu da conta: é o que explica o saldo cair sem "Saiu".
+        var aplicacoes = lista.Where(t => t.CategoriaId == CatalogoCategorias.Investimentos && !t.Prevista(hoje)).ToList();
+        var guardado = aplicacoes.Where(t => t.Direcao == Direcao.Saida).Sum(t => t.Valor)
+                       - aplicacoes.Where(t => t.Direcao == Direcao.Entrada).Sum(t => t.Valor);
+
         var entradas = contam.Where(t => t.Direcao == Direcao.Entrada).Sum(t => t.Valor);
         var saidas = contam.Where(t => t.Direcao == Direcao.Saida).Sum(t => t.Valor);
         var porCategoria = contam.Where(t => t.Direcao == Direcao.Saida && t.CategoriaId is not null)
@@ -29,6 +36,6 @@ public static class CalculoResumoMensal
             .OrderByDescending(x => x.Total)
             .ToList();
 
-        return new ResumoMensal(entradas, saidas, entradas - saidas, lista.Count(t => t.Pendente), porCategoria, previstas);
+        return new ResumoMensal(entradas, saidas, entradas - saidas, lista.Count(t => t.Pendente), porCategoria, previstas, guardado);
     }
 }

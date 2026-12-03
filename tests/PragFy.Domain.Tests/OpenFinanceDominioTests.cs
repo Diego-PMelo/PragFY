@@ -288,6 +288,21 @@ public class ResumoMensalTests
     }
 
     [Fact]
+    public void Guardado_e_o_que_foi_para_a_caixinha_menos_o_que_voltou()
+    {
+        var t = CategorizacaoTests.Transacao;
+        var resumo = CalculoResumoMensal.Calcular(
+        [
+            t("Salário", Direcao.Entrada, null, 4449.32m, "salario"),
+            t("Aplicação RDB", Direcao.Saida, null, 10000m, CatalogoCategorias.Investimentos),
+            t("Resgate RDB", Direcao.Entrada, null, 1500m, CatalogoCategorias.Investimentos),
+        ]);
+
+        Assert.Equal(0m, resumo.Saidas);                // guardar não é gastar
+        Assert.Equal(8500m, resumo.Guardado);
+    }
+
+    [Fact]
     public void Parcela_futura_so_conta_quando_chegar_o_dia()
     {
         var t = CategorizacaoTests.Transacao;
