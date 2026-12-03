@@ -132,6 +132,12 @@ public sealed class Transacao : IDadoDoUsuario
         SugestaoPorque = porque;
     }
 
+    /// <summary>
+    /// Lançamento com data futura, como as próximas parcelas de uma compra no cartão, que o banco já lista.
+    /// Aparece no extrato, mas só entra no Entrou/Saiu quando chegar o dia.
+    /// </summary>
+    public bool Prevista(DateOnly? hoje) => hoje is { } h && Data > h;
+
     /// <summary>Sem categoria: aparece em "A classificar".</summary>
     public bool Pendente => CategoriaId is null;
 

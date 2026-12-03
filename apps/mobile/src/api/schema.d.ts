@@ -653,6 +653,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transacoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uma transação, para trocar a categoria */
+        get: operations["ObterTransacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transacoes/pendentes": {
         parameters: {
             query?: never;
@@ -1187,6 +1204,8 @@ export interface components {
             pendentes: number | string;
             saidasPorCategoria: components["schemas"]["TotalPorCategoria"][];
             transacoes: components["schemas"]["TransacaoResposta"][];
+            /** Format: double */
+            saidasPrevistas: number | string;
         };
         /** @enum {unknown} */
         Fase: "SairDoVermelho" | "CriarUmColchao" | "FazerODinheiroCrescer";
@@ -1495,6 +1514,11 @@ export interface components {
             /** Format: double */
             total: number | string;
         };
+        TransacaoDetalheResposta: {
+            transacao: components["schemas"]["TransacaoResposta"];
+            /** Format: int32 */
+            iguais: number | string;
+        };
         TransacaoResposta: {
             /** Format: uuid */
             id: string;
@@ -1514,6 +1538,7 @@ export interface components {
             sugestaoCategoriaId: null | string;
             sugestaoPorque: null | string;
             chaveDescricao: string;
+            prevista: boolean;
         };
         TwoFactorRequest: {
             enable?: null | boolean;
@@ -1986,6 +2011,35 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    ObterTransacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransacaoDetalheResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

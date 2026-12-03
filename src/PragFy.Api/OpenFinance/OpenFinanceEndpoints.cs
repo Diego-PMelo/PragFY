@@ -27,11 +27,14 @@ public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoCo
 public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
     string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
-    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao);
+    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
-    IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, IReadOnlyList<TransacaoResposta> Transacoes);
+    IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, IReadOnlyList<TransacaoResposta> Transacoes, decimal SaidasPrevistas);
+
+/// <summary>Uma transação e quantas outras têm a mesma descrição e o mesmo sentido (o "lembrar" vale para elas).</summary>
+public sealed record TransacaoDetalheResposta(TransacaoResposta Transacao, int Iguais);
 
 public sealed record ClassificarRequisicao(string CategoriaId, bool Lembrar);
 
@@ -57,6 +60,7 @@ public static class OpenFinanceEndpoints
         var dados = app.MapGroup("/api").WithTags("Open Finance").RequireAuthorization();
         dados.MapGet("/contas", ListarContasAsync).WithName("ListarContas");
         dados.MapGet("/transacoes", ExtratoAsync).WithName("ObterExtrato").WithSummary("Transações e resumo de um mês (?mes=2026-11)");
+        dados.MapGet("/transacoes/{id:guid}", ObterTransacaoAsync).WithName("ObterTransacao").WithSummary("Uma transação, para trocar a categoria");
         dados.MapGet("/transacoes/pendentes", PendentesAsync).WithName("ListarPendentes").WithSummary("Transações sem categoria (\"A classificar\")");
         dados.MapPut("/transacoes/{id:guid}/categoria", ClassificarAsync).WithName("ClassificarTransacao")
             .WithSummary("Define a categoria; com \"lembrar\", vale para as próximas com a mesma descrição");
@@ -166,9 +170,9 @@ public static class OpenFinanceEndpoints
         string? mes, PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
     {
         DateOnly inicio;
+        var hoje = Hoje(relogio);
         if (string.IsNullOrEmpty(mes))
         {
-            var hoje = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
             inicio = new DateOnly(hoje.Year, hoje.Month, 1);
         }
         else if (!DateOnly.TryParseExact(mes + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out inicio))
@@ -182,20 +186,32 @@ public static class OpenFinanceEndpoints
             .OrderByDescending(t => t.Data).ThenBy(t => t.Descricao)
             .ToListAsync(ct);
         var nomes = await NomesDasContasAsync(db, ct);
-        var resumo = CalculoResumoMensal.Calcular(transacoes);
+        var resumo = CalculoResumoMensal.Calcular(transacoes, hoje);
 
         return TypedResults.Ok(new ExtratoResposta(
             inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture), resumo.Entradas, resumo.Saidas, resumo.Resultado,
-            resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes)).ToList()));
+            resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje)).ToList(), resumo.SaidasPrevistas));
     }
 
-    private static async Task<List<TransacaoResposta>> PendentesAsync(PragFyDbContext db, CancellationToken ct)
+    private static async Task<Results<Ok<TransacaoDetalheResposta>, NotFound>> ObterTransacaoAsync(
+        Guid id, PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
+    {
+        var t = await db.Transacoes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (t is null) return TypedResults.NotFound();
+        var iguais = await db.Transacoes.CountAsync(x => x.Id != id && x.ChaveDescricao == t.ChaveDescricao && x.Direcao == t.Direcao, ct);
+        return TypedResults.Ok(new TransacaoDetalheResposta(Mapear(t, await NomesDasContasAsync(db, ct), Hoje(relogio)), iguais));
+    }
+
+    private static async Task<List<TransacaoResposta>> PendentesAsync(PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
     {
         var pendentes = await db.Transacoes.AsNoTracking().Where(t => t.CategoriaId == null)
             .OrderByDescending(t => t.Data).ToListAsync(ct);
         var nomes = await NomesDasContasAsync(db, ct);
-        return pendentes.Select(t => Mapear(t, nomes)).ToList();
+        return pendentes.Select(t => Mapear(t, nomes, Hoje(relogio))).ToList();
     }
+
+    /// <summary>Hoje no fuso de Brasília.</summary>
+    private static DateOnly Hoje(TimeProvider relogio) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
 
     private static async Task<Results<Ok<ClassificacaoResposta>, NotFound, ValidationProblem>> ClassificarAsync(
         Guid id, ClassificarRequisicao req, PragFyDbContext db, IUsuarioAtual usuario, TimeProvider relogio, CancellationToken ct)
@@ -247,7 +263,7 @@ public static class OpenFinanceEndpoints
         }
 
         var nomes = await NomesDasContasAsync(db, ct);
-        return TypedResults.Ok(new ClassificacaoResposta(Mapear(transacao, nomes), outras));
+        return TypedResults.Ok(new ClassificacaoResposta(Mapear(transacao, nomes, Hoje(relogio)), outras));
     }
 
     private static async Task<List<DividaResposta>> ListarDividasAsync(PragFyDbContext db, CancellationToken ct) =>
@@ -283,7 +299,7 @@ public static class OpenFinanceEndpoints
         c.Id, c.ItemId, c.Banco, c.CorBanco, c.Status, c.SincronizadoEm, c.AutorizacaoExpiraEm,
         c.AutorizacaoVencendo(agora), c.ErroSincronizacao, contas);
 
-    private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas) => new(
+    private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas, DateOnly hoje) => new(
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.DescricaoParaExibir, t.Valor, t.Direcao,
-        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao);
+        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje));
 }

@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { api, type Notificacao, type Plano } from '@/api/client';
 import { chaves, useConexoes, useDiagnostico, useEu, useExtrato, useIA, useLeitura, useNotificacoes, usePlano } from '@/api/consultas';
-import { AvisoPendente, CartaoDestaque, IndicadorFase, ItemAcao, Saudacao, Secao } from '@/componentes/blocos';
+import { AvisoPendente, CartaoDestaque, IndicadorFase, ItemAcao, Saldos, Saudacao, Secao } from '@/componentes/blocos';
 import type { NomeIcone } from '@/componentes/icone';
 import { Carregando, Tela } from '@/componentes/ui';
 import { mesAtual, nomeDoMes } from '@/util/datas';
@@ -54,17 +54,24 @@ export default function Inicio() {
       })}
 
       {temBanco && e ? (
-        <CartaoDestaque
-          rotulo={`Resultado de ${nomeDoMes(mes).split(' ')[0].toLowerCase()}`}
-          valor={`${resultado < 0 ? '−' : ''}${formatarReais(Math.abs(resultado))}`}
-          degrade={resultado < 0 ? 'vermelho' : 'azul'}
-          nota={resultado < 0 ? 'Faltou dinheiro: saiu mais do que entrou neste mês.' : 'Sobrou dinheiro neste mês até agora.'}
-          blocos={[
-            { icone: 'arrow-down-circle-outline', rotulo: 'Entrou', valor: formatarReais(e.entradas) },
-            { icone: 'arrow-up-circle-outline', rotulo: 'Saiu', valor: formatarReais(e.saidas) },
-          ]}
-          onPress={() => router.push('/gastos')}
-        />
+        <>
+          <CartaoDestaque
+            rotulo={`Resultado de ${nomeDoMes(mes).split(' ')[0].toLowerCase()}`}
+            valor={`${resultado < 0 ? '−' : ''}${formatarReais(Math.abs(resultado))}`}
+            degrade={resultado < 0 ? 'vermelho' : 'azul'}
+            nota={
+              resultado < 0
+                ? 'Até agora saiu mais do que entrou neste mês. Caixinha e transferências entre suas contas não contam.'
+                : 'Até agora entrou mais do que saiu neste mês.'
+            }
+            blocos={[
+              { icone: 'arrow-down-circle-outline', rotulo: 'Entrou', valor: formatarReais(e.entradas) },
+              { icone: 'arrow-up-circle-outline', rotulo: 'Saiu', valor: formatarReais(e.saidas) },
+            ]}
+            onPress={() => router.push('/gastos')}
+          />
+          <Saldos />
+        </>
       ) : (
         <ItemAcao
           icone="business-outline"

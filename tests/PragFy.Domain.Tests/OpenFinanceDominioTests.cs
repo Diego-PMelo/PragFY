@@ -188,12 +188,12 @@ public class CategorizacaoTests
         Assert.Equal(combina, Categorizador.CategoriaCombina(categoria, direcao));
     }
 
-    internal static Transacao Transacao(string descricao, Direcao direcao, string? categoriaAgregador, decimal valor = 100m, string? categoriaId = null)
+    internal static Transacao Transacao(string descricao, Direcao direcao, string? categoriaAgregador, decimal valor = 100m, string? categoriaId = null, DateOnly? data = null)
     {
         var conexao = Conexao.Criar("u1", new ItemExterno("item", "Banco", null, "UPDATED", null, null, null), Conexao.OrigemMeuPluggy, DateTimeOffset.UtcNow);
         var conta = Conta.Criar(conexao, new ContaExterna("c1", TipoConta.Corrente, "Conta", null, 0, null, null, null), DateTimeOffset.UtcNow);
         var t = Domain.OpenFinance.Transacao.Criar(conta,
-            new TransacaoExterna(Guid.NewGuid().ToString(), new DateOnly(2026, 11, 20), descricao, null, valor, direcao, categoriaAgregador, null, true),
+            new TransacaoExterna(Guid.NewGuid().ToString(), data ?? new DateOnly(2026, 11, 20), descricao, null, valor, direcao, categoriaAgregador, null, true),
             DateTimeOffset.UtcNow);
         if (categoriaId is not null) t.ClassificarPeloUsuario(categoriaId);
         return t;
@@ -267,5 +267,26 @@ public class ResumoMensalTests
         Assert.Equal(1700m, resumo.Resultado);
         Assert.Equal(1, resumo.Pendentes);
         Assert.Equal(["mercado", "apostas"], resumo.SaidasPorCategoria.Select(c => c.CategoriaId));
+    }
+
+    [Fact]
+    public void Parcela_futura_so_conta_quando_chegar_o_dia()
+    {
+        var t = CategorizacaoTests.Transacao;
+        var hoje = new DateOnly(2026, 12, 2);
+        var transacoes = new[]
+        {
+            t("Mercado", Direcao.Saida, null, 260m, "mercado", new DateOnly(2026, 12, 1)),
+            t("Mercadolivre*Mercadol 6/10", Direcao.Saida, null, 106.90m, "outros", new DateOnly(2026, 12, 16)),
+            t("Caixinha", Direcao.Saida, null, 1000m, CatalogoCategorias.Investimentos, new DateOnly(2026, 12, 20)),   // transferência: fora de tudo
+        };
+
+        var resumo = CalculoResumoMensal.Calcular(transacoes, hoje);
+        Assert.Equal(260m, resumo.Saidas);
+        Assert.Equal(106.90m, resumo.SaidasPrevistas);
+        Assert.Equal(["mercado"], resumo.SaidasPorCategoria.Select(c => c.CategoriaId));
+
+        // No dia 16 ela passa a contar
+        Assert.Equal(366.90m, CalculoResumoMensal.Calcular(transacoes, new DateOnly(2026, 12, 16)).Saidas);
     }
 }

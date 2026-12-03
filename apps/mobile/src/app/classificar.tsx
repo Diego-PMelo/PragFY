@@ -2,9 +2,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 
-import { api, detalheDoProblema, errosDeValidacao, type CategoriaInfo, type Transacao } from '@/api/client';
+import { api, detalheDoProblema, errosDeValidacao, type Transacao } from '@/api/client';
 import { recarregarDadosBancarios, useCategorias, useIA, usePendentes } from '@/api/consultas';
 import { Cabecalho } from '@/componentes/blocos';
+import { secoesDaCategoria } from '@/componentes/categorias';
 import { Icone } from '@/componentes/icone';
 import { Aviso, Botao, Carregando, Cartao, Chips, Pergunta, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
@@ -110,11 +111,7 @@ function ItemPendente({
   const sugestao = mostrarSugestao ? (grupo.transacoes.find((x) => x.sugestaoCategoriaId)?.sugestaoCategoriaId ?? null) : null;
   const porque = grupo.transacoes.find((x) => x.sugestaoCategoriaId === sugestao)?.sugestaoPorque;
 
-  // Entrada: receitas ou transferências. Saída: despesas (por grupo) ou transferências.
-  const secoes: { titulo: string; categorias: CategoriaInfo[] }[] = entrada
-    ? [{ titulo: 'Receita', categorias: catalogo.receitas }]
-    : catalogo.grupos.map((g) => ({ titulo: g.nome, categorias: g.categorias }));
-  secoes.push({ titulo: 'Só mudou de lugar (não é receita nem gasto)', categorias: catalogo.transferencias });
+  const secoes = secoesDaCategoria(catalogo, entrada);
 
   const nomeDaCategoria = (id: string) =>
     [...catalogo.receitas, ...catalogo.transferencias, ...catalogo.grupos.flatMap((g) => g.categorias)].find((c) => c.id === id)?.nome ?? id;

@@ -6,9 +6,11 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useSaldos } from '@/api/consultas';
 import { Icone, type NomeIcone } from '@/componentes/icone';
 import { BrilhoDoDegrade, Degrades, RAIO, useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
+import { formatarReais } from '@/util/dinheiro';
 
 export type Tom = 'vermelho' | 'ambar' | 'verde' | 'violeta' | 'azul';
 
@@ -321,6 +323,35 @@ export function Cabecalho({ titulo, sub, voltar, direita }: { titulo: string; su
         {sub ? <Text style={[fonte(), { fontSize: 14, color: c.texto2 }]}>{sub}</Text> : null}
       </View>
       {direita ? <View>{direita}</View> : null}
+    </View>
+  );
+}
+
+/**
+ * Quanto há nas contas e na fatura hoje, como o banco informa. Fica separado do resultado do mês:
+ * o resultado é o que entrou menos o que saiu, e o saldo é o dinheiro que você tem.
+ */
+export function Saldos() {
+  const c = useCores();
+  const saldos = useSaldos();
+  if (!saldos) return null;
+  const itens: { icone: NomeIcone; rotulo: string; valor: number; cor: string }[] = [
+    { icone: 'wallet-outline', rotulo: 'Saldo na conta hoje', valor: saldos.naConta, cor: c.verde },
+    ...(saldos.temCartao ? [{ icone: 'card-outline' as NomeIcone, rotulo: 'Fatura do cartão', valor: saldos.fatura, cor: c.texto }] : []),
+  ];
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }}>
+      {itens.map((i) => (
+        <View key={i.rotulo} style={{ flex: 1, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, padding: 12, gap: 3 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Icone nome={i.icone} cor={c.apagado} tamanho={14} />
+            <Text style={[fonte(), { color: c.apagado, fontSize: 12 }]}>{i.rotulo}</Text>
+          </View>
+          <Text style={[fonte('700'), { color: i.cor, fontSize: 16, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit>
+            {formatarReais(i.valor)}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }

@@ -253,6 +253,12 @@ Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa 
 
 **Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e "Investimentos e caixinhas" (aplicação e resgate, como a caixinha do Nubank, que chega como "Aplicação RDB") têm categorias próprias (`TipoMovimento.Transferencia`) e ficam fora do resumo do mês. Senão, a compra no cartão e o pagamento da fatura contariam duas vezes, e guardar dinheiro pareceria gasto. No extrato, essas transações aparecem em cinza, sem sinal, com "não conta como gasto", e os filtros Entradas e Saídas não as mostram.
 
+**Parcelas futuras ficam fora até o dia.** O banco já lista as próximas parcelas de uma compra no cartão, com a data de cada mês (`Mercadolivre*Mercadol 6/10` em 16/12). Elas aparecem no extrato em "Próximas parcelas" (`prevista: true`, total em `saidasPrevistas`), mas só entram no Entrou/Saiu quando chegar a data, no fuso de Brasília.
+
+**Resultado não é saldo.** O resultado do mês é o que entrou menos o que saiu. O saldo da conta e a fatura do cartão vêm de `/api/contas` e aparecem separados, no Início e em Gastos.
+
+**Toda categoria pode ser trocada.** No extrato, tocar numa transação classificada abre a troca de categoria (`GET /api/transacoes/{id}`, que também diz quantas outras têm a mesma descrição). Com "lembrar", a troca vale para as iguais e para as próximas. Exemplo: um Pix do próprio nome vindo de um banco que não está conectado chega como "Entre suas contas" e não conta como entrada; se for o salário, o usuário troca uma vez e todos os meses passam a contar.
+
 Ao classificar, a categoria precisa combinar com o sentido: entrada só pode ser receita ou transferência, e saída só pode ser despesa ou transferência. A escolha do usuário nunca é sobrescrita por uma nova sincronização, nem pela reaplicação no histórico.
 
 A IA só sugere. A categoria final é sempre do usuário ou de uma regra que ele mesmo criou.

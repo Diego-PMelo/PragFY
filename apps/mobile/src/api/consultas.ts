@@ -7,6 +7,7 @@ import {
   type Catalogo,
   type CategoriaInfo,
   type Conexao,
+  type Conta,
   type Config,
   type Diagnostico,
   type Eu,
@@ -19,6 +20,7 @@ import {
   type Plano,
   type Renegociacao,
   type Transacao,
+  type TransacaoDetalhe,
 } from './client';
 
 async function exigir<T>(promessa: Promise<{ data?: T; response: Response }>): Promise<T> {
@@ -34,6 +36,8 @@ export const chaves = {
   opcoes: ['diagnostico', 'opcoes'] as const,
   categorias: ['categorias'] as const,
   conexoes: ['conexoes'] as const,
+  contas: ['contas'] as const,
+  transacao: (id: string) => ['transacao', id] as const,
   extrato: (mes: string) => ['extrato', mes] as const,
   pendentes: ['pendentes'] as const,
   notificacoes: ['notificacoes'] as const,
@@ -41,7 +45,7 @@ export const chaves = {
 
 /** Recarrega tudo o que muda quando chegam dados do banco ou uma transação é classificada. */
 export async function recarregarDadosBancarios(qc: QueryClient) {
-  await Promise.all(['conexoes', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  await Promise.all(['conexoes', 'contas', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 function useLogado() {
@@ -66,6 +70,33 @@ export function useCategorias() {
 
 export function useConexoes() {
   return useQuery({ queryKey: chaves.conexoes, enabled: useLogado(), queryFn: (): Promise<Conexao[]> => exigir(api.GET('/api/conexoes')) });
+}
+
+export function useContas() {
+  return useQuery({ queryKey: chaves.contas, enabled: useLogado(), queryFn: (): Promise<Conta[]> => exigir(api.GET('/api/contas')) });
+}
+
+/**
+ * Quanto há nas contas hoje e quanto está na fatura do cartão (o saldo que o banco informa).
+ * `null` enquanto não houver contas.
+ */
+export function useSaldos(): { naConta: number; fatura: number; temCartao: boolean } | null {
+  const contas = useContas().data;
+  if (!contas?.length) return null;
+  const cartoes = contas.filter((c) => c.tipo === 'Cartao');
+  return {
+    naConta: contas.filter((c) => c.tipo !== 'Cartao').reduce((soma, c) => soma + Number(c.saldo), 0),
+    fatura: cartoes.reduce((soma, c) => soma + Number(c.saldo), 0),
+    temCartao: cartoes.length > 0,
+  };
+}
+
+export function useTransacao(id: string) {
+  return useQuery({
+    queryKey: chaves.transacao(id),
+    enabled: useLogado(),
+    queryFn: (): Promise<TransacaoDetalhe> => exigir(api.GET('/api/transacoes/{id}', { params: { path: { id } } })),
+  });
 }
 
 /** Mês no formato AAAA-MM. */
