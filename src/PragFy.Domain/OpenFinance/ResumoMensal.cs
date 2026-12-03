@@ -68,12 +68,12 @@ public static class CalculoResumoMensal
 
     /// <summary>
     /// Divide o que entrou pelos destinos: os gastos de cada um, o que foi investido e o que ficou na conta (o resto).
-    /// Os gastos sem categoria contam em Escolhas, com a categoria vazia, até o usuário classificar.
+    /// Os gastos sem categoria contam em Outros, com a categoria vazia, até o usuário classificar.
     /// </summary>
     public static IReadOnlyList<TotalPorDestino> MontarDestinos(decimal entrou, IEnumerable<Transacao> gastos, decimal guardado)
     {
         var porDestino = gastos
-            .GroupBy(t => Categorias.Destinos.DaCategoria(t.CategoriaId) ?? Destino.Escolhas)
+            .GroupBy(t => Categorias.Destinos.DaCategoria(t.CategoriaId) ?? Destino.Outros)
             .ToDictionary(g => g.Key, g => g.GroupBy(t => t.CategoriaId ?? "")
                 .Select(c => new TotalPorCategoria(c.Key, c.Sum(t => t.Valor)))
                 .OrderByDescending(c => c.Total)

@@ -32,7 +32,9 @@ public sealed record ContaExterna(
     decimal Saldo,
     decimal? LimiteCredito,
     decimal? ChequeEspecialUsado,
-    decimal? PagamentoMinimo);
+    decimal? PagamentoMinimo,
+    DateOnly? FechamentoFatura = null,
+    DateOnly? VencimentoFatura = null);
 
 /// <summary>Valor sempre positivo; o sentido vem em <see cref="Direcao"/>.</summary>
 public sealed record TransacaoExterna(
@@ -63,7 +65,9 @@ public sealed record EmprestimoExterno(
     decimal? TaxaMensal,
     int? ParcelasRestantes,
     DateOnly? DataContratacao = null,
-    decimal? ValorContratado = null);
+    decimal? ValorContratado = null,
+    int? ParcelasTotal = null,
+    int? ParcelasPagas = null);
 
 /// <summary>Aplicação no banco (caixinha, CDB, fundo...). Saldo líquido de impostos e taxas.</summary>
 public sealed record InvestimentoExterno(

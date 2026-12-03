@@ -239,14 +239,15 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
 
 - **Destinos** (`Categorias/Destinos.cs`):
   - **Contas da vida:** o grupo Essencial.
-  - **Escolhas:** Dá para ajustar e Risco. O que ainda está a classificar também entra aqui.
+  - **Serviços:** serviços online conhecidos, em Delivery (iFood, 99 Food, Uber Eats...), Transporte por app (Uber, 99, inDrive), Streaming, Apps e jogos e Compras online ([ADR 0013](decisoes/0013-servicos-online.md)).
   - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas, em "Transações (PIX)" e "Transações (TED)" ([ADR 0012](decisoes/0012-transacoes-pix-ted-e-emprestimo.md)).
+  - **Outros:** o antigo Escolhas, com Dá para ajustar e Risco (restaurantes e lanches, lazer, roupas, outros gastos, apostas). O que ainda está a classificar também entra aqui. Vai ser dividido em destinos mais claros aos poucos.
   - **Dívidas:** parcelas, juros e tarifas.
   - **Investido:** caixinha e investimentos, menos o que voltou. Não é gasto: fica fora do "Saiu".
   - **Ficou na conta:** o resto. O mês real não mostra; no plano, é a sobra do mês normal.
 - **O mês real mostra três linhas,** como numa planilha, e cada uma abre no detalhe:
   - **Entrou:** de onde veio, por categoria. O dinheiro de empréstimo é uma entrada como as outras, na categoria "Empréstimo"; o saldo dele aparece em Dívidas.
-  - **Saiu:** contas da vida, escolhas, transações e dívidas, que abrem nas categorias.
+  - **Saiu:** contas da vida, serviços, transações, outros e dívidas, que abrem nas categorias.
   - **Investido:** quanto aplicou e quanto resgatou (`Aplicado` e `Resgatado` no extrato).
 
   Fatura e transferências entre contas ficam de fora.
@@ -259,9 +260,19 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
   - **Investido:** caixinha, poupança e investimentos. A API separa o guardado (poupança e renda fixa bancária: caixinha, CDB, LCI, LCA), que é a reserva do plano, do resto (Tesouro, fundos, ações, previdência). O app mostra a soma.
   - **Dívidas:** cada empréstimo ou financiamento (saldo, parcelas e juros) e o limite usado do cartão. O rotativo fica de fora, porque já está no limite usado.
   - **Limite usado do cartão:** é o saldo que o banco informa, e inclui as parcelas que ainda vão cair nas próximas faturas. A API separa a **fatura atual** das **parcelas futuras** (as transações do cartão com data depois de hoje).
+- **Detalhe do empréstimo** (`CalculoEmprestimo`, `GET /api/dividas/{id}`): tocar no empréstimo, no card Dívidas do Início, abre as parcelas.
+  - **Parcelas:** quantas faltam e de quanto, o total do contrato e as já pagas (`installments` da Pluggy, quando o banco manda), o que falta pagar (restantes × parcela) e o mês da última.
+  - **Contrato:** data, valor contratado e juros.
+  - **Parcelas pagas no extrato:** os débitos de "Parcelas de dívidas" com o valor da parcela (até 2% de diferença), depois da data do contrato. Se outra dívida tem parcela parecida, a tela avisa que a lista pode misturar as duas.
+- **Fatura do cartão** (`CalculoFatura`, `GET /api/cartao/fatura`): tocar no limite usado abre a fatura aberta de cada cartão.
+  - **Ciclo:** o fechamento vem da Pluggy (`creditData.balanceCloseDate` e `balanceDueDate`). Sem ele, a sincronização estima pelas faturas fechadas: fecha 7 dias antes do último vencimento, e a tela diz que é aproximado. Sem nada disso, usa os últimos 30 dias.
+  - **O dia do fechamento já é da fatura seguinte.** O Nubank lança a parcela do mês nesse dia, então o ciclo vai do fechamento anterior até a véspera do próximo.
+  - **Fixos e compras:** fixo é o que o mês típico marca como fixo ou é Streaming, e nunca uma parcela (a parcela se repete todo mês, mas é compra). O resto é compra, do maior para o menor. O estorno desconta. O pagamento da fatura fica de fora.
+  - **Parcelas de uma compra:** lidas do "n/N" no fim da descrição (`Parcelamento`) e juntadas pela descrição sem a parcela, pelo total e pelo valor. Cada uma é paga, desta fatura ou próxima. As que o banco não mandou ganham a data estimada, mês a mês.
+  - **Outros lançamentos:** a diferença entre a fatura atual do banco e a soma do ciclo (fatura anterior em aberto, juros, lançamento que ainda não chegou), para a conta fechar.
 - **Telas:**
-  - **Início:** o saldo na conta; o mês (com setas para trocar) em Entrou, Saiu e Investido; as dívidas; e a fase do plano.
-  - **Extrato:** o mês em seções por categoria (entradas primeiro, depois PIX e TED, os gastos e, no fim, em cinza, o que não conta como gasto), com filtro por destino. Em "Transações (PIX)" e "Transações (TED)", as transações com a mesma contraparte viram uma linha por sentido (o que mandou e o que recebeu), com a soma e a quantidade; tocar abre cada uma. A contraparte é agrupada pela chave normalizada do nome (`ChaveContraparte`), e os Pix sem nome ficam juntos em "Sem nome".
+  - **Início:** o saldo na conta; o mês (com setas para trocar) em Entrou, Saiu e Investido; as dívidas (cada uma abre o detalhe do empréstimo ou a fatura); e a fase do plano.
+  - **Extrato:** o mês em seções por categoria (entradas primeiro, depois PIX e TED, os gastos e, no fim, em cinza, o que não conta como gasto), com filtro por destino. Nas subcategorias de Serviços, as compras do mesmo serviço viram uma linha ("iFood · 18 pedidos"), que abre em cada compra; sem serviço reconhecido, agrupa pela descrição. Em "Transações (PIX)" e "Transações (TED)", as transações com a mesma contraparte viram uma linha por sentido (o que mandou e o que recebeu), com a soma e a quantidade; tocar abre cada uma. A contraparte é agrupada pela chave normalizada do nome (`ChaveContraparte`), e os Pix sem nome ficam juntos em "Sem nome".
   - **Plano:** a fase e o mês normal.
 - **Fase** (`DeterminacaoFase`):
   - **1 · Sair do vermelho:** dívida cara (rotativo, cheque especial ou juros a partir de 4% ao mês), contas atrasadas ou mês no negativo.
@@ -297,9 +308,10 @@ O objetivo é classificar sozinho tudo o que dá e deixar para o usuário só o 
    - O meio vem do banco (`paymentData`); sem ele, da descrição. "Transferência enviada/recebida" sem dizer o meio conta como Pix, o mais comum, e dá para trocar na transação.
    - A contraparte vem do banco ou do que vem depois do "|" ou do prefixo, sem os números do MEI no começo. Vale também para o formato de outros bancos ("PIX RECEBIDO FULANO DE TAL 21/11").
    - Se o Pix para a mesma pessoa for, por exemplo, o aluguel, o usuário troca a categoria com "lembrar", e a regra dele vale mais.
-6. **Estabelecimentos conhecidos, pela descrição** (`RegrasDescricao.Estabelecimento`), só para gastos: iFood, bares e restaurantes, farmácias e óticas, Uber, LATAM, cinemas, Netflix, Crunchyroll, Mercado Livre, Shopee...
-7. **Compra genérica da Pluggy** (`MapearGenerica`). Um gasto que a Pluggy reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware") vira "Outros gastos", e o usuário troca se quiser. Uma entrada "Shopping" vira "Outras entradas" (estorno). O que a Pluggy chama de transferência e não foi reconhecido ("Crédito em conta" sem contrato) continua pendente.
-8. **Sobrou sem categoria:**
+6. **Serviços online conhecidos, pela descrição** (`Categorias/Servicos.cs`), só para gastos. Cada serviço tem um nome ("iFood", "Prime Video", "Mercado Livre") e uma subcategoria de Serviços. Vem antes da categoria da Pluggy, porque o nome é mais preciso: "Amazon Music" chega como "Digital services". A ordem dos termos importa ("uber eats" antes de "uber", "amazon music" antes de "amazon"), e a 99 é reconhecida na descrição original ("99Food", "99APP"), porque a chave perde os números. O nome do serviço vai na resposta do extrato (`servico`).
+7. **Estabelecimentos conhecidos, pela descrição** (`RegrasDescricao.Estabelecimento`), só para gastos: bares, restaurantes e padarias (em "Restaurantes e lanches"), farmácias e óticas, postos, LATAM, cinemas...
+8. **Compra genérica da Pluggy** (`MapearGenerica`). Um gasto que a Pluggy reconheceu como compra mas não detalhou ("Shopping", "Services", "Houseware") vira "Outros gastos", e o usuário troca se quiser. Uma entrada "Shopping" vira "Outras entradas" (estorno). O que a Pluggy chama de transferência e não foi reconhecido ("Crédito em conta" sem contrato) continua pendente.
+9. **Sobrou sem categoria:**
    - a transação fica pendente (`categoria_id` nulo) e aparece em "A classificar", **agrupada pela descrição**: um cartão por pessoa ou estabelecimento, com a quantidade e o total. Uma escolha com "lembrar" cria a regra e classifica o grupo todo;
    - o usuário recebe um aviso, por exemplo: "3 transações para classificar", no app e por push;
    - com a IA ligada, ela sugere a categoria e o porquê (depois de cada sincronização e ao abrir "A classificar"); o usuário confirma com "Sim, é X" ou escolhe outra.

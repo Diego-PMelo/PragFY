@@ -37,7 +37,7 @@ public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
     string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
     string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista, Natureza? Natureza, Destino? Destino,
-    string? MeioDePagamento, string? Contraparte, string? ChaveContraparte);
+    string? MeioDePagamento, string? Contraparte, string? ChaveContraparte, string? Servico);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
@@ -46,7 +46,7 @@ public sealed record ExtratoResposta(
     IReadOnlyList<TotalPorDestino> Destinos, decimal Aplicado, decimal Resgatado);
 
 /// <summary>Uma dívida no patrimônio: quanto falta pagar e, quando o banco informa, as parcelas e os juros.</summary>
-public sealed record DividaDoPatrimonio(TipoDivida Tipo, string Nome, decimal Saldo, decimal? ParcelaMensal, int? ParcelasRestantes, decimal? TaxaMensal);
+public sealed record DividaDoPatrimonio(Guid Id, TipoDivida Tipo, string Nome, decimal Saldo, decimal? ParcelaMensal, int? ParcelasRestantes, decimal? TaxaMensal);
 
 /// <summary>
 /// O que o usuário tem e o que deve. No cartão, o limite usado se divide em fatura atual e parcelas futuras;
@@ -81,6 +81,17 @@ public sealed record ClassificarRequisicao(string CategoriaId, bool Lembrar);
 
 public sealed record ClassificacaoResposta(TransacaoResposta Transacao, int OutrasClassificadas);
 
+/// <summary>Uma parcela de empréstimo que saiu da conta.</summary>
+public sealed record ParcelaPagaResposta(Guid TransacaoId, DateOnly Data, string Descricao, decimal Valor);
+
+/// <summary>O empréstimo em detalhe: o contrato, as parcelas e o que falta pagar.</summary>
+/// <param name="ParcelasPagasNoExtrato">Débitos de "Parcelas de dívidas" com o valor da parcela.</param>
+/// <param name="PodeMisturar">Outra dívida tem parcela parecida: a lista pode ter parcelas dela.</param>
+public sealed record DividaDetalheResposta(
+    Guid Id, string Banco, TipoDivida Tipo, string Nome, decimal Saldo, decimal? TaxaMensal, decimal? ParcelaMensal,
+    int? ParcelasRestantes, int? ParcelasTotal, int? ParcelasPagas, DateOnly? DataContratacao, decimal? ValorContratado,
+    decimal? FaltaPagar, DateOnly? TerminaEm, IReadOnlyList<ParcelaPagaResposta> ParcelasPagasNoExtrato, bool PodeMisturar);
+
 public sealed record DividaResposta(
     Guid Id, string Banco, TipoDivida Tipo, string Nome, decimal Saldo, decimal? TaxaMensal, int? ParcelasRestantes, DateTimeOffset AtualizadaEm);
 
@@ -114,6 +125,10 @@ public static class OpenFinanceEndpoints
         dados.MapGet("/patrimonio", PatrimonioAsync).WithName("ObterPatrimonio")
             .WithSummary("O que você tem (na conta, guardado, investido) e o que deve (cartão e dívidas, uma a uma)");
         dados.MapGet("/dividas", ListarDividasAsync).WithName("ListarDividas").WithSummary("Dívidas encontradas pelo Open Finance");
+        dados.MapGet("/dividas/{id:guid}", ObterDividaAsync).WithName("ObterDivida")
+            .WithSummary("Um empréstimo em detalhe: contrato, parcelas, o que falta pagar e as parcelas pagas no extrato");
+        dados.MapGet("/cartao/fatura", FaturaAsync).WithName("ObterFatura")
+            .WithSummary("A fatura aberta de cada cartão: fixos (assinaturas), compras e as parcelas de cada compra");
         return app;
     }
 
@@ -399,7 +414,7 @@ public static class OpenFinanceEndpoints
         var futurasNoCartao = await db.Transacoes.AsNoTracking().Where(t => cartoes.Contains(t.ContaId) && t.Data > hoje).ToListAsync(ct);
         var p = CalculoPatrimonio.Calcular(contas, investimentos, await db.Dividas.AsNoTracking().ToListAsync(ct), futurasNoCartao, hoje);
         return new PatrimonioResposta(p.NaConta, p.Guardado, p.Investido, p.LimiteUsado, p.FaturaAtual, p.ParcelasFuturas,
-            p.Dividas.Select(d => new DividaDoPatrimonio(d.Tipo, d.Nome, d.Saldo, d.ParcelaMensal, d.ParcelasRestantes, d.TaxaMensal)).ToList(),
+            p.Dividas.Select(d => new DividaDoPatrimonio(d.Id, d.Tipo, d.Nome, d.Saldo, d.ParcelaMensal, d.ParcelasRestantes, d.TaxaMensal)).ToList(),
             p.TotalDasDividas, p.Deve, cartoes.Count > 0, investimentos.Count > 0);
     }
 
@@ -409,6 +424,35 @@ public static class OpenFinanceEndpoints
                orderby i.Saldo descending
                select new InvestimentoResposta(i.Id, x.Banco, i.Nome, i.Tipo, i.Subtipo, i.Saldo, i.AtualizadoEm))
               .ToListAsync(ct);
+
+    private static async Task<Results<Ok<DividaDetalheResposta>, NotFound>> ObterDividaAsync(
+        Guid id, PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
+    {
+        var dividas = await db.Dividas.AsNoTracking().ToListAsync(ct);
+        if (dividas.FirstOrDefault(d => d.Id == id) is not { } divida)
+            return TypedResults.NotFound();
+        var banco = await db.Conexoes.Where(c => c.Id == divida.ConexaoId).Select(c => c.Banco).FirstAsync(ct);
+        var parcelas = await db.Transacoes.AsNoTracking().Where(t => t.CategoriaId == "parcelas" && t.Direcao == Direcao.Saida).ToListAsync(ct);
+        var d = CalculoEmprestimo.Detalhar(divida, dividas, parcelas, Hoje(relogio));
+        return TypedResults.Ok(new DividaDetalheResposta(
+            divida.Id, banco, divida.Tipo, divida.Nome, divida.Saldo, divida.TaxaMensal, divida.ParcelaMensal,
+            divida.ParcelasRestantes, divida.ParcelasTotal, divida.ParcelasPagas, divida.DataContratacao, divida.ValorContratado,
+            d.FaltaPagar, d.TerminaEm, d.ParcelasPagasNoExtrato.Select(t => new ParcelaPagaResposta(t.Id, t.Data, t.Descricao, t.Valor)).ToList(),
+            d.PodeMisturar));
+    }
+
+    private static async Task<List<FaturaDetalhada>> FaturaAsync(PragFyDbContext db, ServicoPlano plano, TimeProvider relogio, CancellationToken ct)
+    {
+        var hoje = Hoje(relogio);
+        var cartoes = await db.Contas.AsNoTracking().Where(c => c.Tipo == TipoConta.Cartao).OrderBy(c => c.Nome).ToListAsync(ct);
+        var ids = cartoes.Select(c => c.Id).ToList();
+        var lancamentos = await db.Transacoes.AsNoTracking().Where(t => ids.Contains(t.ContaId)).ToListAsync(ct);
+        var perfil = await plano.PerfilDoMesAsync(ct);
+        return cartoes.Select(c => CalculoFatura.Montar(
+                c, lancamentos.Where(t => t.ContaId == c.Id).ToList(),
+                t => perfil is { PorPadroes: true } ? perfil.Natureza(t) : null, hoje))
+            .ToList();
+    }
 
     private static async Task<List<DividaResposta>> ListarDividasAsync(PragFyDbContext db, CancellationToken ct) =>
         await (from d in db.Dividas
@@ -448,5 +492,5 @@ public static class OpenFinanceEndpoints
         t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje),
         perfil is { PorPadroes: true } ? perfil.Natureza(t) : null,
         t.Direcao == Direcao.Saida ? Destinos.DaCategoria(t.CategoriaId) : null,
-        t.Meio, t.ContraparteParaExibir, t.ChaveContraparte);
+        t.Meio, t.ContraparteParaExibir, t.ChaveContraparte, t.Servico);
 }

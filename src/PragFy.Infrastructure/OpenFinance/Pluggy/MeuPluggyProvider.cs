@@ -39,7 +39,9 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
             a.Balance,
             a.CreditData?.CreditLimit,
             a.BankData?.OverdraftUsedLimit,
-            a.CreditData?.MinimumPayment)).ToList();
+            a.CreditData?.MinimumPayment,
+            a.CreditData?.BalanceCloseDate is { } fecha ? DataLocal(fecha) : null,
+            a.CreditData?.BalanceDueDate is { } vence ? DataLocal(vence) : null)).ToList();
     }
 
     public async Task<IReadOnlyList<TransacaoExterna>> ListarTransacoesAsync(string contaId, DateOnly desde, CancellationToken ct)
@@ -87,7 +89,9 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
             TaxaMensal(l.InterestRates),
             l.Installments?.DueInstallments,
             l.ContractDate is { } d ? DataLocal(d) : null,
-            l.ContractAmount)).ToList();
+            l.ContractAmount,
+            l.Installments?.TotalNumberOfInstallments,
+            l.Installments?.PaidInstallments)).ToList();
     }
 
     internal static TransacaoExterna Converter(PluggyTransaction t)

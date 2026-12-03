@@ -12,6 +12,7 @@ public static class CatalogoCategorias
     public const string Risco = "risco";
     public const string Divida = "divida";
     public const string Transacoes = "transacoes";
+    public const string Servicos = "servicos";
 
     public static IReadOnlyList<Grupo> Grupos { get; } =
     [
@@ -21,6 +22,7 @@ public static class CatalogoCategorias
         G(Risco,         "Risco",                "#db2777", "Gastos que podem virar um problema.", 4),
         G(Divida,        "Pagamento de dívidas", "#8b5cf6", "Parcelas e pagamentos de dívidas.", 5),
         G(Transacoes,    "Transações",           "#0d9488", "Pix e TED, para pessoas e empresas.", 6),
+        G(Servicos,      "Serviços",             "#0891b2", "Apps e serviços online: delivery, transporte, streaming, compras.", 7),
     ];
 
     public static IReadOnlyList<Categoria> Categorias { get; } =
@@ -49,15 +51,20 @@ public static class CatalogoCategorias
         D("saude",       "Saúde",               Essencial,     "#db2777", "bi-heart-pulse", 14),
         D("celular",     "Celular e internet",  Essencial,     "#0ea5e9", "bi-phone", 15),
         D("educacao",    "Educação",            Essencial,     "#14b8a6", "bi-mortarboard", 16),
-        D("delivery",    "Delivery e lanches",  Ajustavel,     "#fb923c", "bi-bag", 20),
-        D("apps",        "Apps de transporte",  Ajustavel,     "#38bdf8", "bi-car-front", 21),
-        D("assinaturas", "Assinaturas",         Ajustavel,     "#a78bfa", "bi-play-btn", 22),
+        // Bar, restaurante, padaria e pizzaria pagos na hora. O delivery por app está em Serviços.
+        D(Restaurantes,  "Restaurantes e lanches", Ajustavel,  "#fb923c", "bi-cup-hot", 20),
         D("lazer",       "Lazer",               Ajustavel,     "#65a30d", "bi-controller", 23),
         D("vestuario",   "Vestuário",           Ajustavel,     "#c084fc", "bi-bag-heart", 24),
         D("outros",      "Outros gastos",       Ajustavel,     "#94a3b8", "bi-three-dots", 27),
         D("juros",       "Juros e encargos",    CustoDinheiro, "#ef4444", "bi-percent", 30),
         D("tarifas",     "Tarifas bancárias",   CustoDinheiro, "#f87171", "bi-bank", 31),
         D("apostas",     "Apostas",             Risco,         "#be185d", "bi-dice-5", 40),
+        // Serviços online conhecidos (Servicos.cs reconhece cada um pelo nome). No extrato, as compras do mesmo serviço se juntam.
+        D(DeliveryApp,   "Delivery",            Servicos,      "#f97316", "bi-bicycle", 41),
+        D(TransporteApp, "Transporte por app",  Servicos,      "#38bdf8", "bi-car-front", 42),
+        D(Streaming,     "Streaming",           Servicos,      "#e11d48", "bi-tv", 43),
+        D(AppsEJogos,    "Apps e jogos",        Servicos,      "#a78bfa", "bi-grid", 44),
+        D(ComprasOnline, "Compras online",      Servicos,      "#eab308", "bi-box-seam", 45),
         D("parcelas",    "Parcelas de dívidas", Divida,        "#7c3aed", "bi-credit-card", 50),
         // Todo Pix e toda TED, para pessoa ou empresa. Os da mesma pessoa se juntam no extrato.
         D(PixSaida,      "Transações (PIX)",    Transacoes,    "#0d9488", "bi-qr-code", 55),
@@ -81,6 +88,12 @@ public static class CatalogoCategorias
     public const string Ferias = "ferias";
     public const string DecimoTerceiro = "decimo-terceiro";
     public const string Fgts = "fgts";
+    public const string Restaurantes = "delivery";
+    public const string DeliveryApp = "delivery-app";
+    public const string TransporteApp = "apps";
+    public const string Streaming = "streaming";
+    public const string AppsEJogos = "assinaturas";
+    public const string ComprasOnline = "compras-online";
 
     public static Categoria? Obter(string id) => Categorias.FirstOrDefault(c => c.Id == id);
 

@@ -1,7 +1,7 @@
 /**
  * O dinheiro do mês, o saldo e as dívidas. As mesmas peças no Início, no Extrato e no Plano,
  * com as mesmas cores e palavras (DESTINOS em tema/cores.ts):
- * Entrou; Saiu (contas da vida, escolhas, transações, dívidas); Investido (caixinha e investimentos, que não é gasto).
+ * Entrou; Saiu (contas da vida, serviços, transações, outros, dívidas); Investido (caixinha e investimentos, que não é gasto).
  */
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -17,7 +17,7 @@ import { fonte } from '@/tema/tipografia';
 import { mesAtual, nomeDoMes, porcento, somarMeses } from '@/util/datas';
 import { formatarReais } from '@/util/dinheiro';
 
-const DE_GASTO: IdDestino[] = ['ContasDaVida', 'Escolhas', 'Transacoes', 'Dividas'];
+const DE_GASTO: IdDestino[] = ['ContasDaVida', 'Servicos', 'Transacoes', 'Outros', 'Dividas'];
 
 /** "46%", sem casas; vazio quando não faz sentido (nada entrou, valor negativo, ou mais do que entrou). */
 function pct(valor: number, entrou: number): string {
@@ -276,7 +276,7 @@ export function SaldoNaConta() {
   );
 }
 
-const NOME_DO_TIPO: Record<string, string> = {
+export const NOME_DO_TIPO: Record<string, string> = {
   Emprestimo: 'Empréstimo',
   Financiamento: 'Financiamento',
   ChequeEspecial: 'Cheque especial',
@@ -289,9 +289,10 @@ export function Dividas() {
   const c = useCores();
   const p = usePatrimonio().data;
   if (!p) return null;
-  const itens: { chave: string; rotulo: string; sub?: string; valor: number }[] = [
-    ...p.dividas.map((d, i) => ({
-      chave: `d${i}`,
+  const itens: { chave: string; rotulo: string; sub?: string; valor: number; abrir: () => void }[] = [
+    ...p.dividas.map((d) => ({
+      chave: d.id,
+      abrir: () => router.push({ pathname: '/divida/[id]', params: { id: d.id } }),
       rotulo: d.nome || NOME_DO_TIPO[d.tipo] || 'Dívida',
       sub: [
         d.parcelasRestantes && d.parcelaMensal ? `${d.parcelasRestantes} ${d.parcelasRestantes === 1 ? 'parcela' : 'parcelas'} de ${formatarReais(d.parcelaMensal)}` : null,
@@ -302,6 +303,7 @@ export function Dividas() {
     ...(Number(p.limiteUsado) > 0
       ? [{
           chave: 'cartao',
+          abrir: () => router.push('/fatura'),
           rotulo: 'Limite usado do cartão',
           sub: Number(p.parcelasFuturas) > 0 ? `Fatura atual ${formatarReais(p.faturaAtual)} + ${formatarReais(p.parcelasFuturas)} em parcelas futuras` : 'É a fatura atual',
           valor: Number(p.limiteUsado),
@@ -316,7 +318,12 @@ export function Dividas() {
       </View>
       {itens.length === 0 ? <Text style={[fonte(), { color: c.texto2, fontSize: 13.5 }]}>Nenhuma dívida nos bancos conectados.</Text> : null}
       {itens.map((i) => (
-        <View key={i.chave} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingTop: 4 }}>
+        <Pressable
+          key={i.chave}
+          accessibilityRole="button"
+          accessibilityLabel={`${i.rotulo}, ${formatarReais(i.valor)}. Ver detalhes`}
+          onPress={i.abrir}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4, opacity: pressed ? 0.6 : 1 })}>
           <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
             <Text style={[fonte('500'), { color: c.texto, fontSize: 14.5 }]} numberOfLines={1}>
               {i.rotulo}
@@ -324,7 +331,8 @@ export function Dividas() {
             {i.sub ? <Text style={[fonte(), { color: c.apagado, fontSize: 12.5 }]}>{i.sub}</Text> : null}
           </View>
           <Text style={[fonte('700'), { color: c.texto, fontSize: 14.5 }]}>{formatarReais(i.valor)}</Text>
-        </View>
+          <Icone nome="chevron-forward" cor={c.apagado} tamanho={16} />
+        </Pressable>
       ))}
     </Cartao>
   );

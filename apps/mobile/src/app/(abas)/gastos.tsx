@@ -6,7 +6,7 @@ import type { Transacao } from '@/api/client';
 import { useCategorias, useExtrato } from '@/api/consultas';
 import { AvisoPendente, Cabecalho } from '@/componentes/blocos';
 import { ResumoDoMes, entrouNoMes } from '@/componentes/dinheiro';
-import { Icone, corSuave, iconeDaCategoria } from '@/componentes/icone';
+import { Icone, corSuave, iconeDaCategoria, type NomeIcone } from '@/componentes/icone';
 import { Aviso, Carregando, Cartao, Chips, Tela, Texto } from '@/componentes/ui';
 import { DESTINOS, RAIO, useCores, type IdDestino } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
@@ -18,11 +18,19 @@ type Filtro = 'todas' | 'entradas' | IdDestino;
 /** Pix e TED: as duas categorias de cada (entrada e saída) ficam numa seção só, agrupadas por quem está do outro lado. */
 const MEIO_DA_CATEGORIA: Record<string, 'pix' | 'ted'> = { 'pix-entrada': 'pix', 'pix-saida': 'pix', 'ted-entrada': 'ted', 'ted-saida': 'ted' };
 
-type Secao = { chave: string; tipo: 'entrada' | 'meio' | 'saida' | 'pendente' | 'transferencia'; lista: Transacao[] };
+/** Nas subcategorias de Serviços, como contar as compras do mesmo serviço. */
+const UNIDADE_DO_SERVICO: Record<string, [string, string]> = {
+  'delivery-app': ['pedido', 'pedidos'],
+  apps: ['corrida', 'corridas'],
+  streaming: ['cobrança', 'cobranças'],
+  assinaturas: ['cobrança', 'cobranças'],
+};
+
+type Secao = { chave: string; tipo: 'entrada' | 'meio' | 'servico' | 'saida' | 'pendente' | 'transferencia'; lista: Transacao[] };
 
 /**
- * As seções do extrato: as categorias de entrada, Transações (PIX) e (TED), as de saída, o que falta classificar
- * e, no fim, o que só mudou de lugar. Em cada grupo, a de maior total primeiro.
+ * As seções do extrato: as categorias de entrada, Transações (PIX) e (TED), as de Serviços, as outras de saída,
+ * o que falta classificar e, no fim, o que só mudou de lugar. Em cada grupo, a de maior total primeiro.
  */
 function secoesPorCategoria(transacoes: Transacao[], transferencias: Set<string>): Secao[] {
   const mapa = new Map<string, Secao>();
@@ -30,12 +38,22 @@ function secoesPorCategoria(transacoes: Transacao[], transferencias: Set<string>
     const id = t.categoriaId ?? '';
     const meio = MEIO_DA_CATEGORIA[id];
     const chave = meio ?? (id || 'pendente');
-    const tipo: Secao['tipo'] = meio ? 'meio' : !id ? 'pendente' : transferencias.has(id) ? 'transferencia' : t.direcao === 'Entrada' ? 'entrada' : 'saida';
+    const tipo: Secao['tipo'] = meio
+      ? 'meio'
+      : !id
+        ? 'pendente'
+        : transferencias.has(id)
+          ? 'transferencia'
+          : t.direcao === 'Entrada'
+            ? 'entrada'
+            : t.destino === 'Servicos'
+              ? 'servico'
+              : 'saida';
     const secao = mapa.get(chave) ?? { chave, tipo, lista: [] };
     secao.lista.push(t);
     mapa.set(chave, secao);
   }
-  const ordem: Secao['tipo'][] = ['entrada', 'meio', 'saida', 'pendente', 'transferencia'];
+  const ordem: Secao['tipo'][] = ['entrada', 'meio', 'servico', 'saida', 'pendente', 'transferencia'];
   const soma = (x: Secao) => x.lista.reduce((v, t) => v + Number(t.valor), 0);
   return [...mapa.values()].sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo) || (a.chave === 'pix' ? -1 : b.chave === 'pix' ? 1 : 0) || soma(b) - soma(a));
 }
@@ -119,7 +137,7 @@ export default function Extrato() {
             opcoes={[
               { id: 'todas', rotulo: 'Todas' },
               { id: 'entradas', rotulo: 'Entradas' },
-              ...(['ContasDaVida', 'Escolhas', 'Transacoes', 'Dividas', 'Investido'] as IdDestino[]).map((id) => ({ id, rotulo: DESTINOS[id].nome })),
+              ...(['ContasDaVida', 'Servicos', 'Transacoes', 'Outros', 'Dividas', 'Investido'] as IdDestino[]).map((id) => ({ id, rotulo: DESTINOS[id].nome })),
             ]}
             valor={filtro}
             onChange={(v) => setFiltro(v as Filtro)}
@@ -153,7 +171,10 @@ export default function Extrato() {
   );
 }
 
-/** Uma categoria do extrato: o nome e o total; embaixo, as transações (ou, em Pix e TED, uma linha por pessoa ou empresa). */
+/**
+ * Uma categoria do extrato: o nome e o total; embaixo, as transações. Em Pix e TED, uma linha por pessoa ou empresa
+ * e sentido; em Serviços, uma linha por serviço (iFood, Uber...).
+ */
 function SecaoDoExtrato({ secao }: { secao: Secao }) {
   const c = useCores();
   const { indice } = useCategorias();
@@ -164,14 +185,21 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
   const saiu = secao.lista.filter((t) => t.direcao === 'Saida').reduce((v, t) => v + Number(t.valor), 0);
   const totais = [entrou > 0 ? `+ ${formatarReais(entrou)}` : null, saiu > 0 ? `− ${formatarReais(saiu)}` : null].filter(Boolean).join('  ');
 
-  // Pix e TED: junta por quem está do outro lado e pelo sentido (o que mandou e o que recebeu, separados)
+  // Pix e TED: junta por quem está do outro lado e pelo sentido (o que mandou e o que recebeu, separados).
+  // Serviços: junta pelo serviço; sem serviço reconhecido (escolhido à mão), pela descrição.
+  const agrupa = secao.tipo === 'meio' || secao.tipo === 'servico';
   const grupos = new Map<string, Transacao[]>();
-  if (secao.tipo === 'meio')
+  if (agrupa)
     for (const t of secao.lista) {
-      const chave = `${t.chaveContraparte ?? ''}|${t.direcao}`;
+      const chave = secao.tipo === 'meio' ? `${t.chaveContraparte ?? ''}|${t.direcao}` : `${t.servico ?? t.chaveDescricao}|${t.direcao}`;
       grupos.set(chave, [...(grupos.get(chave) ?? []), t]);
     }
   const somar = (l: Transacao[]) => l.reduce((v, t) => v + Number(t.valor), 0);
+  const quantos = (n: number) => {
+    if (secao.tipo === 'meio') return `${n} ${secao.chave === 'pix' ? 'Pix' : 'TED'}`;
+    const [um, varios] = UNIDADE_DO_SERVICO[primeira.categoriaId ?? ''] ?? ['compra', 'compras'];
+    return `${n} ${n === 1 ? um : varios}`;
+  };
 
   return (
     <View style={{ gap: 8 }}>
@@ -183,40 +211,77 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
         </Text>
         <Text style={[fonte('600'), { color: c.apagado, fontSize: 12.5 }]}>{secao.tipo === 'transferencia' ? formatarReais(entrou + saiu) : totais}</Text>
       </View>
-      {secao.tipo === 'meio'
+      {agrupa
         ? [...grupos.entries()]
             .sort((a, b) => somar(b[1]) - somar(a[1]))
-            .map(([chave, lista]) => <GrupoDeContraparte key={chave} lista={lista} meio={secao.chave === 'pix' ? 'Pix' : 'TED'} />)
+            .map(([chave, lista]) =>
+              secao.tipo === 'meio' ? (
+                <GrupoDaSecao
+                  key={chave}
+                  lista={lista}
+                  nome={lista[0].contraparte ?? 'Sem nome'}
+                  quantidade={quantos(lista.length)}
+                  porPessoa
+                />
+              ) : (
+                <GrupoDaSecao
+                  key={chave}
+                  lista={lista}
+                  nome={lista[0].servico ?? lista[0].descricao}
+                  quantidade={quantos(lista.length)}
+                  icone={iconeDaCategoria(cat?.icone)}
+                  cor={cat?.cor ?? DESTINOS.Servicos.cor}
+                />
+              ),
+            )
         : secao.lista.map((t) => <ItemTransacao key={t.id} t={t} />)}
     </View>
   );
 }
 
-/** Os Pix (ou TED) com a mesma pessoa ou empresa no mês, num sentido: uma linha com a soma, que abre em cada um. */
-function GrupoDeContraparte({ lista, meio }: { lista: Transacao[]; meio: string }) {
+/**
+ * As transações do mês com a mesma pessoa ou empresa (Pix e TED, num sentido) ou com o mesmo serviço (iFood, Uber...):
+ * uma linha com a soma, que abre em cada uma.
+ */
+function GrupoDaSecao({
+  lista,
+  nome,
+  quantidade,
+  porPessoa = false,
+  icone,
+  cor: corDoServico,
+}: {
+  lista: Transacao[];
+  nome: string;
+  quantidade: string;
+  /** Pix e TED: seta para cima ou para baixo e "Mandou"/"Recebeu". */
+  porPessoa?: boolean;
+  icone?: NomeIcone;
+  cor?: string;
+}) {
   const c = useCores();
   const [aberto, setAberto] = useState(false);
   const entrada = lista[0].direcao === 'Entrada';
-  const nome = lista[0].contraparte ?? 'Sem nome';
   const soma = lista.reduce((v, t) => v + Number(t.valor), 0);
-  const cor = entrada ? c.verde : DESTINOS.Transacoes.cor;
+  const cor = entrada ? c.verde : (corDoServico ?? DESTINOS.Transacoes.cor);
+  const sentido = porPessoa ? (entrada ? 'Recebeu' : 'Mandou') : null;
   return (
     <View style={{ backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: RAIO }}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: aberto }}
-        accessibilityLabel={`${entrada ? 'Recebeu de' : 'Mandou para'} ${nome}: ${lista.length} ${meio}, ${formatarReais(soma)}`}
+        accessibilityLabel={`${porPessoa ? (entrada ? 'Recebeu de ' : 'Mandou para ') : ''}${nome}: ${quantidade}, ${formatarReais(soma)}`}
         onPress={() => setAberto(!aberto)}
         style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }, pressed ? { opacity: 0.7 } : null]}>
         <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: corSuave(cor), alignItems: 'center', justifyContent: 'center' }}>
-          <Icone nome={entrada ? 'arrow-down' : 'arrow-up'} cor={cor} tamanho={20} />
+          <Icone nome={porPessoa || !icone ? (entrada ? 'arrow-down' : 'arrow-up') : icone} cor={cor} tamanho={20} />
         </View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={[fonte('600'), { color: c.texto, fontSize: 15 }]} numberOfLines={1}>
             {nome}
           </Text>
           <Text style={[fonte(), { color: c.apagado, fontSize: 12.5 }]} numberOfLines={1}>
-            {entrada ? 'Recebeu' : 'Mandou'} · {lista.length} {meio}
+            {sentido ? `${sentido} · ${quantidade}` : quantidade}
           </Text>
         </View>
         <Text style={[fonte('700'), { color: entrada ? c.verde : c.texto, fontSize: 15 }]}>

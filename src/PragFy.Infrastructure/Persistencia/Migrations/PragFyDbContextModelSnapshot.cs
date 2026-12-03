@@ -442,29 +442,9 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Id = "delivery",
                             Cor = "#fb923c",
                             GrupoId = "ajustavel",
-                            Icone = "bi-bag",
-                            Nome = "Delivery e lanches",
+                            Icone = "bi-cup-hot",
+                            Nome = "Restaurantes e lanches",
                             Ordem = 20,
-                            Tipo = "Despesa"
-                        },
-                        new
-                        {
-                            Id = "apps",
-                            Cor = "#38bdf8",
-                            GrupoId = "ajustavel",
-                            Icone = "bi-car-front",
-                            Nome = "Apps de transporte",
-                            Ordem = 21,
-                            Tipo = "Despesa"
-                        },
-                        new
-                        {
-                            Id = "assinaturas",
-                            Cor = "#a78bfa",
-                            GrupoId = "ajustavel",
-                            Icone = "bi-play-btn",
-                            Nome = "Assinaturas",
-                            Ordem = 22,
                             Tipo = "Despesa"
                         },
                         new
@@ -525,6 +505,56 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Icone = "bi-dice-5",
                             Nome = "Apostas",
                             Ordem = 40,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
+                            Id = "delivery-app",
+                            Cor = "#f97316",
+                            GrupoId = "servicos",
+                            Icone = "bi-bicycle",
+                            Nome = "Delivery",
+                            Ordem = 41,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
+                            Id = "apps",
+                            Cor = "#38bdf8",
+                            GrupoId = "servicos",
+                            Icone = "bi-car-front",
+                            Nome = "Transporte por app",
+                            Ordem = 42,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
+                            Id = "streaming",
+                            Cor = "#e11d48",
+                            GrupoId = "servicos",
+                            Icone = "bi-tv",
+                            Nome = "Streaming",
+                            Ordem = 43,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
+                            Id = "assinaturas",
+                            Cor = "#a78bfa",
+                            GrupoId = "servicos",
+                            Icone = "bi-grid",
+                            Nome = "Apps e jogos",
+                            Ordem = 44,
+                            Tipo = "Despesa"
+                        },
+                        new
+                        {
+                            Id = "compras-online",
+                            Cor = "#eab308",
+                            GrupoId = "servicos",
+                            Icone = "bi-box-seam",
+                            Nome = "Compras online",
+                            Ordem = 45,
                             Tipo = "Despesa"
                         },
                         new
@@ -668,6 +698,14 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                             Descricao = "Pix e TED, para pessoas e empresas.",
                             Nome = "Transações",
                             Ordem = 6
+                        },
+                        new
+                        {
+                            Id = "servicos",
+                            Cor = "#0891b2",
+                            Descricao = "Apps e serviços online: delivery, transporte, streaming, compras.",
+                            Nome = "Serviços",
+                            Ordem = 7
                         });
                 });
 
@@ -1119,6 +1157,14 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("conexao_id");
 
+                    b.Property<bool>("FechamentoEstimado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("fechamento_estimado");
+
+                    b.Property<DateOnly?>("FechamentoFatura")
+                        .HasColumnType("date")
+                        .HasColumnName("fechamento_fatura");
+
                     b.Property<string>("IdExterno")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -1156,6 +1202,10 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("usuario_id");
+
+                    b.Property<DateOnly?>("VencimentoFatura")
+                        .HasColumnType("date")
+                        .HasColumnName("vencimento_fatura");
 
                     b.HasKey("Id")
                         .HasName("pk_contas");
@@ -1206,9 +1256,17 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("parcela_mensal");
 
+                    b.Property<int?>("ParcelasPagas")
+                        .HasColumnType("integer")
+                        .HasColumnName("parcelas_pagas");
+
                     b.Property<int?>("ParcelasRestantes")
                         .HasColumnType("integer")
                         .HasColumnName("parcelas_restantes");
+
+                    b.Property<int?>("ParcelasTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("parcelas_total");
 
                     b.Property<decimal>("Saldo")
                         .HasPrecision(14, 2)

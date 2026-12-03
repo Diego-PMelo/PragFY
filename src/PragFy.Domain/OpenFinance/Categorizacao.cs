@@ -94,10 +94,15 @@ public static class MapeamentoCategoriaAgregador
         new(["telecommunications", "telecom", "internet", "mobile", "celular", "phone"], null, "celular"),
         new(["education", "educacao", "school", "escola", "university", "course", "curso"], null, "educacao"),
 
+        // Serviços online
+        new(["food delivery"], null, CatalogoCategorias.DeliveryApp),
+        new(["taxi", "ride hailing", "ride sharing", "mobility app"], null, CatalogoCategorias.TransporteApp),
+        new(["video streaming", "music streaming", "streaming", "video", "music"], null, CatalogoCategorias.Streaming),
+        new(["digital services", "subscription", "assinatura"], null, CatalogoCategorias.AppsEJogos),
+        new(["online shopping", "e commerce", "ecommerce", "marketplace"], null, CatalogoCategorias.ComprasOnline),
+
         // Dá para ajustar
-        new(["food delivery", "delivery", "restaurant", "restaurante", "eating out", "fast food", "lanche"], null, "delivery"),
-        new(["taxi", "ride hailing", "ride sharing", "mobility app"], null, "apps"),
-        new(["streaming", "subscription", "assinatura", "digital services", "video", "music"], null, "assinaturas"),
+        new(["delivery", "restaurant", "restaurante", "eating out", "fast food", "lanche"], null, CatalogoCategorias.Restaurantes),
         new(["entertainment", "leisure", "lazer", "travel", "viagem", "hotel", "ticket", "game", "airport", "airline",
              "accomodation", "accommodation", "lodging", "tourism", "cinema", "theater", "concert"], null, "lazer"),
         new(["clothing", "vestuario", "apparel", "roupa", "shoe"], null, "vestuario"),
@@ -107,7 +112,7 @@ public static class MapeamentoCategoriaAgregador
     private static readonly RegraDeTermos[] Genericas =
     [
         // Entrada de compra é estorno ou crédito da loja
-        new(["shopping", "online shopping"], "outrasrec", "outros"),
+        new(["shopping"], "outrasrec", "outros"),
     ];
 
     /// <summary>Categoria do PragFy para uma categoria específica do agregador, ou nulo se não houver.</summary>
@@ -167,15 +172,15 @@ public static partial class RegrasDescricao
         new(["bolsa familia", "inss", "seguro desemprego", "auxilio brasil"], "beneficios", null),
     ];
 
-    /// <summary>Estabelecimentos conhecidos, só para gastos. A ordem importa: "uber eats" antes de "uber", "amazon prime" antes de "amazon".</summary>
+    /// <summary>
+    /// Estabelecimentos conhecidos, só para gastos. Os serviços online (iFood, Uber, streaming, lojas online) ficam em
+    /// <see cref="Categorias.Servicos"/>, que vem antes.
+    /// </summary>
     private static readonly RegraDeTermos[] Estabelecimentos =
     [
-        new(["netflix", "spotify", "crunchyro", "crunchyroll", "disney", "hbo", "hbomax", "deezer", "globoplay", "paramount",
-             "prime video", "amazon prime", "amazon music", "youtube premium", "google one", "icloud", "apple com bill", "melimais"], null, "assinaturas"),
-        new(["ifood", "rappi", "uber eats", "ze delivery", "aiqfome", "burger king", "mcdonalds", "mc donalds", "subway", "bobs",
+        new(["burger king", "mcdonalds", "mc donalds", "subway", "bobs",
              "habibs", "giraffas", "outback", "pizza", "pizzaria", "lanche", "lanches", "lanchonete", "restaurante", "bar", "boteco",
-             "padaria", "confeitaria", "cafe", "cafeteria", "coffee", "sorveteria", "churrascaria", "hamburgueria"], null, "delivery"),
-        new(["uber", "cabify", "indrive"], null, "apps"),
+             "padaria", "confeitaria", "cafe", "cafeteria", "coffee", "sorveteria", "churrascaria", "hamburgueria"], null, CatalogoCategorias.Restaurantes),
         new(["farmacia", "farmacias", "drogaria", "drogarias", "drogasil", "droga raia", "panvel", "pague menos", "otica", "oticas",
              "otico", "clinica", "hospital", "laboratorio", "odonto", "odontologia", "dentista", "unimed", "fisioterapia"], null, "saude"),
         new(["posto", "auto posto", "combustivel", "combustiveis", "estacionamento", "pedagio", "sem parar", "conectcar", "veloe",
@@ -183,14 +188,12 @@ public static partial class RegrasDescricao
         new(["supermercado", "supermercados", "atacadao", "assai", "carrefour", "zaffari", "bistek", "angeloni", "giassi", "condor",
              "pao de acucar", "hortifruti", "acougue", "sacolao"], null, "mercado"),
         new(["cinema", "cinemas", "cinemark", "arcoplex", "teatro", "ingresso", "ingressos", "sympla", "eventim", "latam",
-             "gol linhas", "azul linhas", "airbnb", "booking", "hotel", "hoteis", "pousada", "decolar", "steam", "nuuvem",
-             "playstation", "xbox", "nintendo"], null, "lazer"),
-        new(["renner", "riachuelo", "zara", "shein", "centauro", "netshoes", "hering"], null, "vestuario"),
+             "gol linhas", "azul linhas", "airbnb", "booking", "hotel", "hoteis", "pousada", "decolar"], null, "lazer"),
+        new(["renner", "riachuelo", "zara", "centauro", "hering"], null, "vestuario"),
         new(["escola", "colegio", "faculdade", "universidade", "alura", "udemy", "coursera", "fiap"], null, "educacao"),
         new(["betano", "blaze", "sportingbet", "pixbet", "esportes da sorte", "estrela bet", "loteria", "loterias", "loterica"], null, "apostas"),
         new(["celesc", "copel", "cemig", "enel", "sabesp", "casan", "corsan", "sanepar", "comgas", "energia eletrica"], null, "contas"),
-        new(["mercadolivre", "mercado livre", "amazon", "shopee", "shpp", "magalu", "magazine luiza", "aliexpress", "americanas",
-             "catarse", "temu"], null, "outros"),
+        new(["catarse"], null, "outros"),
     ];
 
     public static string? Operacao(string chaveDescricao, Direcao direcao) =>
@@ -210,7 +213,7 @@ public static partial class RegrasDescricao
 /// <summary>
 /// Toda transação passa por aqui, nesta ordem: regra do usuário → operação do banco pela descrição →
 /// crédito de empréstimo → transferência entre contas próprias pelo agregador → Pix e TED (para qualquer pessoa ou empresa) →
-/// categoria do agregador → estabelecimento pela descrição → compra genérica do agregador → pendente.
+/// serviço online conhecido (iFood, Uber, Netflix...) → categoria do agregador → estabelecimento pela descrição → compra genérica do agregador → pendente.
 /// O objetivo é deixar para o usuário só o que ninguém além dele sabe.
 /// </summary>
 public static class Categorizador
@@ -233,6 +236,8 @@ public static class Categorizador
                          // Entrada que o banco diz ser salário, benefício ou rendimento é renda, mesmo vindo por Pix
                          ?? (t.Direcao == Direcao.Entrada && doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Receita ? doAgregador : null)
                          ?? Combina(TransferenciaEntrePessoas.Categoria(t.Meio, t.Direcao))
+                         // O nome do serviço vale mais que a categoria do agregador: "Amazon Music" vem como "Digital services"
+                         ?? (t.Direcao == Direcao.Saida ? Servicos.Reconhecer(t.DescricaoOriginal ?? t.Descricao)?.CategoriaId : null)
                          ?? doAgregador
                          ?? Combina(RegrasDescricao.Estabelecimento(t.ChaveDescricao, t.Direcao))
                          ?? Combina(MapeamentoCategoriaAgregador.MapearGenerica(t.CategoriaAgregador, t.Direcao));

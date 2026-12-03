@@ -253,6 +253,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Ignore(t => t.Meio);
             e.Ignore(t => t.ContraparteParaExibir);
             e.Ignore(t => t.ChaveContraparte);
+            e.Ignore(t => t.Servico);
         });
 
         modelBuilder.Entity<RegraCategoria>(e =>

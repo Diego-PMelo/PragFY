@@ -135,7 +135,7 @@ public class ClientePluggyTests
         pluggy.Respostas["/accounts?itemId=i1&pageSize=500&page=1"] = """
             {"page":1,"totalPages":1,"results":[
               {"id":"a1","type":"BANK","subtype":"CHECKING_ACCOUNT","number":"1234","name":"Conta","balance":-480,"bankData":{"overdraftUsedLimit":480}},
-              {"id":"a2","type":"CREDIT","subtype":"CREDIT_CARD","number":"4321","name":"Visa","marketingName":"Visa Gold","balance":3200,"creditData":{"creditLimit":3500,"minimumPayment":200}}]}
+              {"id":"a2","type":"CREDIT","subtype":"CREDIT_CARD","number":"4321","name":"Visa","marketingName":"Visa Gold","balance":3200,"creditData":{"creditLimit":3500,"minimumPayment":200,"balanceCloseDate":"2026-12-10T03:00:00.000Z","balanceDueDate":"2026-12-17T03:00:00.000Z"}}]}
             """;
         pluggy.Respostas["/bills?accountId=a2&pageSize=500&page=1"] = """
             {"page":1,"totalPages":1,"results":[{"id":"b1","dueDate":"2026-11-10T03:00:00.000Z","totalAmount":3100,"minimumPaymentAmount":200,
@@ -143,7 +143,7 @@ public class ClientePluggyTests
             """;
         pluggy.Respostas["/loans?itemId=i1&pageSize=500&page=1"] = """
             {"page":1,"totalPages":1,"results":[{"id":"l1","itemId":"i1","productName":"Crediário","kind":"FINANCING","date":null,"currencyCode":"BRL",
-              "interestRates":[{"taxPeriodicity":"YEARLY","preFixedRate":0.425761}],"installments":{"dueInstallments":6},"payments":{"contractOutstandingBalance":1080},
+              "interestRates":[{"taxPeriodicity":"YEARLY","preFixedRate":0.425761}],"installments":{"dueInstallments":6,"totalNumberOfInstallments":12,"paidInstallments":6},"payments":{"contractOutstandingBalance":1080},
               "contractDate":"2026-06-23T03:00:00.000Z","contractAmount":1500}]}
             """;
 
@@ -151,6 +151,8 @@ public class ClientePluggyTests
         Assert.Equal([TipoConta.Corrente, TipoConta.Cartao], contas.Select(c => c.Tipo));
         Assert.Equal(480m, contas[0].ChequeEspecialUsado);
         Assert.Equal("Visa Gold", contas[1].Nome);
+        Assert.Equal((new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 17)), (contas[1].FechamentoFatura, contas[1].VencimentoFatura));
+        Assert.Null(contas[0].FechamentoFatura);
 
         var fatura = Assert.Single(await provider.ListarFaturasAsync("a2", default));
         Assert.Equal(400m, fatura.EncargosDeAtraso);   // IOF não é encargo de atraso
@@ -161,6 +163,7 @@ public class ClientePluggyTests
         Assert.Equal(0.03m, decimal.Round(emprestimo.TaxaMensal!.Value, 4));
         Assert.Equal(6, emprestimo.ParcelasRestantes);
         Assert.Equal((new DateOnly(2026, 6, 23), 1500m), (emprestimo.DataContratacao, emprestimo.ValorContratado));
+        Assert.Equal((12, 6), (emprestimo.ParcelasTotal, emprestimo.ParcelasPagas));
     }
 
     [Fact]

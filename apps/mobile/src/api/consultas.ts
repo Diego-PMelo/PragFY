@@ -10,8 +10,10 @@ import {
   type Conta,
   type Config,
   type Diagnostico,
+  type DividaDetalhe,
   type Eu,
   type Extrato,
+  type Fatura,
   type Investimento,
   type Notificacao,
   type Patrimonio,
@@ -42,6 +44,8 @@ export const chaves = {
   investimentos: ['investimentos'] as const,
   patrimonio: ['patrimonio'] as const,
   transacao: (id: string) => ['transacao', id] as const,
+  divida: (id: string) => ['divida', id] as const,
+  fatura: ['fatura'] as const,
   extrato: (mes: string) => ['extrato', mes] as const,
   pendentes: ['pendentes'] as const,
   notificacoes: ['notificacoes'] as const,
@@ -49,7 +53,7 @@ export const chaves = {
 
 /** Recarrega tudo o que muda quando chegam dados do banco ou uma transação é classificada. */
 export async function recarregarDadosBancarios(qc: QueryClient) {
-  await Promise.all(['conexoes', 'contas', 'investimentos', 'patrimonio', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  await Promise.all(['conexoes', 'contas', 'investimentos', 'patrimonio', 'divida', 'fatura', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 function useLogado() {
@@ -103,6 +107,24 @@ export function useTransacao(id: string) {
     queryKey: chaves.transacao(id),
     enabled: useLogado(),
     queryFn: (): Promise<TransacaoDetalhe> => exigir(api.GET('/api/transacoes/{id}', { params: { path: { id } } })),
+  });
+}
+
+/** Um empréstimo em detalhe: parcelas, o que falta pagar e as parcelas pagas no extrato. */
+export function useDivida(id: string) {
+  return useQuery({
+    queryKey: chaves.divida(id),
+    enabled: useLogado(),
+    queryFn: (): Promise<DividaDetalhe> => exigir(api.GET('/api/dividas/{id}', { params: { path: { id } } })),
+  });
+}
+
+/** A fatura aberta de cada cartão, separada em fixos e compras. */
+export function useFatura() {
+  return useQuery({
+    queryKey: chaves.fatura,
+    enabled: useLogado(),
+    queryFn: (): Promise<Fatura[]> => exigir(api.GET('/api/cartao/fatura')),
   });
 }
 

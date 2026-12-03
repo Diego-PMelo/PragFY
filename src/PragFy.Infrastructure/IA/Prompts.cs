@@ -54,7 +54,7 @@ internal static class Prompts
 
     public const string Economias = """
         Sugira onde dá para economizar por mês, sem cortar o essencial. Use só categorias da lista de gastos abaixo,
-        dos grupos "ajustavel", "custo-dinheiro" e "risco". Para cada uma: título curto (até 50 caracteres, começando
+        dos grupos "servicos", "ajustavel", "custo-dinheiro" e "risco". Para cada uma: título curto (até 50 caracteres, começando
         com verbo), detalhe de 1 a 2 frases citando o que os dados mostram, economia mensal realista em reais
         (nunca maior que o gasto médio da categoria) e a dificuldade (Facil, Medio ou Dificil).
         No máximo 6 sugestões, da que mais economiza para a que menos economiza.
