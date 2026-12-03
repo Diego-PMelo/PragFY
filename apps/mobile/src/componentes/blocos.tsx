@@ -328,7 +328,7 @@ export function Cabecalho({ titulo, sub, voltar, direita }: { titulo: string; su
 }
 
 /**
- * Quanto há nas contas e na fatura hoje, como o banco informa. Fica separado do resultado do mês:
+ * Quanto há nas contas, na caixinha e na fatura hoje, como o banco informa. Fica separado do resultado do mês:
  * o resultado é o que entrou menos o que saiu, e o saldo é o dinheiro que você tem.
  */
 export function Saldos() {
@@ -340,19 +340,28 @@ export function Saldos() {
     ...(saldos.caixinha !== null ? [{ icone: 'lock-closed-outline' as NomeIcone, rotulo: 'Na caixinha', valor: saldos.caixinha, cor: c.link }] : []),
     ...(saldos.temCartao ? [{ icone: 'card-outline' as NomeIcone, rotulo: 'Fatura do cartão', valor: saldos.fatura, cor: c.texto }] : []),
   ];
+  // No máximo dois por linha: três lado a lado espremem o texto no celular
+  const linhas = itens.length > 2 ? [itens.slice(0, 2), itens.slice(2)] : [itens];
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {itens.map((i) => (
-        <View key={i.rotulo} style={{ flexGrow: 1, flexBasis: itens.length > 2 ? '40%' : 0, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, padding: 12, gap: 3 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icone nome={i.icone} cor={c.apagado} tamanho={14} />
-            <Text style={[fonte(), { color: c.apagado, fontSize: 12 }]}>{i.rotulo}</Text>
-          </View>
-          <Text style={[fonte('700'), { color: i.cor, fontSize: 16, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatarReais(i.valor)}
-          </Text>
+    <View style={{ gap: 8 }}>
+      {linhas.map((linha) => (
+        <View key={linha[0].rotulo} style={{ flexDirection: 'row', gap: 8 }}>
+          {linha.map((i) => (
+            <View key={i.rotulo} style={{ flex: 1, minWidth: 0, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: 14, padding: 12, gap: 3 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icone nome={i.icone} cor={c.apagado} tamanho={14} />
+                <Text style={[fonte(), { flex: 1, color: c.apagado, fontSize: 12 }]} numberOfLines={1}>
+                  {i.rotulo}
+                </Text>
+              </View>
+              <Text style={[fonte('700'), { color: i.cor, fontSize: 16, letterSpacing: -0.2 }]} numberOfLines={1} adjustsFontSizeToFit>
+                {formatarReais(i.valor)}
+              </Text>
+            </View>
+          ))}
         </View>
       ))}
     </View>
   );
 }
+
