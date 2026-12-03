@@ -324,6 +324,24 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         },
                         new
                         {
+                            Id = "ferias-13",
+                            Cor = "#16a34a",
+                            Icone = "bi-sun",
+                            Nome = "Férias e 13º",
+                            Ordem = 8,
+                            Tipo = "Receita"
+                        },
+                        new
+                        {
+                            Id = "fgts",
+                            Cor = "#0f766e",
+                            Icone = "bi-piggy-bank",
+                            Nome = "FGTS",
+                            Ordem = 9,
+                            Tipo = "Receita"
+                        },
+                        new
+                        {
                             Id = "moradia",
                             Cor = "#e55353",
                             GrupoId = "essencial",
@@ -1350,6 +1368,50 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                     b.ToTable("regras_categoria", (string)null);
                 });
 
+            modelBuilder.Entity("PragFy.Domain.OpenFinance.RegraNatureza", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ChaveGrupo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("chave_grupo");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<string>("Direcao")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("direcao");
+
+                    b.Property<string>("Natureza")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("natureza");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_regras_natureza");
+
+                    b.HasIndex("UsuarioId", "ChaveGrupo", "Direcao")
+                        .IsUnique()
+                        .HasDatabaseName("ix_regras_natureza_usuario_id_chave_grupo_direcao");
+
+                    b.ToTable("regras_natureza", (string)null);
+                });
+
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Transacao", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1425,6 +1487,10 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .HasMaxLength(12)
                         .HasColumnType("character varying(12)")
                         .HasColumnName("origem_categoria");
+
+                    b.Property<bool>("SoDestaVez")
+                        .HasColumnType("boolean")
+                        .HasColumnName("so_desta_vez");
 
                     b.Property<string>("SugestaoCategoriaId")
                         .HasMaxLength(40)
@@ -1841,6 +1907,16 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_regras_categoria_usuarios_usuario_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.OpenFinance.RegraNatureza", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_regras_natureza_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Transacao", b =>

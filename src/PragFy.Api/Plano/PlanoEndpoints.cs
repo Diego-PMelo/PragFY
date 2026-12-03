@@ -12,7 +12,16 @@ namespace PragFy.Api.Plano;
 public sealed record SituacaoResposta(
     decimal RendaMensal, decimal CustoDeVidaMensal, decimal PagamentoDividasMensal, decimal ResultadoMensal,
     decimal ReservaAtual, decimal MetaReserva, int MesesReservaMeta, OrigemDosNumeros Origem, int MesesComDados,
-    decimal EconomiasEscolhidas);
+    decimal EconomiasEscolhidas, ComposicaoResposta? Composicao);
+
+/// <summary>Como o PragFy chegou na renda e no custo de vida: o que é fixo, o variável típico e o que ficou de fora.</summary>
+/// <param name="PorPadroes">Falso com poucos meses de histórico: aí é a média simples.</param>
+public sealed record ComposicaoResposta(
+    bool PorPadroes, int Meses, decimal RendaFixa, decimal RendaVariavel, decimal GastoFixo, decimal GastoVariavel, decimal Parcelas,
+    IReadOnlyList<ItemFixo> Fixos, IReadOnlyList<ItemForaDoPadrao> ForaDoPadrao);
+
+/// <summary>13º, férias e FGTS dos meses analisados: fora do mês típico, com uma sugestão de destino pela fase.</summary>
+public sealed record RendaExtraResposta(int Meses, decimal Total, IReadOnlyList<ItemRendaExtra> Itens, string Sugestao);
 
 public sealed record PreferenciasResposta(EstrategiaQuitacao Estrategia, bool UsarExtra, decimal? ValorExtra, decimal? PagamentoMensal);
 
@@ -42,7 +51,8 @@ public sealed record PlanoResposta(
     PreferenciasResposta Preferencias,
     PlanoDividasResposta? Dividas,
     PlanoReserva? Reserva,
-    PlanoCarteira? Carteira);
+    PlanoCarteira? Carteira,
+    RendaExtraResposta? RendaExtra);
 
 public sealed record PreferenciasRequisicao(EstrategiaQuitacao Estrategia, bool UsarExtra, decimal? ValorExtra, decimal? PagamentoMensal);
 
@@ -91,13 +101,33 @@ public static class PlanoEndpoints
                 break;
         }
 
+        var perfil = ctx.Perfil;
+        var composicao = perfil is null ? null : new ComposicaoResposta(perfil.PorPadroes, perfil.MesesAnalisados, perfil.RendaFixa,
+            perfil.RendaVariavelTipica, perfil.GastoFixo, perfil.GastoVariavelTipico, perfil.ParcelasTipicas, perfil.Fixos, perfil.ForaDoPadrao);
+        var rendaExtra = perfil is { RendaExtra.Count: > 0 }
+            ? new RendaExtraResposta(perfil.MesesAnalisados, perfil.RendaExtra.Sum(r => r.Valor), perfil.RendaExtra, SugestaoRendaExtra(fase.Fase, s))
+            : null;
+
         return TypedResults.Ok(new PlanoResposta(
             fase.Fase, fase.Motivo,
             new SituacaoResposta(s.RendaMensal, s.CustoDeVidaMensal, s.PagamentoDividasMensal, s.ResultadoMensal,
-                s.ReservaAtual, s.MetaReserva, s.MesesReservaMeta, s.Origem, ctx.MesesComDados, s.EconomiasEscolhidas),
+                s.ReservaAtual, s.MetaReserva, s.MesesReservaMeta, s.Origem, ctx.MesesComDados, s.EconomiasEscolhidas, composicao),
             new PreferenciasResposta(p.Estrategia, p.UsarExtra, p.ValorExtra, p.PagamentoMensal),
-            dividas, reserva, carteira));
+            dividas, reserva, carteira, rendaExtra));
     }
+
+    /// <summary>Para onde vai a renda extra, pela fase: dívida cara, reserva ou carteira.</summary>
+    internal static string SugestaoRendaExtra(Fase fase, SituacaoFinanceira s) => fase switch
+    {
+        Fase.SairDoVermelho when s.Dividas.Where(d => d.Saldo > 0).OrderByDescending(d => d.TaxaMensal).FirstOrDefault() is { } d =>
+            $"Use para adiantar {d.Nome}: é a dívida de juros mais altos ({d.TaxaMensal * 100:0.#}% ao mês). Cada real pago nela deixa de render juros contra você.",
+        Fase.SairDoVermelho =>
+            "Use para cobrir o que falta no mês sem entrar no cheque especial e comece um colchão com o que sobrar.",
+        Fase.CriarUmColchao =>
+            "Guarde na reserva: dinheiro que não é de todo mês é o jeito mais rápido de completar o colchão.",
+        _ =>
+            "Divida entre a reserva e a carteira, na mesma proporção do plano: não conte com ele para as contas do mês.",
+    };
 
     private static PlanoDividasResposta PlanoDeDividas(ContextoPlano ctx)
     {

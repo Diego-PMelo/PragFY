@@ -6,11 +6,13 @@ using Microsoft.FeatureManagement;
 using PragFy.Api.Edicoes;
 using PragFy.Domain.Categorias;
 using PragFy.Domain.OpenFinance;
+using PragFy.Domain.Plano;
 using PragFy.Domain.Usuarios;
 using PragFy.Domain.IA;
 using PragFy.Infrastructure.IA;
 using PragFy.Infrastructure.OpenFinance;
 using PragFy.Infrastructure.Persistencia;
+using PragFy.Infrastructure.Plano;
 
 namespace PragFy.Api.OpenFinance;
 
@@ -29,15 +31,33 @@ public sealed record ContaResposta(Guid Id, Guid ConexaoId, string Banco, TipoCo
 public sealed record TransacaoResposta(
     Guid Id, Guid ContaId, string Conta, DateOnly Data, string Descricao, decimal Valor, Direcao Direcao,
     string? CategoriaId, OrigemCategoria? OrigemCategoria, string? CategoriaAgregador, bool Confirmada,
-    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista);
+    string? SugestaoCategoriaId, string? SugestaoPorque, string ChaveDescricao, bool Prevista, Natureza? Natureza);
 
 public sealed record ExtratoResposta(
     string Mes, decimal Entradas, decimal Saidas, decimal Resultado, int Pendentes,
     IReadOnlyList<TotalPorCategoria> SaidasPorCategoria, IReadOnlyList<TransacaoResposta> Transacoes, decimal SaidasPrevistas,
-    decimal Guardado);
+    decimal Guardado, FixosDoMesResposta? Fixos);
+
+/// <summary>Um gasto fixo no mês: o que já saiu, ou o valor típico e o dia em que costuma cair.</summary>
+public sealed record FixoDoMes(string Nome, string? CategoriaId, decimal Valor, int Dia);
+
+/// <summary>Os gastos fixos do mês atual: quanto se espera, o que já saiu e o que ainda vem.</summary>
+public sealed record FixosDoMesResposta(decimal Esperado, decimal JaPago, IReadOnlyList<FixoDoMes> JaPagos, IReadOnlyList<FixoDoMes> AindaVem);
+
+/// <summary>O que o usuário escolheu para a transação: o PragFy decide, fixo ou variável (para o grupo todo) ou só desta vez.</summary>
+public enum EscolhaNatureza
+{
+    Automatico = 0,
+    Fixo = 1,
+    Variavel = 2,
+    SoDestaVez = 3,
+}
+
+public sealed record NaturezaRequisicao(EscolhaNatureza Natureza);
 
 /// <summary>Uma transação e quantas outras têm a mesma descrição e o mesmo sentido (o "lembrar" vale para elas).</summary>
-public sealed record TransacaoDetalheResposta(TransacaoResposta Transacao, int Iguais);
+/// <param name="Escolha">O que o usuário escolheu sobre fixo/variável; <c>Automatico</c> quando o PragFy decide.</param>
+public sealed record TransacaoDetalheResposta(TransacaoResposta Transacao, int Iguais, EscolhaNatureza Escolha);
 
 public sealed record ClassificarRequisicao(string CategoriaId, bool Lembrar);
 
@@ -69,6 +89,8 @@ public static class OpenFinanceEndpoints
         dados.MapGet("/transacoes/pendentes", PendentesAsync).WithName("ListarPendentes").WithSummary("Transações sem categoria (\"A classificar\")");
         dados.MapPut("/transacoes/{id:guid}/categoria", ClassificarAsync).WithName("ClassificarTransacao")
             .WithSummary("Define a categoria; com \"lembrar\", vale para as próximas com a mesma descrição");
+        dados.MapPut("/transacoes/{id:guid}/natureza", DefinirNaturezaAsync).WithName("DefinirNatureza")
+            .WithSummary("Fixo ou variável (vale para o grupo: mesma descrição ou mesma pessoa), só desta vez, ou volta ao automático");
         dados.MapGet("/dividas", ListarDividasAsync).WithName("ListarDividas").WithSummary("Dívidas encontradas pelo Open Finance");
         return app;
     }
@@ -172,7 +194,7 @@ public static class OpenFinanceEndpoints
               .ToListAsync(ct);
 
     private static async Task<Results<Ok<ExtratoResposta>, ValidationProblem>> ExtratoAsync(
-        string? mes, PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
+        string? mes, PragFyDbContext db, ServicoPlano plano, TimeProvider relogio, CancellationToken ct)
     {
         DateOnly inicio;
         var hoje = Hoje(relogio);
@@ -192,19 +214,70 @@ public static class OpenFinanceEndpoints
             .ToListAsync(ct);
         var nomes = await NomesDasContasAsync(db, ct);
         var resumo = CalculoResumoMensal.Calcular(transacoes, hoje);
+        var perfil = await plano.PerfilDoMesAsync(ct);
+        var fixos = perfil is { PorPadroes: true } && inicio == AnaliseDePadroes.InicioDoMes(hoje) ? FixosDoMes(perfil, transacoes, hoje) : null;
 
         return TypedResults.Ok(new ExtratoResposta(
             inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture), resumo.Entradas, resumo.Saidas, resumo.Resultado,
-            resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje)).ToList(), resumo.SaidasPrevistas, resumo.Guardado));
+            resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje, perfil)).ToList(), resumo.SaidasPrevistas,
+            resumo.Guardado, fixos));
+    }
+
+    /// <summary>Os gastos fixos comparados com o mês: os que já saíram e os que ainda vêm, com o dia típico.</summary>
+    private static FixosDoMesResposta FixosDoMes(PerfilDoMes perfil, IReadOnlyList<Transacao> doMes, DateOnly hoje)
+    {
+        var saidas = perfil.Fixos.Where(f => f.Direcao == Direcao.Saida && f.ValorTipico > 0).ToList();
+        var jaPagos = new List<FixoDoMes>();
+        var aindaVem = new List<FixoDoMes>();
+        foreach (var f in saidas)
+        {
+            var pagas = doMes.Where(t => t.Direcao == Direcao.Saida && !t.Prevista(hoje) && perfil.FixoDe(t)?.Chave == f.Chave).ToList();
+            if (pagas.Count > 0) jaPagos.Add(new(f.Nome, f.CategoriaId, pagas.Sum(t => t.Valor), pagas.Min(t => t.Data).Day));
+            else aindaVem.Add(new(f.Nome, f.CategoriaId, f.ValorTipico, f.DiaTipico));
+        }
+        return new FixosDoMesResposta(saidas.Sum(f => f.ValorTipico), jaPagos.Sum(f => f.Valor),
+            jaPagos.OrderBy(f => f.Dia).ToList(), aindaVem.OrderBy(f => f.Dia).ToList());
     }
 
     private static async Task<Results<Ok<TransacaoDetalheResposta>, NotFound>> ObterTransacaoAsync(
-        Guid id, PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
+        Guid id, PragFyDbContext db, ServicoPlano plano, TimeProvider relogio, CancellationToken ct)
     {
         var t = await db.Transacoes.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (t is null) return TypedResults.NotFound();
         var iguais = await db.Transacoes.CountAsync(x => x.Id != id && x.ChaveDescricao == t.ChaveDescricao && x.Direcao == t.Direcao, ct);
-        return TypedResults.Ok(new TransacaoDetalheResposta(Mapear(t, await NomesDasContasAsync(db, ct), Hoje(relogio)), iguais));
+        var chave = AnaliseDePadroes.ChaveDoGrupo(t);
+        var regra = await db.RegrasNatureza.AsNoTracking().SingleOrDefaultAsync(r => r.ChaveGrupo == chave && r.Direcao == t.Direcao, ct);
+        var escolha = t.SoDestaVez ? EscolhaNatureza.SoDestaVez
+            : regra?.Natureza switch { NaturezaDoGrupo.Fixo => EscolhaNatureza.Fixo, NaturezaDoGrupo.Variavel => EscolhaNatureza.Variavel, _ => EscolhaNatureza.Automatico };
+        var perfil = await plano.PerfilDoMesAsync(ct);
+        return TypedResults.Ok(new TransacaoDetalheResposta(Mapear(t, await NomesDasContasAsync(db, ct), Hoje(relogio), perfil), iguais, escolha));
+    }
+
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> DefinirNaturezaAsync(
+        Guid id, NaturezaRequisicao req, PragFyDbContext db, IUsuarioAtual usuario, TimeProvider relogio, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(req.Natureza))
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["natureza"] = ["Escolha Automatico, Fixo, Variavel ou SoDestaVez."] });
+        var t = await db.Transacoes.SingleOrDefaultAsync(x => x.Id == id, ct);
+        if (t is null) return TypedResults.NotFound();
+
+        // Fixo e variável valem para o grupo (a mesma descrição, ou a mesma pessoa nos Pix); "só desta vez", para esta transação
+        var chave = AnaliseDePadroes.ChaveDoGrupo(t);
+        var regra = await db.RegrasNatureza.SingleOrDefaultAsync(r => r.ChaveGrupo == chave && r.Direcao == t.Direcao, ct);
+        t.MarcarSoDestaVez(req.Natureza == EscolhaNatureza.SoDestaVez);
+        if (req.Natureza is EscolhaNatureza.Fixo or EscolhaNatureza.Variavel)
+        {
+            var natureza = req.Natureza == EscolhaNatureza.Fixo ? NaturezaDoGrupo.Fixo : NaturezaDoGrupo.Variavel;
+            if (regra is null) db.RegrasNatureza.Add(RegraNatureza.Criar(usuario.Id!, chave, t.Direcao, natureza, relogio.GetUtcNow()));
+            else regra.Trocar(natureza);
+        }
+        else if (req.Natureza == EscolhaNatureza.Automatico && regra is not null)
+        {
+            db.RegrasNatureza.Remove(regra);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return TypedResults.NoContent();
     }
 
     private static async Task<List<TransacaoResposta>> PendentesAsync(PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
@@ -311,7 +384,8 @@ public static class OpenFinanceEndpoints
         c.Id, c.ItemId, c.Banco, c.CorBanco, c.Status, c.SincronizadoEm, c.AutorizacaoExpiraEm,
         c.AutorizacaoVencendo(agora), c.ErroSincronizacao, contas);
 
-    private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas, DateOnly hoje) => new(
+    private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas, DateOnly hoje, PerfilDoMes? perfil = null) => new(
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.DescricaoParaExibir, t.Valor, t.Direcao,
-        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje));
+        t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje),
+        perfil is { PorPadroes: true } ? perfil.Natureza(t) : null);
 }

@@ -210,9 +210,19 @@ O mesmo código gera o app Android, o iOS e a versão web.
 Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses números.
 
 - **Situação do mês** (`ServicoPlano`):
-  - **Com Open Finance:** média dos últimos 3 meses completos. A renda são as entradas; o custo de vida são as saídas sem parcelas e juros; as transferências ficam fora.
+  - **Com Open Finance:** o **mês típico** dos últimos 6 meses completos (ver abaixo). Com menos de 3 meses, a média simples. As transferências ficam fora.
   - **Sem Open Finance:** os números do diagnóstico.
-  - **Reserva:** o saldo das poupanças conectadas; sem elas, o valor informado.
+  - **Reserva:** o saldo das poupanças **e das caixinhas e investimentos** conectados; sem eles, o valor informado.
+- **Mês típico** (`AnaliseDePadroes`, em `Plano/MesTipico.cs`; [ADR 0010](decisoes/0010-mes-tipico-por-padroes.md)):
+  - **Grupos:** as transações são agrupadas por direção e descrição normalizada. Nos Pix entre pessoas, o grupo é a pessoa, para juntar as variações do nome que o banco manda.
+  - **Fixo:** o grupo aparece em pelo menos 2 de cada 3 meses (e no mínimo 3). O valor típico é a média do valor "normal" por mês. Num mês acima de 1,5× a mediana, entra a mediana, e o excesso fica **fora do padrão**. Uma conta trimestral, por exemplo, fica diluída.
+  - **Variável:** os outros grupos. O típico é a média dos totais do mês, com o mesmo teto de 1,5× a mediana. O excesso também fica fora do padrão, com o nome da maior compra do mês.
+  - **Renda extra:** as categorias com `Extra` (Férias e 13º, FGTS) nunca entram no mês típico. O plano mostra o total e sugere o destino pela fase: dívida mais cara, reserva ou carteira.
+  - **Parcelas típicas:** os fixos de parcelas e juros viram o pagamento de dívidas do mês.
+  - **Correção do usuário** (`PUT /api/transacoes/{id}/natureza`):
+    - "Fixo todo mês" e "Variável" gravam uma `RegraNatureza` para o grupo.
+    - "Só desta vez" marca só a transação (`SoDestaVez`), que vai para fora do padrão.
+  - **No app:** o Plano mostra a composição e "Como o PragFy chegou nesses números". Em Gastos aparecem os fixos do mês (os que já saíram e os que ainda vêm, com o dia) e a etiqueta de cada transação.
 - **Fase** (`DeterminacaoFase`):
   - **1 · Sair do vermelho:** dívida cara (rotativo, cheque especial ou juros a partir de 4% ao mês), contas atrasadas ou mês no negativo.
   - **2 · Criar um colchão:** reserva menor que 3 meses de gastos.

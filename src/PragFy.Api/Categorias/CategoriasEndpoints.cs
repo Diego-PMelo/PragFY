@@ -4,7 +4,8 @@ using PragFy.Infrastructure.Persistencia;
 
 namespace PragFy.Api.Categorias;
 
-public sealed record CategoriaResposta(string Id, string Nome, string Cor, string Icone);
+/// <param name="Extra">Renda extra (13º, férias, FGTS): conta no mês, mas fica fora do mês típico do plano.</param>
+public sealed record CategoriaResposta(string Id, string Nome, string Cor, string Icone, bool Extra);
 
 public sealed record GrupoResposta(string Id, string Nome, string Descricao, string Cor, IReadOnlyList<CategoriaResposta> Categorias);
 
@@ -31,7 +32,7 @@ public static class CategoriasEndpoints
         var grupos = await db.Grupos.AsNoTracking().OrderBy(g => g.Ordem).ToListAsync(ct);
         var categorias = await db.Categorias.AsNoTracking().OrderBy(c => c.Ordem).ToListAsync(ct);
 
-        static CategoriaResposta Map(Categoria c) => new(c.Id, c.Nome, c.Cor, c.Icone);
+        static CategoriaResposta Map(Categoria c) => new(c.Id, c.Nome, c.Cor, c.Icone, CatalogoCategorias.Obter(c.Id)?.Extra ?? false);
 
         var receitas = categorias.Where(c => c.Tipo == TipoMovimento.Receita).Select(Map).ToList();
         var despesasPorGrupo = grupos

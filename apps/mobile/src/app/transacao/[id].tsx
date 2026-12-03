@@ -112,6 +112,71 @@ export default function TrocarCategoria() {
         </View>
         {erro ? <Aviso>{erro}</Aviso> : null}
       </Cartao>
+
+      {t.natureza ? <NaturezaDaTransacao id={t.id} natureza={t.natureza} escolha={detalhe.data.escolha} /> : null}
     </Tela>
+  );
+}
+
+const NOMES_NATUREZA: Record<string, string> = {
+  Fixo: 'fixo, de todo mês',
+  Variavel: 'variável',
+  ForaDoPadrao: 'fora do padrão',
+  RendaExtra: 'renda extra (fica fora do mês típico)',
+};
+
+/**
+ * Fixo, variável ou só desta vez, para o plano usar o mês típico certo.
+ * Fixo e variável valem para o grupo (mesma descrição, ou a mesma pessoa no Pix); "só desta vez", só para esta.
+ */
+function NaturezaDaTransacao({ id, natureza, escolha }: { id: string; natureza: string; escolha: string }) {
+  const cores = useCores();
+  const qc = useQueryClient();
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  if (natureza === 'RendaExtra')
+    return (
+      <Cartao>
+        <Pergunta>No plano</Pergunta>
+        <Texto fraco>É renda extra: conta no mês em que caiu, mas fica fora do mês típico do plano.</Texto>
+      </Cartao>
+    );
+
+  const escolher = async (nova: string) => {
+    if (salvando || nova === escolha) return;
+    setErro(null);
+    setSalvando(true);
+    const { error, response } = await api.PUT('/api/transacoes/{id}/natureza', {
+      params: { path: { id } },
+      body: { natureza: nova as 'Automatico' | 'Fixo' | 'Variavel' | 'SoDestaVez' },
+    });
+    setSalvando(false);
+    if (!response.ok) {
+      setErro(detalheDoProblema(error) ?? `Erro ${response.status}`);
+      return;
+    }
+    await recarregarDadosBancarios(qc);
+  };
+
+  return (
+    <Cartao>
+      <Pergunta>No plano</Pergunta>
+      <Text style={[fonte(), { color: cores.texto2, fontSize: 13.5 }]}>
+        {escolha === 'Automatico' ? 'O PragFy considera' : 'Você marcou como'}{' '}
+        <Text style={fonte('600')}>{NOMES_NATUREZA[natureza] ?? natureza}</Text>.
+      </Text>
+      <Chips
+        opcoes={[
+          { id: 'Automatico', rotulo: 'O PragFy decide' },
+          { id: 'Fixo', rotulo: 'Fixo todo mês' },
+          { id: 'Variavel', rotulo: 'Variável' },
+          { id: 'SoDestaVez', rotulo: 'Só desta vez' },
+        ]}
+        valor={escolha}
+        onChange={escolher}
+      />
+      <Texto fraco>Fixo e variável valem para todas com esta descrição (ou com esta pessoa, no Pix). “Só desta vez” vale só para esta.</Texto>
+      {erro ? <Aviso>{erro}</Aviso> : null}
+    </Cartao>
   );
 }

@@ -721,6 +721,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transacoes/{id}/natureza": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Fixo ou variável (vale para o grupo: mesma descrição ou mesma pessoa), só desta vez, ou volta ao automático */
+        put: operations["DefinirNatureza"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dividas": {
         parameters: {
             query?: never;
@@ -1051,6 +1068,7 @@ export interface components {
             nome: string;
             cor: string;
             icone: string;
+            extra: boolean;
         };
         ClasseInvestimento: {
             id: string;
@@ -1067,6 +1085,23 @@ export interface components {
         ClassificarRequisicao: {
             categoriaId: string;
             lembrar: boolean;
+        };
+        ComposicaoResposta: {
+            porPadroes: boolean;
+            /** Format: int32 */
+            meses: number | string;
+            /** Format: double */
+            rendaFixa: number | string;
+            /** Format: double */
+            rendaVariavel: number | string;
+            /** Format: double */
+            gastoFixo: number | string;
+            /** Format: double */
+            gastoVariavel: number | string;
+            /** Format: double */
+            parcelas: number | string;
+            fixos: components["schemas"]["ItemFixo"][];
+            foraDoPadrao: components["schemas"]["ItemForaDoPadrao"][];
         };
         ConexaoResposta: {
             /** Format: uuid */
@@ -1198,6 +1233,8 @@ export interface components {
         };
         /** @enum {unknown} */
         Edicao: "Pessoal" | "Comercial";
+        /** @enum {unknown} */
+        EscolhaNatureza: "Automatico" | "Fixo" | "Variavel" | "SoDestaVez";
         EscolherEconomiaRequisicao: {
             escolhida: boolean;
         };
@@ -1225,6 +1262,7 @@ export interface components {
             saidasPrevistas: number | string;
             /** Format: double */
             guardado: number | string;
+            fixos: null | components["schemas"]["FixosDoMesResposta"];
         };
         /** @enum {unknown} */
         Fase: "SairDoVermelho" | "CriarUmColchao" | "FazerODinheiroCrescer";
@@ -1234,6 +1272,22 @@ export interface components {
             percentual: number | string;
             /** Format: double */
             valorDoMes: number | string;
+        };
+        FixoDoMes: {
+            nome: string;
+            categoriaId: null | string;
+            /** Format: double */
+            valor: number | string;
+            /** Format: int32 */
+            dia: number | string;
+        };
+        FixosDoMesResposta: {
+            /** Format: double */
+            esperado: number | string;
+            /** Format: double */
+            jaPago: number | string;
+            jaPagos: components["schemas"]["FixoDoMes"][];
+            aindaVem: components["schemas"]["FixoDoMes"][];
         };
         ForgotPasswordRequest: {
             email: string;
@@ -1284,6 +1338,35 @@ export interface components {
             /** Format: date-time */
             atualizadoEm: string;
         };
+        ItemFixo: {
+            chave: string;
+            direcao: components["schemas"]["Direcao"];
+            nome: string;
+            categoriaId: null | string;
+            /** Format: double */
+            valorTipico: number | string;
+            /** Format: int32 */
+            mesesPresentes: number | string;
+            /** Format: int32 */
+            diaTipico: number | string;
+        };
+        ItemForaDoPadrao: {
+            /** Format: date */
+            mes: string;
+            direcao: components["schemas"]["Direcao"];
+            nome: string;
+            categoriaId: null | string;
+            /** Format: double */
+            valor: number | string;
+        };
+        ItemRendaExtra: {
+            /** Format: date */
+            data: string;
+            nome: string;
+            categoriaId: string;
+            /** Format: double */
+            valor: number | string;
+        };
         LeituraResposta: {
             titulo: string;
             resumo: string;
@@ -1308,6 +1391,11 @@ export interface components {
             progresso: number | string;
             /** Format: int32 */
             mesesParaChegar: null | number | string;
+        };
+        /** @enum {unknown} */
+        Natureza: "Fixo" | "Variavel" | "ForaDoPadrao" | "RendaExtra" | null;
+        NaturezaRequisicao: {
+            natureza: components["schemas"]["EscolhaNatureza"];
         };
         NotificacaoResposta: {
             /** Format: uuid */
@@ -1397,6 +1485,7 @@ export interface components {
             dividas: null | components["schemas"]["PlanoDividasResposta"];
             reserva: null | components["schemas"]["PlanoReserva"];
             carteira: null | components["schemas"]["PlanoCarteira"];
+            rendaExtra: null | components["schemas"]["RendaExtraResposta"];
         };
         Preferencias: {
             iaAtivada: boolean;
@@ -1455,6 +1544,14 @@ export interface components {
         };
         RemoverDispositivoRequisicao: {
             token: string;
+        };
+        RendaExtraResposta: {
+            /** Format: int32 */
+            meses: number | string;
+            /** Format: double */
+            total: number | string;
+            itens: components["schemas"]["ItemRendaExtra"][];
+            sugestao: string;
         };
         ResendConfirmationEmailRequest: {
             email: string;
@@ -1526,6 +1623,7 @@ export interface components {
             mesesComDados: number | string;
             /** Format: double */
             economiasEscolhidas: number | string;
+            composicao: null | components["schemas"]["ComposicaoResposta"];
         };
         SugestoesResposta: {
             /** Format: int32 */
@@ -1549,6 +1647,7 @@ export interface components {
             transacao: components["schemas"]["TransacaoResposta"];
             /** Format: int32 */
             iguais: number | string;
+            escolha: components["schemas"]["EscolhaNatureza"];
         };
         TransacaoResposta: {
             /** Format: uuid */
@@ -1570,6 +1669,7 @@ export interface components {
             sugestaoPorque: null | string;
             chaveDescricao: string;
             prevista: boolean;
+            natureza: null | components["schemas"]["Natureza"];
         };
         TwoFactorRequest: {
             enable?: null | boolean;
@@ -2137,6 +2237,46 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClassificacaoResposta"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    DefinirNatureza: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NaturezaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {

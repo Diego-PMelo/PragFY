@@ -141,6 +141,11 @@ public sealed class Transacao : IDadoDoUsuario
     /// <summary>Sem categoria: aparece em "A classificar".</summary>
     public bool Pendente => CategoriaId is null;
 
+    /// <summary>Marcada pelo usuário como "só desta vez": fica fora do mês típico do plano.</summary>
+    public bool SoDestaVez { get; private set; }
+
+    public void MarcarSoDestaVez(bool valor) => SoDestaVez = valor;
+
     public DateTimeOffset CriadaEm { get; private set; }
     public DateTimeOffset AtualizadaEm { get; private set; }
 
@@ -211,6 +216,34 @@ public sealed class RegraCategoria : IDadoDoUsuario
         new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, ChaveDescricao = chave, Direcao = direcao, CategoriaId = categoriaId, CriadaEm = agora };
 
     public void Trocar(string categoriaId) => CategoriaId = categoriaId;
+}
+
+/// <summary>Escolha do usuário sobre um grupo de transações (mesma descrição ou mesma pessoa).</summary>
+public enum NaturezaDoGrupo
+{
+    Fixo = 1,
+    Variavel = 2,
+}
+
+/// <summary>
+/// "Isto é fixo" ou "isto é variável", para o grupo da transação (ver <c>AnaliseDePadroes.ChaveDoGrupo</c>).
+/// Vence o que o PragFy deduz pelo histórico.
+/// </summary>
+public sealed class RegraNatureza : IDadoDoUsuario
+{
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public string ChaveGrupo { get; private set; } = null!;
+    public Direcao Direcao { get; private set; }
+    public NaturezaDoGrupo Natureza { get; private set; }
+    public DateTimeOffset CriadaEm { get; private set; }
+
+    private RegraNatureza() { }
+
+    public static RegraNatureza Criar(string usuarioId, string chaveGrupo, Direcao direcao, NaturezaDoGrupo natureza, DateTimeOffset agora) =>
+        new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, ChaveGrupo = chaveGrupo, Direcao = direcao, Natureza = natureza, CriadaEm = agora };
+
+    public void Trocar(NaturezaDoGrupo natureza) => Natureza = natureza;
 }
 
 /// <summary>Caixinha ou aplicação do usuário, como o banco informa. Dinheiro dele, que não é gasto.</summary>

@@ -141,7 +141,7 @@ public static class MapeamentoCategoriaAgregador
 /// Categoria pela descrição da transação, para o que a categoria do agregador não resolve:
 /// operações do banco (fatura, aplicação, IOF, reembolso) e estabelecimentos conhecidos.
 /// </summary>
-public static class RegrasDescricao
+public static partial class RegrasDescricao
 {
     /// <summary>Operações do próprio banco. Valem antes da categoria do agregador, que costuma errar nelas.</summary>
     private static readonly RegraDeTermos[] Operacoes =
@@ -159,8 +159,11 @@ public static class RegrasDescricao
         new(["juros", "encargos", "multa por atraso"], null, "juros"),
         new(["reembolso", "estorno", "devolucao", "cashback", "restituicao", "receita federal"], "outrasrec", null),
         new(["rendimento", "rendimentos", "dividendos", "juros sobre capital"], "rendimentos", null),
+        // Antes de "salario" ("13º salário" sem os números vira só "salario": ver DecimoTerceiro)
+        new(["decimo terceiro", "gratificacao natalina", "ferias", "abono de ferias"], CatalogoCategorias.FeriasE13, null),
+        new(["fgts", "saque aniversario"], CatalogoCategorias.Fgts, null),
         new(["salario", "pro labore", "folha de pagamento"], "salario", null),
-        new(["bolsa familia", "inss", "seguro desemprego", "fgts", "auxilio brasil"], "beneficios", null),
+        new(["bolsa familia", "inss", "seguro desemprego", "auxilio brasil"], "beneficios", null),
     ];
 
     /// <summary>Estabelecimentos conhecidos, só para gastos. A ordem importa: "uber eats" antes de "uber", "amazon prime" antes de "amazon".</summary>
@@ -192,6 +195,13 @@ public static class RegrasDescricao
     public static string? Operacao(string chaveDescricao, Direcao direcao) =>
         BuscaDeTermos.Primeira(Operacoes, BuscaDeTermos.Preparar(chaveDescricao), direcao, BuscaDeTermos.Contem);
 
+    /// <summary>"13º salário", "13o sal", "13 salario": a chave perde os números, então olha a descrição original.</summary>
+    public static string? DecimoTerceiro(string descricao, Direcao direcao) =>
+        direcao == Direcao.Entrada && DecimoTerceiroRegex().IsMatch(descricao) ? CatalogoCategorias.FeriasE13 : null;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b13\s*[ºo°]?\s*sal", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex DecimoTerceiroRegex();
+
     public static string? Estabelecimento(string chaveDescricao, Direcao direcao) =>
         BuscaDeTermos.Primeira(Estabelecimentos, BuscaDeTermos.Preparar(chaveDescricao), direcao, BuscaDeTermos.Contem);
 }
@@ -211,7 +221,8 @@ public static class Categorizador
             return (daRegra, OrigemCategoria.Regra);
 
         // 2 a 6. Regras automáticas, da mais confiável para a mais genérica
-        var automatica = Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
+        var automatica = Combina(RegrasDescricao.DecimoTerceiro(t.DescricaoOriginal ?? t.Descricao, t.Direcao))
+                         ?? Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
                          ?? Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao))
                          ?? Combina(TransferenciaEntrePessoas.Categoria(t.DescricaoOriginal ?? t.Descricao, t.Direcao))
                          ?? Combina(RegrasDescricao.Estabelecimento(t.ChaveDescricao, t.Direcao))

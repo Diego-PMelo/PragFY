@@ -31,6 +31,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<Conta> Contas => Set<Conta>();
     public DbSet<Transacao> Transacoes => Set<Transacao>();
     public DbSet<RegraCategoria> RegrasCategoria => Set<RegraCategoria>();
+    public DbSet<RegraNatureza> RegrasNatureza => Set<RegraNatureza>();
     public DbSet<Divida> Dividas => Set<Divida>();
     public DbSet<Investimento> Investimentos => Set<Investimento>();
     public DbSet<Notificacao> Notificacoes => Set<Notificacao>();
@@ -84,6 +85,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(c => c.GrupoId).HasMaxLength(40);
             e.Property(c => c.Cor).HasMaxLength(7);
             e.Property(c => c.Icone).HasMaxLength(40);
+            e.Ignore(c => c.Extra);
             e.HasOne<Grupo>().WithMany().HasForeignKey(c => c.GrupoId).OnDelete(DeleteBehavior.Restrict);
             e.HasData(CatalogoCategorias.Categorias);
         });
@@ -257,6 +259,17 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
             e.Property(r => r.ChaveDescricao).HasMaxLength(300);
             e.Property(r => r.Direcao).HasConversion<string>().HasMaxLength(10);
             e.Property(r => r.CategoriaId).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<RegraNatureza>(e =>
+        {
+            e.ToTable("regras_natureza");
+            e.HasKey(r => r.Id);
+            e.HasIndex(r => new { r.UsuarioId, r.ChaveGrupo, r.Direcao }).IsUnique();
+            e.HasOne<Usuario>().WithMany().HasForeignKey(r => r.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(r => r.ChaveGrupo).HasMaxLength(300);
+            e.Property(r => r.Direcao).HasConversion<string>().HasMaxLength(10);
+            e.Property(r => r.Natureza).HasConversion<string>().HasMaxLength(10);
         });
 
         modelBuilder.Entity<Divida>(e =>
