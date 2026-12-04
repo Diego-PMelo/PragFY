@@ -20,7 +20,7 @@ using PragFy.Infrastructure.Persistencia;
 namespace PragFy.Api.Tests;
 
 /// <summary>
-/// Cada conta com o próprio Meu Pluggy (ADR 0015): o cliente da Pluggy de verdade, contra uma Pluggy gravada
+/// Cada conta com o próprio Meu Pluggy (docs/decisoes.md #4): o cliente da Pluggy de verdade, contra uma Pluggy gravada
 /// que só mostra cada item para a credencial que o criou. Classe própria para ter um banco só dela (o dono é a primeira conta).
 /// </summary>
 public class MeuPluggyTests(PragFyApiFactory factory) : IClassFixture<PragFyApiFactory>

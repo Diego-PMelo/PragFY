@@ -77,7 +77,7 @@ public static class PlanoEndpoints
     {
         var ctx = await servico.MontarAsync(ct);
         if (ctx is null)
-            return TypedResults.Problem("Responda o diagnóstico para o PragFy montar o seu plano.", statusCode: StatusCodes.Status404NotFound, title: "Sem diagnóstico");
+            return Problemas.SemDiagnostico("Responda o diagnóstico para o PragFy montar o seu plano.");
 
         var s = ctx.Situacao;
         var fase = DeterminacaoFase.Determinar(s);
@@ -161,16 +161,11 @@ public static class PlanoEndpoints
         PreferenciasRequisicao req, PragFyDbContext db, IUsuarioAtual usuario, CancellationToken ct)
     {
         if (req.ValorExtra is < 0 or > 10_000_000 || req.PagamentoMensal is < 0 or > 10_000_000)
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["valores"] = ["Informe valores entre R$ 0 e R$ 10 milhões."] });
+            return Problemas.Campo("valores", "Informe valores entre R$ 0 e R$ 10 milhões.");
         if (!Enum.IsDefined(req.Estrategia))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["estrategia"] = ["Estratégia inválida."] });
+            return Problemas.Campo("estrategia", "Estratégia inválida.");
 
-        var p = await db.PreferenciasPlano.SingleOrDefaultAsync(ct);
-        if (p is null)
-        {
-            p = PreferenciasPlano.Padrao(usuario.Id!);
-            db.PreferenciasPlano.Add(p);
-        }
+        var p = await db.PreferenciasPlano.SingleOrDefaultAsync(ct) ?? db.PreferenciasPlano.Add(PreferenciasPlano.Padrao(usuario.Id!)).Entity;
         p.Atualizar(req.Estrategia, req.UsarExtra, req.ValorExtra, req.PagamentoMensal);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(new PreferenciasResposta(p.Estrategia, p.UsarExtra, p.ValorExtra, p.PagamentoMensal));
@@ -181,7 +176,7 @@ public static class PlanoEndpoints
     {
         var ctx = await servico.MontarAsync(ct);
         if (ctx is null)
-            return TypedResults.Problem("Responda o diagnóstico primeiro.", statusCode: StatusCodes.Status404NotFound, title: "Sem diagnóstico");
+            return Problemas.SemDiagnostico("Responda o diagnóstico primeiro.");
 
         var divida = ctx.Situacao.Dividas.FirstOrDefault(d => d.Id == id);
         if (divida is null)

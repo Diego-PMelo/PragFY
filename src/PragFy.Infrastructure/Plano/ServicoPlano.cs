@@ -1,3 +1,4 @@
+using PragFy.Domain;
 using Microsoft.EntityFrameworkCore;
 using PragFy.Domain.Categorias;
 using PragFy.Domain.Diagnosticos;
@@ -26,14 +27,13 @@ public sealed record ContextoPlano(
 /// </summary>
 public sealed class ServicoPlano(PragFyDbContext db, IJurosDeMercado juros, ProtecaoDeTexto protecao, TimeProvider relogio)
 {
-    private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
     private static readonly string[] VinculosDeRendaVariavel = ["autonomo", "informal", "empresario"];
 
     /// <summary>Meses completos analisados para achar o que é fixo. A IA usa os 3 mais recentes para os gastos por categoria.</summary>
     public const int MesesDeHistorico = 6;
 
     /// <summary>Hoje no fuso de Brasília.</summary>
-    public DateOnly Hoje() => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
+    public DateOnly Hoje() => relogio.Hoje();
 
     /// <summary>
     /// O mês típico do usuário logado, pelos últimos meses completos. Nulo sem nenhuma transação nesses meses.

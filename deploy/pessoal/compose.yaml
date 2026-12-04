@@ -1,4 +1,4 @@
-# PragFy, edição Pessoal: API + PostgreSQL + painel de monitoramento no seu PC (ADR 0009).
+# PragFy, edição Pessoal: API + PostgreSQL + painel de monitoramento no seu PC (docs/decisoes.md #2).
 #
 #   cd deploy/pessoal
 #   .\configurar.ps1              # cria o .env com senha do banco e token de configuração aleatórios

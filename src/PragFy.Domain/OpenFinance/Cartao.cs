@@ -62,17 +62,17 @@ public sealed record FaturaDetalhada(
     decimal FaturaAtual, decimal ParcelasFuturas, IReadOnlyList<LancamentoDaFatura> Fixos, IReadOnlyList<LancamentoDaFatura> Compras, decimal Outros,
     DateOnly? PagaEm = null, bool Fechada = false, decimal NaProximaFatura = 0)
 {
-    public decimal TotalFixos => Fixos.Sum(Assinado);
-    public decimal TotalCompras => Compras.Sum(Assinado);
+    public decimal TotalFixos => Fixos.Sum(Gasto);
+    public decimal TotalCompras => Compras.Sum(Gasto);
 
     /// <summary>As compras agrupadas por categoria, da que mais pesou para a que menos pesou.</summary>
     public IReadOnlyList<ComprasDaCategoria> ComprasPorCategoria =>
         Compras.GroupBy(l => l.CategoriaId)
-            .Select(g => new ComprasDaCategoria(g.Key, g.Sum(Assinado), g.ToList()))
+            .Select(g => new ComprasDaCategoria(g.Key, g.Sum(Gasto), g.ToList()))
             .OrderByDescending(g => g.Total)
             .ToList();
 
-    private static decimal Assinado(LancamentoDaFatura l) => l.Direcao == Direcao.Saida ? l.Valor : -l.Valor;
+    internal static decimal Gasto(LancamentoDaFatura l) => l.Direcao.ComoGasto(l.Valor);
 }
 
 public static class CicloDaFatura
@@ -122,7 +122,7 @@ public static class CalculoFatura
         var inicio = ciclo is null ? hoje.AddDays(-30) : fechamento.AddMonths(-1);
 
         var validos = Validos(lancamentos);
-        var futuras = Math.Max(0, validos.Where(t => t.Data > hoje).Sum(Assinado));
+        var futuras = Math.Max(0, validos.Where(t => t.Data > hoje).Sum(Gasto));
         var faturaAtual = Math.Max(0, cartao.Saldo - futuras);
 
         // A que fechou por último e ainda não venceu nem foi paga: o banco ainda cobra ela no limite usado
@@ -133,7 +133,7 @@ public static class CalculoFatura
             var paga = lancamentos.Any(t => t.Direcao == Direcao.Entrada && t.CategoriaId == CatalogoCategorias.FaturaCartao && t.Data >= fechouEm);
             if (!paga && hoje <= venceEm)
             {
-                var naProxima = validos.Where(t => t.Data >= fechouEm && t.Data <= hoje).Sum(Assinado);
+                var naProxima = validos.Where(t => t.Data >= fechouEm && t.Data <= hoje).Sum(Gasto);
                 return MontarCiclo(cartao, validos, natureza, fechouEm.AddMonths(-1), fechouEm, hoje, Math.Max(0, faturaAtual - naProxima), futuras,
                     venceEm, cartao.FechamentoEstimado, pagaEm: null) with { Fechada = true, NaProximaFatura = naProxima };
             }
@@ -169,7 +169,7 @@ public static class CalculoFatura
             vencimento, cartao.FechamentoEstimado || cartao.FechamentoFatura is null, pagaEm: pago);
     }
 
-    private static decimal Assinado(Transacao t) => t.Direcao == Direcao.Saida ? t.Valor : -t.Valor;
+    private static decimal Gasto(Transacao t) => t.Direcao.ComoGasto(t.Valor);
 
     /// <summary>Os lançamentos que contam: nem o pagamento da fatura, nem o que só mudou de lugar.</summary>
     private static List<Transacao> Validos(IReadOnlyList<Transacao> lancamentos) => lancamentos
@@ -188,7 +188,7 @@ public static class CalculoFatura
 
         // As parcelas de cada compra: mesma descrição sem a parcela, mesmo total e mesmo valor
         var compras = validos
-            .Select(t => (t, p: Parcelamento.Ler(t.DescricaoOriginal ?? t.Descricao)))
+            .Select(t => (t, p: Parcelamento.Ler(t.DescricaoDoBanco)))
             .Where(x => x.p is not null)
             .GroupBy(x => (NormalizacaoDescricao.Chave(x.p!.Base), x.p!.Total, x.t.Valor))
             .ToDictionary(g => g.Key, g => g.ToList());
@@ -196,7 +196,7 @@ public static class CalculoFatura
         LancamentoDaFatura Lancamento(Transacao t)
         {
             ParcelasDaCompra? parcelas = null;
-            if (Parcelamento.Ler(t.DescricaoOriginal ?? t.Descricao) is { } p)
+            if (Parcelamento.Ler(t.DescricaoDoBanco) is { } p)
             {
                 var conhecidas = compras[(NormalizacaoDescricao.Chave(p.Base), p.Total, t.Valor)]
                     .GroupBy(x => x.p!.Numero).ToDictionary(g => g.Key, g => g.First().t);
@@ -216,13 +216,13 @@ public static class CalculoFatura
         // Fixo: o que se repete todo mês (o mês típico diz) ou é streaming. Parcela nunca é fixo, mesmo caindo todo mês.
         bool EhFixo(Transacao t) =>
             t.Direcao == Direcao.Saida
-            && Parcelamento.Ler(t.DescricaoOriginal ?? t.Descricao) is null
+            && Parcelamento.Ler(t.DescricaoDoBanco) is null
             && (natureza(t) == Natureza.Fixo || t.CategoriaId == CatalogoCategorias.Streaming);
 
         var fixos = doCiclo.Where(EhFixo).OrderByDescending(t => t.Valor).Select(Lancamento).ToList();
         var outras = doCiclo.Where(t => !EhFixo(t)).OrderByDescending(t => t.Direcao == Direcao.Saida).ThenByDescending(t => t.Valor).Select(Lancamento).ToList();
 
-        var somaDoCiclo = fixos.Concat(outras).Sum(l => l.Direcao == Direcao.Saida ? l.Valor : -l.Valor);
+        var somaDoCiclo = fixos.Concat(outras).Sum(FaturaDetalhada.Gasto);
         var diferenca = valorDoBanco - somaDoCiclo;
         return new(cartao.Id, cartao.Nome, inicio, fechamento, vencimento, estimado,
             valorDoBanco, futuras, fixos, outras, Math.Abs(diferenca) < 1 ? 0 : decimal.Round(diferenca, 2), pagaEm);

@@ -6,7 +6,7 @@ O PragFy conecta as contas do usuário pelo Open Finance, entende a situação r
 2. criar um colchão;
 3. investir.
 
-Este documento descreve como o app real é construído. As decisões e os motivos de cada uma estão em [`decisoes/`](decisoes/).
+Este documento descreve como o app real é construído. As decisões em vigor e os motivos de cada uma estão em [`decisoes.md`](decisoes.md).
 
 ## Duas edições: Pessoal agora, Comercial depois
 
@@ -16,11 +16,11 @@ O PragFy terá duas edições, na **mesma base de código**:
 |---|---|---|
 | Para quem | O dono e quem ele deixar entrar no servidor (pelo Tailscale), cada um com o próprio Meu Pluggy | Qualquer pessoa |
 | Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais de cada conta e os `itemId` cadastrados | Plano pago da Pluggy, com o widget Pluggy Connect dentro do app |
-| Cadastro | Aberto para quem alcança o servidor ([ADR 0015](decisoes/0015-credenciais-do-meu-pluggy-por-conta.md)); com `CADASTRO_ABERTO=false`, só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
+| Cadastro | Aberto para quem alcança o servidor ([decisão 4](decisoes.md#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)); com `CADASTRO_ABERTO=false`, só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
 | Distribuição | APK de Android pelo build interno do EAS | App Store e Google Play |
 | Privacidade | Proteção técnica dos dados | A técnica e mais a parte formal da LGPD: termos, política, consentimentos, encarregado de dados |
 | Cobrança | Não há | Assinatura, a definir |
-| Hospedagem | No PC do dono, em Docker Compose, acessada pelo Tailscale ([ADR 0009](decisoes/0009-pessoal-no-pc-com-tailscale.md)) | Azure, com a mesma imagem da API ([ADR 0006](decisoes/0006-azure-brasil.md)) |
+| Hospedagem | No PC do dono, em Docker Compose, acessada pelo Tailscale ([decisão 2](decisoes.md#2-edição-pessoal-no-pc-do-dono)) | Azure, com a mesma imagem da API ([decisão 3](decisoes.md#3-edição-comercial-no-azure-brazil-south)) |
 
 **Só a edição Pessoal é desenvolvida agora.** As regras abaixo já valem para ela, para que a Comercial reaproveite o máximo:
 
@@ -123,7 +123,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 - **`PragFy.Api`:**
   - endpoints;
   - autenticação com **ASP.NET Core Identity** e tokens bearer, nas rotas `/api/auth/login`, `/api/auth/refresh` e `/api/auth/register`:
-    - **Cadastro na Pessoal:** aberto por padrão (`CadastroAberto`), porque o servidor só é alcançável pelo Tailscale e cada conta lê só o próprio Meu Pluggy ([ADR 0015](decisoes/0015-credenciais-do-meu-pluggy-por-conta.md)). Depois de criar a conta, o app pede as credenciais do Meu Pluggy dela. Com `CADASTRO_ABERTO=false`, vale a regra antiga: o `/api/auth/register` aceita **uma** conta, a do dono, e depois responde 403. Nesse modo, fora do desenvolvimento, o primeiro cadastro exige o header `X-Token-Configuracao` com o valor de `PragFy:TokenConfiguracaoInicial`.
+    - **Cadastro na Pessoal:** aberto por padrão (`CadastroAberto`), porque o servidor só é alcançável pelo Tailscale e cada conta lê só o próprio Meu Pluggy ([decisão 4](decisoes.md#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)). Depois de criar a conta, o app pede as credenciais do Meu Pluggy dela. Com `CADASTRO_ABERTO=false`, vale a regra antiga: o `/api/auth/register` aceita **uma** conta, a do dono, e depois responde 403. Nesse modo, fora do desenvolvimento, o primeiro cadastro exige o header `X-Token-Configuracao` com o valor de `PragFy:TokenConfiguracaoInicial`.
     - **Senha:** mínimo de 10 caracteres, sem regras de composição (NIST SP 800-63B), e bloqueio após 5 tentativas erradas.
     - **Validação do token a cada requisição:** o token deixa de valer se a conta for apagada ou se o carimbo de segurança mudar, por exemplo numa troca de senha.
     - **Chaves de criptografia** (tokens e texto livre) na tabela `chaves_protecao_dados`, para sobreviverem a reinícios; em produção, protegidas pelo Key Vault;
@@ -179,7 +179,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 4. Copiar o **Client ID**, o **Client Secret** (mostrado uma vez só) e os `itemId` de cada item.
 
 **Como a API do PragFy usa:**
-- **Credenciais de cada conta** ([ADR 0015](decisoes/0015-credenciais-do-meu-pluggy-por-conta.md)):
+- **Credenciais de cada conta** ([decisão 4](decisoes.md#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)):
   - cada conta cola o Client ID e o Client Secret dela no app, no segundo passo do cadastro ou em Bancos conectados (`PUT /api/eu/meu-pluggy`). A API confere na Pluggy antes de guardar;
   - o secret fica criptografado (AES-256-GCM, tabela `credenciais_pluggy`), com a chave fora do banco (`CHAVE_SEGREDOS` no `.env`). O app nunca recebe o secret de volta;
   - toda chamada à Pluggy usa a credencial da conta dona da conexão, inclusive no job diário;
@@ -221,7 +221,7 @@ Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses núm
   - **Com Open Finance:** o **mês típico** dos últimos 6 meses completos (ver abaixo). Com menos de 3 meses, a média simples. As transferências ficam fora.
   - **Sem Open Finance:** os números do diagnóstico.
   - **Reserva:** o saldo das poupanças **e das caixinhas e investimentos** conectados; sem eles, o valor informado.
-- **Mês típico** (`AnaliseDePadroes`, em `Plano/MesTipico.cs`; [ADR 0010](decisoes/0010-mes-tipico-por-padroes.md)):
+- **Mês típico** (`AnaliseDePadroes`, em `Plano/MesTipico.cs`; [decisão 19](decisoes.md#19-plano-pelo-mês-típico)):
   - **Grupos:** as transações são agrupadas por direção e descrição normalizada. Nos Pix entre pessoas, o grupo é a pessoa, para juntar as variações do nome que o banco manda.
   - **Fixo:** o grupo aparece em pelo menos 2 de cada 3 meses (e no mínimo 3). O valor típico é a média do valor "normal" por mês. Num mês acima de 1,5× a mediana, entra a mediana, e o excesso fica **fora do padrão**. Uma conta trimestral, por exemplo, fica diluída.
   - **Variável:** os outros grupos. O típico é a média dos totais do mês, com o mesmo teto de 1,5× a mediana. O excesso também fica fora do padrão, com o nome da maior compra do mês.
@@ -238,12 +238,12 @@ Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses núm
 
 ## Para onde vai o dinheiro (destinos), saldo e dívidas
 
-O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0011-destinos-do-dinheiro.md)): quanto tem na conta, quanto entrou, quanto saiu (e com o quê), quanto foi investido, quanto deve e o que fazer agora.
+O app responde 4 perguntas, sempre com as mesmas palavras ([decisão 13](decisoes.md#13-o-mês-pelos-destinos-do-dinheiro)): quanto tem na conta, quanto entrou, quanto saiu (e com o quê), quanto foi investido, quanto deve e o que fazer agora.
 
 - **Destinos** (`Categorias/Destinos.cs`):
   - **Contas da vida:** o grupo Essencial, fora o que foi pago no débito.
-  - **Serviços:** serviços online conhecidos, em Delivery (iFood, 99 Food, Uber Eats...), Transporte por app (Uber, 99, inDrive), Streaming, Apps e jogos e Compras online ([ADR 0013](decisoes/0013-servicos-online.md)).
-  - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas (menos para um serviço online conhecido, que fica em Serviços), em "Transações (PIX)" e "Transações (TED)" ([ADR 0012](decisoes/0012-transacoes-pix-ted-e-emprestimo.md)). Também a compra no débito das categorias de Contas da vida e de Outros, como "Débito · categoria" ([ADR 0014](decisoes/0014-debito-em-transacoes-e-cartao-na-fatura.md)).
+  - **Serviços:** serviços online conhecidos, em Delivery (iFood, 99 Food, Uber Eats...), Transporte por app (Uber, 99, inDrive), Streaming, Apps e jogos e Compras online ([decisão 14](decisoes.md#14-o-destino-de-cada-transação)).
+  - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas (menos para um serviço online conhecido, que fica em Serviços), em "Transações (PIX)" e "Transações (TED)" ([decisão 14](decisoes.md#14-o-destino-de-cada-transação)). Também a compra no débito das categorias de Contas da vida e de Outros, como "Débito · categoria" ([decisão 12](decisoes.md#12-regime-de-caixa)).
   - **Outros:** o antigo Escolhas, com Dá para ajustar e Risco (restaurantes e lanches, lazer, roupas, outros gastos, apostas), quando não foi pago no débito. O que ainda está a classificar também entra aqui. Vai ser dividido em destinos mais claros aos poucos.
   - **Dívidas:** o pagamento da fatura do cartão, parcelas, juros e tarifas.
   - **Investido:** caixinha e investimentos, menos o que voltou. Não é gasto: fica fora do "Saiu".
@@ -344,7 +344,7 @@ Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa 
 
 **Transferências não são receita nem despesa.** Pagamento da fatura, transferência entre contas próprias e "Investimentos e caixinhas" (aplicação e resgate, como a caixinha do Nubank, que chega como "Aplicação RDB") têm categorias próprias (`TipoMovimento.Transferencia`). Entre contas e caixinha ficam fora do resumo do mês, senão guardar dinheiro pareceria gasto. No extrato, aparecem em cinza, sem sinal, com "entre suas contas", e o filtro Entradas não as mostra.
 
-**O cartão conta pela fatura.** A compra no cartão de crédito tem categoria (para a fatura e as sugestões de economia), mas não entra no Saiu: o que entra é o pagamento da fatura, em Dívidas, no dia em que sai da conta. Assim nada conta duas vezes ([ADR 0014](decisoes/0014-debito-em-transacoes-e-cartao-na-fatura.md)).
+**O cartão conta pela fatura.** A compra no cartão de crédito tem categoria (para a fatura e as sugestões de economia), mas não entra no Saiu: o que entra é o pagamento da fatura, em Dívidas, no dia em que sai da conta. Assim nada conta duas vezes ([decisão 12](decisoes.md#12-regime-de-caixa)).
 
 **O meio decide o destino do débito.** "Compra no débito" (pela descrição, porque o Nubank manda `paymentMethod` "OTHER") ganha o meio `DEBITO`. A categoria vem do nome do estabelecimento, como sempre; se ela é de Contas da vida ou de Outros, o destino vira Transações (Serviços fica em Serviços). Na troca de categoria, essas seções aparecem como "Transações · Débito · contas da vida" e "Transações · Débito · outros".
 
@@ -412,7 +412,7 @@ No app, tudo fica na aba **Conta**. O hook `useIA()` (`apps/mobile/src/api/consu
 
 ## Infra e operação
 
-**Edição Pessoal** ([ADR 0009](decisoes/0009-pessoal-no-pc-com-tailscale.md)), custo zero:
+**Edição Pessoal** ([decisão 2](decisoes.md#2-edição-pessoal-no-pc-do-dono)), custo zero:
 
 ```
  Celular (APK)  ──HTTPS──►  Tailscale (rede privada, *.ts.net)
@@ -435,7 +435,7 @@ No app, tudo fica na aba **Conta**. O hook `useIA()` (`apps/mobile/src/api/consu
 - **Monitoramento:** o painel do Aspire recebe a telemetria por OpenTelemetry, e o `/health` alimenta o healthcheck do Compose. Os problemas nas conexões com os bancos (Meu Pluggy) viram aviso e push.
 - **Backup:** `backup.ps1` (todo dia, pelo Agendador de Tarefas do Windows) e `restaurar.ps1`.
 
-**Edição Comercial** ([ADR 0006](decisoes/0006-azure-brasil.md)), quando chegar a hora:
+**Edição Comercial** ([decisão 3](decisoes.md#3-edição-comercial-no-azure-brazil-south)), quando chegar a hora:
 - Azure, região Brazil South: Container Apps (a mesma imagem), PostgreSQL Flexible Server, Key Vault e Application Insights;
 - webhooks do Pluggy no lugar da sincronização diária.
 
@@ -479,7 +479,7 @@ dotnet test                                  # testes
 4. **Regras do domínio:** fases, plano de dívidas com simulação e preferências, Renegociar (com os juros do Bacen pela API Olinda), reserva em metas e carteira por proporção. As economias sugeridas, que aumentam o valor a pagar ou a guardar, chegam com a IA no Marco 5.
 5. **IA:** leitura do diagnóstico (abre ao salvar o diagnóstico), sugestão de categoria em "A classificar", economias que entram no plano, análise mensal pela Batch API e "Pergunte à IA" (com atalhos no plano e no Renegociar).
    - **Falta confirmar com a chave real:** a qualidade das respostas em português e o custo por mês com os dados reais.
-6. **Produção da edição Pessoal** ([ADR 0009](decisoes/0009-pessoal-no-pc-com-tailscale.md)):
+6. **Produção da edição Pessoal** ([decisão 2](decisoes.md#2-edição-pessoal-no-pc-do-dono)):
    - imagem Docker da API e Docker Compose no PC, com painel do Aspire, backup e restauração;
    - acesso pelo Tailscale;
    - token de configuração inicial no app;

@@ -60,14 +60,8 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
 
         // Contas
         var contasExternas = await openFinance.ListarContasAsync(conexao.ItemId, ct);
-        var contas = await db.Contas.Where(c => c.ConexaoId == conexao.Id).ToDictionaryAsync(c => c.IdExterno, ct);
-        foreach (var externa in contasExternas)
-        {
-            if (contas.TryGetValue(externa.Id, out var conta))
-                conta.Atualizar(externa, agora);
-            else
-                db.Contas.Add(contas[externa.Id] = Conta.Criar(conexao, externa, agora));
-        }
+        var contas = await AtualizarDaConexaoAsync(db.Contas, conexao, contasExternas, e => e.Id,
+            e => Conta.Criar(conexao, e, agora), removerSumidos: false, agora, ct);
 
         // Empréstimos antes das transações: o contrato (data e valor) reconhece o dinheiro dele entrando na conta
         var emprestimos = await openFinance.ListarEmprestimosAsync(conexao.ItemId, ct);
@@ -143,15 +137,9 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
                                   .OfType<DividaEncontrada>())
             .ToList();
 
-        var dividas = await db.Dividas.Where(d => d.ConexaoId == conexao.Id).ToListAsync(ct);
-        foreach (var d in encontradas)
-        {
-            var existente = dividas.FirstOrDefault(x => x.IdExterno == d.IdExterno);
-            if (existente is null) db.Dividas.Add(Divida.Criar(conexao, d, agora));
-            else existente.Atualizar(d, agora);
-        }
         // Dívida que sumiu do banco foi quitada
-        db.Dividas.RemoveRange(dividas.Where(x => encontradas.All(d => d.IdExterno != x.IdExterno)));
+        await AtualizarDaConexaoAsync(db.Dividas, conexao, encontradas, d => d.IdExterno,
+            d => Divida.Criar(conexao, d, agora), removerSumidos: true, agora, ct);
 
         // Caixinhas e aplicações. Se o banco não liberar investimentos, a sincronização vale mesmo assim
         await SincronizarInvestimentosAsync(conexao, agora, ct);
@@ -193,16 +181,30 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
             return;
         }
 
-        var ativos = externos.Where(i => i.Ativo).ToList();
-        var existentes = await db.Investimentos.Where(i => i.ConexaoId == conexao.Id).ToListAsync(ct);
-        foreach (var e in ativos)
+        // O resgatado por inteiro ou encerrado sai
+        await AtualizarDaConexaoAsync(db.Investimentos, conexao, externos.Where(i => i.Ativo), e => e.Id,
+            e => Investimento.Criar(conexao, e, agora), removerSumidos: true, agora, ct);
+    }
+
+    /// <summary>
+    /// Atualiza pelo id externo o que já veio desta conexão e cria o que é novo. Com <paramref name="removerSumidos"/>,
+    /// apaga o que o banco deixou de informar.
+    /// </summary>
+    private async Task<Dictionary<string, T>> AtualizarDaConexaoAsync<T, TExterno>(
+        DbSet<T> tabela, Conexao conexao, IEnumerable<TExterno> externos, Func<TExterno, string> idExterno, Func<TExterno, T> criar,
+        bool removerSumidos, DateTimeOffset agora, CancellationToken ct) where T : DadoDaConexao<TExterno>
+    {
+        var existentes = await tabela.Where(x => x.ConexaoId == conexao.Id).ToDictionaryAsync(x => x.IdExterno, ct);
+        var vistos = new HashSet<string>();
+        foreach (var externo in externos)
         {
-            var existente = existentes.FirstOrDefault(x => x.IdExterno == e.Id);
-            if (existente is null) db.Investimentos.Add(Investimento.Criar(conexao, e, agora));
-            else existente.Atualizar(e, agora);
+            var id = idExterno(externo);
+            vistos.Add(id);
+            if (existentes.TryGetValue(id, out var existente)) existente.Atualizar(externo, agora);
+            else tabela.Add(existentes[id] = criar(externo));
         }
-        // Resgatado por inteiro ou encerrado
-        db.Investimentos.RemoveRange(existentes.Where(x => ativos.All(e => e.Id != x.IdExterno)));
+        if (removerSumidos) tabela.RemoveRange(existentes.Values.Where(x => !vistos.Contains(x.IdExterno)));
+        return existentes;
     }
 
     private Task<bool> JaNotificadoAsync(string tipo, string banco, DateTimeOffset desde, CancellationToken ct) =>

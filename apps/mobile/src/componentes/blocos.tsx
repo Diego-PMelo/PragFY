@@ -7,8 +7,10 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icone, type NomeIcone } from '@/componentes/icone';
+import { Tocavel } from '@/componentes/ui';
 import { BrilhoDoDegrade, Degrades, RAIO, useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
+import { FASES } from '@/util/fase';
 
 export type Tom = 'vermelho' | 'ambar' | 'verde' | 'violeta' | 'azul';
 
@@ -125,31 +127,18 @@ export function ItemAcao({
 }) {
   const c = useCores();
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
+    <Tocavel
       onPress={onPress}
-      style={({ pressed }) => [
-        s.item,
-        { backgroundColor: c.cartao, borderColor: c.borda, boxShadow: c.sombra },
-        ia ? { backgroundImage: Degrades.ia, borderColor: c.violetaBorda } : null,
-        pressed ? { opacity: 0.85 } : null,
-      ]}>
+      style={[s.item, { backgroundColor: c.cartao, borderColor: c.borda, boxShadow: c.sombra }, ia ? { backgroundImage: Degrades.ia, borderColor: c.violetaBorda } : null]}>
       <QuadradoIcone icone={icone} tom={tom} />
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={[fonte('700'), { fontSize: 15, color: c.texto, lineHeight: 20 }]}>{titulo}</Text>
         {texto ? <Text style={[fonte(), { fontSize: 13, color: c.apagado, lineHeight: 18 }]}>{texto}</Text> : null}
       </View>
       {onPress ? <Icone nome="chevron-forward" cor={c.texto2} tamanho={18} /> : null}
-    </Pressable>
+    </Tocavel>
   );
 }
-
-const FASES = [
-  { nome: 'Sair do vermelho', icone: 'help-buoy-outline', tom: 'vermelho' },
-  { nome: 'Criar um colchão', icone: 'umbrella-outline', tom: 'ambar' },
-  { nome: 'Fazer o dinheiro crescer', icone: 'trending-up', tom: 'verde' },
-] as const;
 
 /** Fase do plano (1, 2 ou 3) com os passos ①②③, a barra de progresso, o porquê da fase (no Plano) e o próximo passo. */
 export function IndicadorFase({
@@ -170,11 +159,7 @@ export function IndicadorFase({
   const f = FASES[fase - 1];
   const t = corDoTom(c, f.tom);
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [s.item, s.coluna, { backgroundColor: c.cartao, borderColor: c.borda, boxShadow: c.sombra }, pressed ? { opacity: 0.85 } : null]}>
+    <Tocavel onPress={onPress} style={[s.item, s.coluna, { backgroundColor: c.cartao, borderColor: c.borda, boxShadow: c.sombra }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <QuadradoIcone icone={f.icone} tom={f.tom} />
         <View style={{ flex: 1 }}>
@@ -215,7 +200,7 @@ export function IndicadorFase({
           </Text>
         </View>
       ) : null}
-    </Pressable>
+    </Tocavel>
   );
 }
 
@@ -267,18 +252,14 @@ export function AvisoPendente({
   const c = useCores();
   const t = corDoTom(c, tom);
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [s.item, { backgroundColor: t.fundo, borderColor: t.borda }, pressed ? { opacity: 0.85 } : null]}>
+    <Tocavel onPress={onPress} style={[s.item, { backgroundColor: t.fundo, borderColor: t.borda }]}>
       <Icone nome={icone} cor={t.cor} tamanho={26} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={[fonte('700'), { fontSize: 15, color: c.texto }]}>{titulo}</Text>
         {texto ? <Text style={[fonte(), { fontSize: 13, color: c.texto2, lineHeight: 18 }]}>{texto}</Text> : null}
       </View>
       {onPress ? <Icone nome="chevron-forward" cor={c.apagado} tamanho={18} /> : null}
-    </Pressable>
+    </Tocavel>
   );
 }
 
@@ -312,12 +293,7 @@ export function LinhaDeLista({
 }) {
   const c = useCores();
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={rotulo}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [{ paddingVertical: 12, paddingHorizontal: 14, gap: 12 }, pressed ? { backgroundColor: c.elevado } : null]}>
+    <Tocavel accessibilityLabel={rotulo} onPress={onPress} style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 12 }} pressionado={{ backgroundColor: c.elevado }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <QuadradoIcone icone={icone} tom={tom} tamanho={38} />
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -330,7 +306,7 @@ export function LinhaDeLista({
         {direita ?? (onPress ? <Icone nome="chevron-forward" cor={c.apagado} tamanho={18} /> : null)}
       </View>
       {children}
-    </Pressable>
+    </Tocavel>
   );
 }
 

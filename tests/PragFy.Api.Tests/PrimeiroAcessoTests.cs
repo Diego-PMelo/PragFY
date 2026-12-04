@@ -7,7 +7,7 @@ using PragFy.Domain.Edicoes;
 namespace PragFy.Api.Tests;
 
 /// <summary>
-/// Edição Pessoal num banco vazio. O cadastro fica aberto: cada conta usa o próprio Meu Pluggy (ADR 0015).
+/// Edição Pessoal num banco vazio. O cadastro fica aberto: cada conta usa o próprio Meu Pluggy (docs/decisoes.md #4).
 /// Com o CadastroAberto desligado, só a conta do dono pode ser criada. Classe própria para ter um banco só dela.
 /// </summary>
 public class PrimeiroAcessoTests(PragFyApiFactory factory) : IClassFixture<PragFyApiFactory>

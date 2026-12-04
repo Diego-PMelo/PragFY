@@ -6,11 +6,8 @@ namespace PragFy.Domain.Diagnosticos;
 /// Diagnóstico financeiro do usuário: um por usuário, atualizado quando ele refaz as respostas.
 /// O texto livre fica guardado já protegido (criptografado pela aplicação).
 /// </summary>
-public sealed class Diagnostico : IDadoDoUsuario
+public sealed class Diagnostico : DadoDoUsuario
 {
-    public Guid Id { get; private set; }
-    public string UsuarioId { get; private set; } = null!;
-
     public string Vinculo { get; private set; } = null!;
     public string Dependentes { get; private set; } = null!;
     public string GastoGrande { get; private set; } = null!;
@@ -32,10 +29,12 @@ public sealed class Diagnostico : IDadoDoUsuario
 
     private Diagnostico() { }
 
+    private Diagnostico(string usuarioId) : base(usuarioId) { }
+
     public static Diagnostico Criar(string usuarioId, RespostasDiagnostico respostas, string? textoLivreProtegido, DateTimeOffset agora)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(usuarioId);
-        var d = new Diagnostico { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, CriadoEm = agora };
+        var d = new Diagnostico(usuarioId) { CriadoEm = agora };
         d.Atualizar(respostas, textoLivreProtegido, agora);
         return d;
     }

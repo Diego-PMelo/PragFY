@@ -12,11 +12,12 @@ import { useCategorias, usePatrimonio } from '@/api/consultas';
 import { useSincronizando } from '@/api/sincronizacao';
 import { Icone, type NomeIcone } from '@/componentes/icone';
 import { LinhaDeLista } from '@/componentes/blocos';
-import { Cartao, Grupo } from '@/componentes/ui';
+import { Cartao, Grupo, Tocavel } from '@/componentes/ui';
 import { DESTINOS, useCores, type IdDestino } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { mesAtual, nomeDoMes, porcento, somarMeses } from '@/util/datas';
-import { formatarReais } from '@/util/dinheiro';
+import { formatarReais, somar, somarValores } from '@/util/dinheiro';
+import { contagem } from '@/util/texto';
 
 const DE_GASTO: IdDestino[] = ['ContasDaVida', 'Servicos', 'Transacoes', 'Outros', 'Dividas'];
 
@@ -35,7 +36,7 @@ const total = (destinos: TotalPorDestino[], id: IdDestino) => Number(destinos.fi
 export function Barra({ partes, entrou, altura = 14 }: { partes: { cor: string; valor: number }[]; entrou: number; altura?: number }) {
   const c = useCores();
   const visiveis = partes.filter((p) => p.valor > 0);
-  const resto = Math.max(0, entrou - visiveis.reduce((s, p) => s + p.valor, 0));
+  const resto = Math.max(0, entrou - somarValores(visiveis));
   return (
     <View style={{ flexDirection: 'row', height: altura, borderRadius: altura / 2, overflow: 'hidden', backgroundColor: c.input, gap: 2 }}>
       {visiveis.map((p, i) => (
@@ -75,12 +76,11 @@ function Linha({
 }) {
   const c = useCores();
   return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
+    <Tocavel
       accessibilityState={onPress ? { expanded: !!aberto } : undefined}
-      disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: recuo ? 4 : 7 }, pressed ? { opacity: 0.7 } : null]}>
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: recuo ? 4 : 7 }}
+      pressionado={{ opacity: 0.7 }}>
       {cor ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: cor }} /> : <View style={{ width: 10 }} />}
       <Text style={[fonte(forte ? '600' : recuo ? '400' : '500'), { flex: 1, color: recuo ? c.texto2 : c.texto, fontSize: recuo ? 13.5 : 14.5 }]} numberOfLines={recuo ? 2 : 1}>
         {rotulo}
@@ -88,7 +88,7 @@ function Linha({
       <Text style={[fonte(forte ? '800' : recuo ? '600' : '700'), { color: corValor ?? c.texto, fontSize: recuo ? 13.5 : forte ? 16 : 14.5 }]}>{valor}</Text>
       <Text style={[fonte('500'), { color: c.apagado, fontSize: 13, width: 40, textAlign: 'right' }]}>{percentual ?? ''}</Text>
       <View style={{ width: 14 }}>{onPress ? <Icone nome={aberto ? 'chevron-up' : 'chevron-down'} cor={c.apagado} tamanho={14} /> : null}</View>
-    </Pressable>
+    </Tocavel>
   );
 }
 
@@ -173,7 +173,7 @@ export function ResumoDoMes({ extrato: e, mes, compacto }: { extrato: Extrato; m
   const alternar = (l: 'entrou' | 'saiu' | 'investido') => setAberta(aberta === l ? null : l);
   const entrou = entrouNoMes(e);
   const gastos = e.destinos.filter((d) => DE_GASTO.includes(d.destino as IdDestino));
-  const saiu = gastos.reduce((s, d) => s + Number(d.total), 0);
+  const saiu = somar(gastos, (d) => d.total);
   const investido = total(e.destinos, 'Investido');
 
   const deOndeVeio: ItemDoDetalhe[] = e.entradasPorCategoria.map((cat) => ({
@@ -309,7 +309,7 @@ export function Dividas() {
       abrir: () => router.push({ pathname: '/divida/[id]', params: { id: d.id } }),
       rotulo: d.nome || NOME_DO_TIPO[d.tipo] || 'Dívida',
       sub: [
-        d.parcelasRestantes && d.parcelaMensal ? `${d.parcelasRestantes} ${d.parcelasRestantes === 1 ? 'parcela' : 'parcelas'} de ${formatarReais(d.parcelaMensal)}` : null,
+        d.parcelasRestantes && d.parcelaMensal ? `${contagem(d.parcelasRestantes, 'parcela', 'parcelas')} de ${formatarReais(d.parcelaMensal)}` : null,
         d.taxaMensal ? `${porcento(d.taxaMensal)} ao mês` : null,
       ].filter(Boolean).join(' · ') || undefined,
       valor: Number(d.saldo),

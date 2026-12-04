@@ -237,8 +237,8 @@ public static partial class RegrasDescricao
     public static string? DecimoTerceiro(string descricao, Direcao direcao) =>
         direcao == Direcao.Entrada && DecimoTerceiroRegex().IsMatch(descricao) ? CatalogoCategorias.DecimoTerceiro : null;
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"\b13\s*[ºo°]?\s*sal", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
-    private static partial System.Text.RegularExpressions.Regex DecimoTerceiroRegex();
+    [GeneratedRegex(@"\b13\s*[ºo°]?\s*sal", RegexOptions.IgnoreCase)]
+    private static partial Regex DecimoTerceiroRegex();
 
     public static string? Estabelecimento(string chaveDescricao, Direcao direcao) =>
         BuscaDeTermos.Primeira(Estabelecimentos, BuscaDeTermos.Preparar(chaveDescricao), direcao, BuscaDeTermos.Contem);
@@ -262,17 +262,18 @@ public static class Categorizador
 
         // 2 a 9. Regras automáticas, da mais confiável para a mais genérica
         var doAgregador = Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao));
-        var automatica = Combina(RegrasDescricao.DecimoTerceiro(t.DescricaoOriginal ?? t.Descricao, t.Direcao))
+        var tipoDoAgregador = doAgregador is null ? (TipoMovimento?)null : CatalogoCategorias.Obter(doAgregador)?.Tipo;
+        var automatica = Combina(RegrasDescricao.DecimoTerceiro(t.DescricaoDoBanco, t.Direcao))
                          ?? Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
                          ?? RegrasDescricao.PagamentoRecebidoNoCartao(t.ChaveDescricao, t.Direcao, t.NoCartao)
                          ?? (emprestimos?.Any(e => e.Reconhece(t)) == true ? CatalogoCategorias.EmprestimoRecebido : null)
                          // Para a própria conta em outro banco, pagamento da fatura, aplicação: o dinheiro só mudou de lugar
-                         ?? (doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Transferencia ? doAgregador : null)
+                         ?? (tipoDoAgregador == TipoMovimento.Transferencia ? doAgregador : null)
                          // Entrada que o banco diz ser salário, benefício ou rendimento é renda, mesmo vindo por Pix
-                         ?? (t.Direcao == Direcao.Entrada && doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Receita ? doAgregador : null)
+                         ?? (t.Direcao == Direcao.Entrada && tipoDoAgregador == TipoMovimento.Receita ? doAgregador : null)
                          // O nome do serviço vale mais que o meio e que a categoria do agregador: um Pix para a Uber é corrida,
                          // e "Amazon Music" vem como "Digital services"
-                         ?? (t.Direcao == Direcao.Saida ? Servicos.Reconhecer(t.DescricaoOriginal ?? t.Descricao)?.CategoriaId : null)
+                         ?? (t.Direcao == Direcao.Saida ? Servicos.Reconhecer(t.DescricaoDoBanco)?.CategoriaId : null)
                          ?? Combina(TransferenciaEntrePessoas.Categoria(t.Meio, t.Direcao))
                          ?? doAgregador
                          ?? Combina(RegrasDescricao.Estabelecimento(t.ChaveDescricao, t.Direcao))

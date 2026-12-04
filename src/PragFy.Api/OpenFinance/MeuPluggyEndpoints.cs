@@ -18,7 +18,7 @@ public sealed record CredenciaisMeuPluggyResposta(bool Configuradas, string? Ori
 
 public sealed record SalvarCredenciaisMeuPluggyRequisicao(string? ClientId, string? ClientSecret);
 
-/// <summary>As credenciais do Meu Pluggy de cada conta (ADR 0015): cada conta lê os bancos do próprio Meu Pluggy.</summary>
+/// <summary>As credenciais do Meu Pluggy de cada conta (docs/decisoes.md #4): cada conta lê os bancos do próprio Meu Pluggy.</summary>
 public static class MeuPluggyEndpoints
 {
     private const int TamanhoMaximo = 100;
@@ -41,7 +41,7 @@ public static class MeuPluggyEndpoints
         }
         catch (SegredoIndisponivelException e)
         {
-            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status503ServiceUnavailable, title: "Credenciais indisponíveis");
+            return Problemas.Status(StatusCodes.Status503ServiceUnavailable, "Credenciais indisponíveis", e.Message);
         }
     }
 
@@ -64,32 +64,23 @@ public static class MeuPluggyEndpoints
         if (erros.Count > 0) return TypedResults.ValidationProblem(erros);
 
         if (!cofre.Configurado)
-            return TypedResults.Problem(
-                "O servidor não tem a chave para guardar segredos. Defina CHAVE_SEGREDOS no .env (o iniciar.cmd cria uma) e reinicie a API.",
-                statusCode: StatusCodes.Status503ServiceUnavailable, title: "Servidor sem chave de segredos");
+            return Problemas.Status(StatusCodes.Status503ServiceUnavailable, "Servidor sem chave de segredos", "O servidor não tem a chave para guardar segredos. Defina CHAVE_SEGREDOS no .env (o iniciar.cmd cria uma) e reinicie a API.");
 
         try
         {
             if (!await openFinance.CredenciaisValidasAsync(clientId, clientSecret, ct))
-                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-                {
-                    ["clientSecret"] = ["A Pluggy recusou estas credenciais. Confira o Client ID e o Client Secret (o secret vale 180 dias)."],
-                });
+                return Problemas.Campo("clientSecret", "A Pluggy recusou estas credenciais. Confira o Client ID e o Client Secret (o secret vale 180 dias).");
         }
         catch (Exception e) when (e is OpenFinanceIndisponivelException or HttpRequestException)
         {
-            return TypedResults.Problem("Não foi possível falar com a Pluggy agora. Tente de novo em instantes.",
-                statusCode: StatusCodes.Status503ServiceUnavailable, title: "Open Finance indisponível");
+            return Problemas.OpenFinanceIndisponivel("Não foi possível falar com a Pluggy agora. Tente de novo em instantes.");
         }
 
         var usuarioId = usuario.Id!;
         var agora = relogio.GetUtcNow();
         var protegido = cofre.Proteger(clientSecret, usuarioId);
-        var existente = await db.CredenciaisPluggy.SingleOrDefaultAsync(ct);
-        if (existente is null)
-            db.CredenciaisPluggy.Add(CredencialPluggy.Criar(usuarioId, clientId, protegido, agora));
-        else
-            existente.Trocar(clientId, protegido, agora);
+        await db.CredenciaisPluggy.CriarOuAtualizarAsync(
+            () => CredencialPluggy.Criar(usuarioId, clientId, protegido, agora), c => c.Trocar(clientId, protegido, agora), ct);
         await db.SaveChangesAsync(ct);
 
         return TypedResults.Ok(new CredenciaisMeuPluggyResposta(true, "conta", Final(clientId), agora));

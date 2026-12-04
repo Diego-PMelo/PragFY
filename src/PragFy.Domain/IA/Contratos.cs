@@ -2,7 +2,7 @@ using PragFy.Domain.OpenFinance;
 
 namespace PragFy.Domain.IA;
 
-/// <summary>Tokens gastos numa chamada à IA. Base para medir o custo por usuário (ADR 0008).</summary>
+/// <summary>Tokens gastos numa chamada à IA. Base para medir o custo por usuário (docs/decisoes.md #1).</summary>
 public sealed record UsoDaChamada(string Modelo, long TokensEntrada, long TokensSaida, long TokensCacheLidos, long TokensCacheCriados);
 
 public sealed record RespostaIA<T>(T Valor, UsoDaChamada Uso);

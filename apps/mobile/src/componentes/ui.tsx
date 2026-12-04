@@ -7,7 +7,10 @@ import {
   Text,
   TextInput,
   View,
+  type PressableProps,
+  type StyleProp,
   type TextInputProps,
+  type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,6 +27,27 @@ export function Tela({ children, rodape }: { children: ReactNode; rodape?: React
       </ScrollView>
       {rodape ? <View style={s.rodape}>{rodape}</View> : null}
     </SafeAreaView>
+  );
+}
+
+/**
+ * Uma área que só vira botão com `onPress`: sem ele fica parada, sem papel de botão para o leitor de tela.
+ * Pressionada, ganha o estilo `pressionado` (por padrão, um pouco transparente).
+ */
+export function Tocavel({
+  onPress,
+  style,
+  pressionado = { opacity: 0.85 },
+  ...props
+}: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; pressionado?: ViewStyle }) {
+  return (
+    <Pressable
+      {...props}
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [style, pressed ? pressionado : null]}
+    />
   );
 }
 

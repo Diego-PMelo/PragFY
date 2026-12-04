@@ -4,13 +4,10 @@ using PragFy.Domain.Usuarios;
 namespace PragFy.Domain.Push;
 
 /// <summary>Celular que recebe as notificações push de um usuário (token do Expo Push).</summary>
-public sealed partial class Dispositivo : IDadoDoUsuario
+public sealed partial class Dispositivo : DadoDoUsuario
 {
     public const int TamanhoMaximoToken = 200;
     public const int TamanhoMaximoPlataforma = 10;
-
-    public Guid Id { get; private set; }
-    public string UsuarioId { get; private set; } = null!;
 
     /// <summary>Token do Expo, como "ExponentPushToken[xxxx]". Único: um celular pertence a uma conta por vez.</summary>
     public string Token { get; private set; } = null!;
@@ -25,13 +22,15 @@ public sealed partial class Dispositivo : IDadoDoUsuario
 
     private Dispositivo() { }
 
+    private Dispositivo(string usuarioId) : base(usuarioId) { }
+
     public static Dispositivo Registrar(string usuarioId, string token, string plataforma, DateTimeOffset agora) =>
-        new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, Token = token, Plataforma = plataforma, CriadoEm = agora, VistoEm = agora };
+        new(usuarioId) { Token = token, Plataforma = plataforma, CriadoEm = agora, VistoEm = agora };
 
     /// <summary>O mesmo celular voltou a confirmar o token, talvez com outra conta (saiu e entrou com outra).</summary>
     public void Confirmar(string usuarioId, string plataforma, DateTimeOffset agora)
     {
-        UsuarioId = usuarioId;
+        PassarPara(usuarioId);
         Plataforma = plataforma;
         VistoEm = agora;
     }

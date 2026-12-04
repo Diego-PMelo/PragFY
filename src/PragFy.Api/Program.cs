@@ -33,12 +33,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Telemetria, health checks, service discovery e resiliência (projeto PragFy.ServiceDefaults)
 builder.AddServiceDefaults();
 
-// Edição e feature flags (ADR 0008)
+// Edição e feature flags (docs/decisoes.md #1)
 builder.Services.Configure<OpcoesPragFy>(builder.Configuration.GetSection(OpcoesPragFy.Secao));
 builder.Services.AddFeatureManagement();
 
 // PostgreSQL: a string de conexão "pragfydb" vem do Aspire no desenvolvimento e do .env do Docker Compose
-// na edição Pessoal (deploy/pessoal, ADR 0009).
+// na edição Pessoal (deploy/pessoal, docs/decisoes.md #2).
 // Sem pool de DbContext: o contexto recebe o usuário da requisição para filtrar os dados por usuário.
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<UsuarioAtual>();
@@ -75,7 +75,7 @@ if (builder.Environment.IsDevelopment())
 builder.Services.AddSingleton<CofreDeSegredos>();
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Open Finance: Meu Pluggy com as credenciais de cada conta (ADR 0007 e 0015). As do servidor
+// Open Finance: Meu Pluggy com as credenciais de cada conta (docs/decisoes.md #4 e #10). As do servidor
 // (Pluggy:ClientId / Pluggy:ClientSecret) valem só para a conta do dono, enquanto ela não cadastra as próprias.
 builder.Services.Configure<OpcoesPluggy>(builder.Configuration.GetSection(OpcoesPluggy.Secao));
 builder.Services.AddSingleton<ChavesApiPluggy>();
@@ -161,7 +161,7 @@ if (jobsHabilitados)
         app.UseHangfireDashboard("/hangfire");   // só acessível da própria máquina
 
     var jobs = app.Services.GetRequiredService<IRecurringJobManager>();
-    var brasilia = new RecurringJobOptions { TimeZone = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo") };
+    var brasilia = new RecurringJobOptions { TimeZone = PragFy.Domain.Brasilia.Fuso };
     jobs.AddOrUpdate<SincronizacaoJob>(SincronizacaoJob.Id, j => j.SincronizarTodasAsync(CancellationToken.None), SincronizacaoJob.Cron, brasilia);
     jobs.AddOrUpdate<EnvioDePushJob>(EnvioDePushJob.Id, j => j.EnviarPendentesAsync(CancellationToken.None), EnvioDePushJob.Cron, brasilia);
 

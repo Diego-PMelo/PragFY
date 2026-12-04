@@ -35,6 +35,14 @@ async function exigir<T>(promessa: Promise<{ data?: T; response: Response }>): P
   return data;
 }
 
+/** Como `exigir`, mas `null` quando a API responde 404: o que o usuário ainda não fez (diagnóstico, plano, leitura). */
+async function exigirOuNulo<T>(promessa: Promise<{ data?: T; response: Response }>): Promise<T | null> {
+  const { data, response } = await promessa;
+  if (response.status === 404) return null;
+  if (!response.ok || !data) throw new Error(`A API respondeu ${response.status}`);
+  return data;
+}
+
 export const chaves = {
   config: ['config'] as const,
   eu: ['eu'] as const,
@@ -61,8 +69,10 @@ export async function recarregarDadosBancarios(qc: QueryClient) {
   await Promise.all(['conexoes', 'contas', 'investimentos', 'patrimonio', 'divida', 'fatura', 'transacao', 'extrato', 'evolucao', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
-function useLogado() {
-  return useSessao((s) => !!s.tokens);
+/** Uma consulta dos dados da conta: só roda com alguém logado. */
+function useDaConta<T>(queryKey: readonly unknown[], buscar: () => Promise<T>) {
+  const logado = useSessao((s) => !!s.tokens);
+  return useQuery({ queryKey, enabled: logado, queryFn: buscar });
 }
 
 /** Catálogo de categorias e um índice por id (nome, cor). */
@@ -81,174 +91,69 @@ export function useCategorias() {
   return { ...consulta, indice, transferencias };
 }
 
-export function useConexoes() {
-  return useQuery({ queryKey: chaves.conexoes, enabled: useLogado(), queryFn: (): Promise<Conexao[]> => exigir(api.GET('/api/conexoes')) });
-}
+export const useConexoes = () => useDaConta<Conexao[]>(chaves.conexoes, () => exigir(api.GET('/api/conexoes')));
 
 /** As credenciais do Meu Pluggy da conta: se tem, e de onde vêm (o secret nunca volta). */
-export function useCredenciaisMeuPluggy() {
-  return useQuery({
-    queryKey: chaves.meuPluggy,
-    enabled: useLogado(),
-    queryFn: (): Promise<CredenciaisMeuPluggy> => exigir(api.GET('/api/eu/meu-pluggy')),
-  });
-}
+export const useCredenciaisMeuPluggy = () => useDaConta<CredenciaisMeuPluggy>(chaves.meuPluggy, () => exigir(api.GET('/api/eu/meu-pluggy')));
 
-export function useContas() {
-  return useQuery({ queryKey: chaves.contas, enabled: useLogado(), queryFn: (): Promise<Conta[]> => exigir(api.GET('/api/contas')) });
-}
+export const useContas = () => useDaConta<Conta[]>(chaves.contas, () => exigir(api.GET('/api/contas')));
 
 /** Caixinhas e investimentos que o banco informa, com o valor líquido de hoje. */
-export function useInvestimentos() {
-  return useQuery({
-    queryKey: chaves.investimentos,
-    enabled: useLogado(),
-    queryFn: (): Promise<Investimento[]> => exigir(api.GET('/api/investimentos')),
-  });
-}
+export const useInvestimentos = () => useDaConta<Investimento[]>(chaves.investimentos, () => exigir(api.GET('/api/investimentos')));
 
 /** Quanto o usuário tem: na conta, guardado, investido, e quanto deve. */
-export function usePatrimonio() {
-  return useQuery({
-    queryKey: chaves.patrimonio,
-    enabled: useLogado(),
-    queryFn: (): Promise<Patrimonio> => exigir(api.GET('/api/patrimonio')),
-  });
-}
+export const usePatrimonio = () => useDaConta<Patrimonio>(chaves.patrimonio, () => exigir(api.GET('/api/patrimonio')));
 
-export function useTransacao(id: string) {
-  return useQuery({
-    queryKey: chaves.transacao(id),
-    enabled: useLogado(),
-    queryFn: (): Promise<TransacaoDetalhe> => exigir(api.GET('/api/transacoes/{id}', { params: { path: { id } } })),
-  });
-}
+export const useTransacao = (id: string) =>
+  useDaConta<TransacaoDetalhe>(chaves.transacao(id), () => exigir(api.GET('/api/transacoes/{id}', { params: { path: { id } } })));
 
 /** Um empréstimo em detalhe: parcelas, o que falta pagar e as parcelas pagas no extrato. */
-export function useDivida(id: string) {
-  return useQuery({
-    queryKey: chaves.divida(id),
-    enabled: useLogado(),
-    queryFn: (): Promise<DividaDetalhe> => exigir(api.GET('/api/dividas/{id}', { params: { path: { id } } })),
-  });
-}
+export const useDivida = (id: string) =>
+  useDaConta<DividaDetalhe>(chaves.divida(id), () => exigir(api.GET('/api/dividas/{id}', { params: { path: { id } } })));
 
 /** A fatura aberta de cada cartão, separada em fixos e compras. */
-export function useFatura() {
-  return useQuery({
-    queryKey: chaves.fatura,
-    enabled: useLogado(),
-    queryFn: (): Promise<Fatura[]> => exigir(api.GET('/api/cartao/fatura')),
-  });
-}
+export const useFatura = () => useDaConta<Fatura[]>(chaves.fatura, () => exigir(api.GET('/api/cartao/fatura')));
 
 /** A fatura que um pagamento quitou: o ciclo que fechou antes dele, com os itens por categoria. */
-export function useFaturaPaga(transacaoId: string) {
-  return useQuery({
-    queryKey: chaves.faturaPaga(transacaoId),
-    enabled: useLogado(),
-    queryFn: (): Promise<Fatura> => exigir(api.GET('/api/cartao/fatura/paga/{transacaoId}', { params: { path: { transacaoId } } })),
-  });
-}
+export const useFaturaPaga = (transacaoId: string) =>
+  useDaConta<Fatura>(chaves.faturaPaga(transacaoId), () =>
+    exigir(api.GET('/api/cartao/fatura/paga/{transacaoId}', { params: { path: { transacaoId } } })),
+  );
 
 /** Mês no formato AAAA-MM. */
-export function useExtrato(mes: string) {
-  return useQuery({
-    queryKey: chaves.extrato(mes),
-    enabled: useLogado(),
-    queryFn: (): Promise<Extrato> => exigir(api.GET('/api/transacoes', { params: { query: { mes } } })),
-  });
-}
+export const useExtrato = (mes: string) =>
+  useDaConta<Extrato>(chaves.extrato(mes), () => exigir(api.GET('/api/transacoes', { params: { query: { mes } } })));
 
 /** Os meses fechados (até o mês passado), do mais antigo ao mais recente: receitas, despesas, dívidas e investido. */
-export function useEvolucao() {
-  return useQuery({
-    queryKey: chaves.evolucao,
-    enabled: useLogado(),
-    queryFn: (): Promise<MesDaEvolucao[]> => exigir(api.GET('/api/evolucao', { params: { query: { meses: 24 } } })),
-  });
-}
+export const useEvolucao = () =>
+  useDaConta<MesDaEvolucao[]>(chaves.evolucao, () => exigir(api.GET('/api/evolucao', { params: { query: { meses: 24 } } })));
 
-export function usePendentes() {
-  return useQuery({ queryKey: chaves.pendentes, enabled: useLogado(), queryFn: (): Promise<Transacao[]> => exigir(api.GET('/api/transacoes/pendentes')) });
-}
+export const usePendentes = () => useDaConta<Transacao[]>(chaves.pendentes, () => exigir(api.GET('/api/transacoes/pendentes')));
 
 /** Plano da fase do usuário; `null` enquanto ele não responde o diagnóstico. */
-export function usePlano() {
-  return useQuery({
-    queryKey: ['plano'],
-    enabled: useLogado(),
-    queryFn: async (): Promise<Plano | null> => {
-      const { data, response } = await api.GET('/api/plano');
-      if (response.status === 404) return null;
-      if (!response.ok || !data) throw new Error(`A API respondeu ${response.status}`);
-      return data;
-    },
-  });
-}
+export const usePlano = () => useDaConta<Plano | null>(['plano'], () => exigirOuNulo(api.GET('/api/plano')));
 
-export function useRenegociacao(id: string) {
-  return useQuery({
-    queryKey: ['renegociar', id],
-    enabled: useLogado(),
-    queryFn: (): Promise<Renegociacao> => exigir(api.GET('/api/dividas/{id}/renegociar', { params: { path: { id } } })),
-  });
-}
+export const useRenegociacao = (id: string) =>
+  useDaConta<Renegociacao>(['renegociar', id], () => exigir(api.GET('/api/dividas/{id}/renegociar', { params: { path: { id } } })));
 
 /** Última leitura da IA; `null` se ainda não foi feita. */
-export function useLeitura() {
-  return useQuery({
-    queryKey: ['leitura'],
-    enabled: useLogado(),
-    queryFn: async (): Promise<Leitura | null> => {
-      const { data, response } = await api.GET('/api/ia/leitura');
-      if (response.status === 404) return null;
-      if (!response.ok || !data) throw new Error(`A API respondeu ${response.status}`);
-      return data;
-    },
-  });
-}
+export const useLeitura = () => useDaConta<Leitura | null>(['leitura'], () => exigirOuNulo(api.GET('/api/ia/leitura')));
 
-export function useEconomias() {
-  return useQuery({ queryKey: ['economias'], enabled: useLogado(), queryFn: (): Promise<Economias> => exigir(api.GET('/api/ia/economias')) });
-}
+export const useEconomias = () => useDaConta<Economias>(['economias'], () => exigir(api.GET('/api/ia/economias')));
 
-export function useAnalises() {
-  return useQuery({ queryKey: ['analises'], enabled: useLogado(), queryFn: (): Promise<Analise[]> => exigir(api.GET('/api/analises')) });
-}
+export const useAnalises = () => useDaConta<Analise[]>(['analises'], () => exigir(api.GET('/api/analises')));
 
-export function useNotificacoes() {
-  return useQuery({
-    queryKey: chaves.notificacoes,
-    enabled: useLogado(),
-    queryFn: (): Promise<Notificacao[]> => exigir(api.GET('/api/notificacoes')),
-  });
-}
+export const useNotificacoes = () => useDaConta<Notificacao[]>(chaves.notificacoes, () => exigir(api.GET('/api/notificacoes')));
 
 /** Edição em execução e funcionalidades ligadas. */
 export function useConfig() {
   return useQuery({ queryKey: chaves.config, queryFn: (): Promise<Config> => exigir(api.GET('/api/config')) });
 }
 
-export function useEu() {
-  const logado = useSessao((s) => !!s.tokens);
-  return useQuery({ queryKey: chaves.eu, enabled: logado, queryFn: (): Promise<Eu> => exigir(api.GET('/api/eu')) });
-}
+export const useEu = () => useDaConta<Eu>(chaves.eu, () => exigir(api.GET('/api/eu')));
 
 /** Diagnóstico do usuário logado; `null` se ainda não respondeu. */
-export function useDiagnostico() {
-  const logado = useSessao((s) => !!s.tokens);
-  return useQuery({
-    queryKey: chaves.diagnostico,
-    enabled: logado,
-    queryFn: async (): Promise<Diagnostico | null> => {
-      const { data, response } = await api.GET('/api/diagnostico');
-      if (response.status === 404) return null;
-      if (!response.ok || !data) throw new Error(`A API respondeu ${response.status}`);
-      return data;
-    },
-  });
-}
+export const useDiagnostico = () => useDaConta<Diagnostico | null>(chaves.diagnostico, () => exigirOuNulo(api.GET('/api/diagnostico')));
 
 export function useOpcoesDiagnostico() {
   return useQuery({

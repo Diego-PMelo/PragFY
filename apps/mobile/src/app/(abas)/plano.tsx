@@ -14,13 +14,8 @@ import { useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { mesCurto, mesDaqui, porcento } from '@/util/datas';
 import { formatarReais, lerReais, paraCampo } from '@/util/dinheiro';
-import { numeroDaFase, progressoDaFase, proximoPasso } from '@/util/fase';
-
-const FASES = {
-  SairDoVermelho: { numero: 1, nome: 'Sair do vermelho', tom: 'vermelho', icone: 'pause-circle-outline', titulo: 'Agora não é hora de investir, e tudo bem.' },
-  CriarUmColchao: { numero: 2, nome: 'Criar um colchão', tom: 'ambar', icone: 'umbrella-outline', titulo: 'Antes de investir, um colchão para os imprevistos.' },
-  FazerODinheiroCrescer: { numero: 3, nome: 'Fazer o dinheiro crescer', tom: 'verde', icone: 'trending-up', titulo: 'Hora de fazer o dinheiro crescer.' },
-} as const;
+import { FASES, numeroDaFase, progressoDaFase, proximoPasso } from '@/util/fase';
+import { contagem } from '@/util/texto';
 
 export default function PlanoTela() {
   const cores = useCores();
@@ -39,11 +34,11 @@ export default function PlanoTela() {
   }
 
   const p = plano.data;
-  const fase = FASES[p.fase as keyof typeof FASES];
+  const fase = numeroDaFase(p);
   const s = p.situacao;
   const c = s.composicao;
   const porPadroes = !!c?.porPadroes && c.destinos.length > 0;
-  const perguntar = () => router.push({ pathname: '/perguntar', params: { sobre: `meu plano (fase ${fase.numero}: ${fase.nome})` } });
+  const perguntar = () => router.push({ pathname: '/perguntar', params: { sobre: `meu plano (fase ${fase}: ${FASES[fase - 1].nome})` } });
 
   return (
     <Tela>
@@ -57,7 +52,7 @@ export default function PlanoTela() {
           ) : null
         }
       />
-      <IndicadorFase fase={numeroDaFase(p)} progresso={progressoDaFase(p)} motivo={p.motivoFase} proximoPasso={proximoPasso(p)} />
+      <IndicadorFase fase={fase} progresso={progressoDaFase(p)} motivo={p.motivoFase} proximoPasso={proximoPasso(p)} />
       {p.rendaExtra ? (
         <Aviso tipo="info">
           Nos últimos {p.rendaExtra.meses} meses entraram {formatarReais(p.rendaExtra.total)} de 13º, férias e saque-aniversário do FGTS. Não contam no mês normal. {p.rendaExtra.sugestao}
@@ -68,7 +63,7 @@ export default function PlanoTela() {
         <Text style={[fonte('700'), { color: cores.texto, fontSize: 15 }]}>Num mês normal</Text>
         <Texto fraco>
           {s.origem === 'OpenFinance'
-            ? `Pelo que se repete nas suas contas (${s.mesesComDados} ${Number(s.mesesComDados) === 1 ? 'mês' : 'meses'})`
+            ? `Pelo que se repete nas suas contas (${contagem(s.mesesComDados, 'mês', 'meses')})`
             : 'Pelo que você informou no diagnóstico'}
         </Texto>
         {porPadroes ? (
@@ -139,7 +134,7 @@ function PlanoDividas({ plano }: { plano: Plano }) {
       <Cartao>
         <Texto fraco>Livre das dívidas em</Texto>
         <Text style={{ ...fonte(), color: cores.texto, fontSize: 40, letterSpacing: -1, ...fonte('800') }}>
-          {d.meses ? `~${d.meses} ${Number(d.meses) === 1 ? 'mês' : 'meses'}` : 'mais de 4 anos'}
+          {d.meses ? `~${contagem(d.meses, 'mês', 'meses')}` : 'mais de 4 anos'}
         </Text>
         <Texto fraco>
           {d.meses ? `em ${mesDaqui(Number(d.meses))} · ` : ''}pagando {formatarReais(d.pagamentoMensal)} por mês{d.meses ? ` · ${formatarReais(d.jurosTotais)} de juros no caminho` : ''}
@@ -285,7 +280,7 @@ function PlanoReserva({ plano }: { plano: Plano }) {
           ? 'Completa: cobre os imprevistos de alguns meses.'
           : `Guardando ${formatarReais(r.guardarPorMes)} por mês.${
               completa?.mesesParaChegar
-                ? ` Completa em ~${completa.mesesParaChegar} ${Number(completa.mesesParaChegar) === 1 ? 'mês' : 'meses'} (${mesDaqui(Number(completa.mesesParaChegar))}).`
+                ? ` Completa em ~${contagem(completa.mesesParaChegar, 'mês', 'meses')} (${mesDaqui(Number(completa.mesesParaChegar))}).`
                 : ''
             }`}
       </Texto>

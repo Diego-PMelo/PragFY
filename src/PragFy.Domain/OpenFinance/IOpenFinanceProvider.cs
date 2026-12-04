@@ -7,6 +7,12 @@ public enum Direcao
     Saida = 2,
 }
 
+public static class DirecaoExtensoes
+{
+    /// <summary>O valor visto como gasto: a saída soma, a entrada (estorno, pagamento) desconta.</summary>
+    public static decimal ComoGasto(this Direcao direcao, decimal valor) => direcao == Direcao.Saida ? valor : -valor;
+}
+
 public enum TipoConta
 {
     Corrente = 1,
@@ -79,7 +85,7 @@ public sealed record InvestimentoExterno(
     bool Ativo);
 
 /// <summary>
-/// Porta de entrada do Open Finance (ADR 0004, 0007 e 0008). Na edição Pessoal é o Meu Pluggy;
+/// Porta de entrada do Open Finance (docs/decisoes.md #1, #9 e #10). Na edição Pessoal é o Meu Pluggy;
 /// na Comercial será o plano pago da Pluggy. O resto do sistema não sabe qual está em uso.
 /// </summary>
 public interface IOpenFinanceProvider

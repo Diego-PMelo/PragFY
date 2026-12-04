@@ -29,7 +29,7 @@ public static class Funcionalidades
 {
     /// <summary>
     /// Qualquer pessoa que alcança o servidor pode criar conta. Ligado por padrão: na Pessoal, cada conta usa o próprio
-    /// Meu Pluggy, e o servidor só é alcançável pelo Tailscale (ADR 0015). Desligado, só a conta do dono pode ser criada.
+    /// Meu Pluggy, e o servidor só é alcançável pelo Tailscale (docs/decisoes.md #4). Desligado, só a conta do dono pode ser criada.
     /// </summary>
     public const string CadastroAberto = "CadastroAberto";
 
@@ -72,7 +72,7 @@ public static class ConfigEndpoints
     }
 }
 
-/// <summary>Quem pode criar conta, conforme a edição (ADR 0008).</summary>
+/// <summary>Quem pode criar conta, conforme a edição (docs/decisoes.md #1).</summary>
 public static class RegraDeCadastro
 {
     public sealed record Decisao(bool Permitido, string? Motivo = null);

@@ -3,17 +3,17 @@ using PragFy.Domain.Usuarios;
 namespace PragFy.Domain.IA;
 
 /// <summary>Última leitura do diagnóstico feita pela IA. O conteúdo fica protegido (fala da vida financeira do usuário).</summary>
-public sealed class LeituraIA : IDadoDoUsuario
+public sealed class LeituraIA : DadoDoUsuario
 {
-    public Guid Id { get; private set; }
-    public string UsuarioId { get; private set; } = null!;
     public string ConteudoProtegido { get; private set; } = null!;
     public DateTimeOffset GeradaEm { get; private set; }
 
     private LeituraIA() { }
 
+    private LeituraIA(string usuarioId) : base(usuarioId) { }
+
     public static LeituraIA Criar(string usuarioId, string conteudoProtegido, DateTimeOffset agora) =>
-        new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, ConteudoProtegido = conteudoProtegido, GeradaEm = agora };
+        new(usuarioId) { ConteudoProtegido = conteudoProtegido, GeradaEm = agora };
 
     public void Trocar(string conteudoProtegido, DateTimeOffset agora)
     {
@@ -23,10 +23,8 @@ public sealed class LeituraIA : IDadoDoUsuario
 }
 
 /// <summary>Economia sugerida pela IA e conferida pelo código. "Escolhida" entra no plano.</summary>
-public sealed class EconomiaSugerida : IDadoDoUsuario
+public sealed class EconomiaSugerida : DadoDoUsuario
 {
-    public Guid Id { get; private set; }
-    public string UsuarioId { get; private set; } = null!;
     public string CategoriaId { get; private set; } = null!;
     public string Titulo { get; private set; } = null!;
     public string Detalhe { get; private set; } = null!;
@@ -38,20 +36,17 @@ public sealed class EconomiaSugerida : IDadoDoUsuario
 
     private EconomiaSugerida() { }
 
-    public static EconomiaSugerida Criar(string usuarioId, EconomiaValidada e, bool escolhida, DateTimeOffset agora) => new()
-    {
-        Id = Guid.CreateVersion7(), UsuarioId = usuarioId, CategoriaId = e.CategoriaId, Titulo = e.Titulo, Detalhe = e.Detalhe,
+    private EconomiaSugerida(string usuarioId) : base(usuarioId) { }
+
+    public static EconomiaSugerida Criar(string usuarioId, EconomiaValidada e, bool escolhida, DateTimeOffset agora) => new(usuarioId) { CategoriaId = e.CategoriaId, Titulo = e.Titulo, Detalhe = e.Detalhe,
         ValorAtual = e.ValorAtual, EconomiaMensal = e.EconomiaMensal, Dificuldade = e.Dificuldade, Escolhida = escolhida, GeradaEm = agora,
     };
 
     public void Escolher(bool escolhida) => Escolhida = escolhida;
 }
 
-public sealed class AnaliseMensal : IDadoDoUsuario
+public sealed class AnaliseMensal : DadoDoUsuario
 {
-    public Guid Id { get; private set; }
-    public string UsuarioId { get; private set; } = null!;
-
     /// <summary>Mês analisado, AAAA-MM.</summary>
     public string Mes { get; private set; } = null!;
     public string Titulo { get; private set; } = null!;
@@ -62,19 +57,17 @@ public sealed class AnaliseMensal : IDadoDoUsuario
 
     private AnaliseMensal() { }
 
-    public static AnaliseMensal Criar(string usuarioId, string mes, AnaliseProposta a, DateTimeOffset agora) => new()
-    {
-        Id = Guid.CreateVersion7(), UsuarioId = usuarioId, Mes = mes, GeradaEm = agora,
+    private AnaliseMensal(string usuarioId) : base(usuarioId) { }
+
+    public static AnaliseMensal Criar(string usuarioId, string mes, AnaliseProposta a, DateTimeOffset agora) => new(usuarioId) { Mes = mes, GeradaEm = agora,
         Titulo = ValidacaoIA.Cortar(a.Titulo, 120), Texto = ValidacaoIA.Cortar(a.Texto, 1500),
         Mudancas = a.Mudancas.Take(5).Select(m => ValidacaoIA.Cortar(m, 200)).ToList(), ProximoMes = ValidacaoIA.Cortar(a.ProximoMes, 300),
     };
 }
 
 /// <summary>Registro de cada chamada à IA, para saber o custo por usuário.</summary>
-public sealed class UsoIA : IDadoDoUsuario
+public sealed class UsoIA : DadoDoUsuario
 {
-    public Guid Id { get; private set; }
-    public string UsuarioId { get; private set; } = null!;
     public string Tarefa { get; private set; } = null!;
     public string Modelo { get; private set; } = null!;
     public long TokensEntrada { get; private set; }
@@ -86,9 +79,9 @@ public sealed class UsoIA : IDadoDoUsuario
 
     private UsoIA() { }
 
-    public static UsoIA Registrar(string usuarioId, string tarefa, UsoDaChamada u, DateTimeOffset agora, bool emLote = false) => new()
-    {
-        Id = Guid.CreateVersion7(), UsuarioId = usuarioId, Tarefa = tarefa, Modelo = u.Modelo, TokensEntrada = u.TokensEntrada,
+    private UsoIA(string usuarioId) : base(usuarioId) { }
+
+    public static UsoIA Registrar(string usuarioId, string tarefa, UsoDaChamada u, DateTimeOffset agora, bool emLote = false) => new(usuarioId) { Tarefa = tarefa, Modelo = u.Modelo, TokensEntrada = u.TokensEntrada,
         TokensSaida = u.TokensSaida, TokensCacheLidos = u.TokensCacheLidos, TokensCacheCriados = u.TokensCacheCriados, EmLote = emLote, CriadoEm = agora,
     };
 }
