@@ -444,3 +444,39 @@ public class ResumoMensalTests
         Assert.Equal(366.90m, CalculoResumoMensal.Calcular(transacoes, new DateOnly(2026, 12, 16)).Saidas);
     }
 }
+
+public class EvolucaoTests
+{
+    [Fact]
+    public void Meses_fechados_a_partir_do_primeiro_com_transacoes()
+    {
+        var t = CategorizacaoTests.Transacao;
+        DateOnly D(int mes, int dia) => new(2026, mes, dia);
+        var meses = CalculoEvolucao.Calcular(
+        [
+            t("Salário", Direcao.Entrada, null, 4000m, "salario", D(9, 5)),
+            t("Mercado", Direcao.Saida, null, 300m, "mercado", D(9, 10)),
+            t("Salário", Direcao.Entrada, null, 4200m, "salario", D(11, 5)),
+            t("Mercado", Direcao.Saida, null, 350m, "mercado", D(11, 8)),
+            t("Pagamento de fatura", Direcao.Saida, null, 900m, CatalogoCategorias.FaturaCartao, D(11, 10)),
+            t("Aplicação RDB", Direcao.Saida, null, 500m, CatalogoCategorias.Investimentos, D(11, 12)),
+            // Compra no cartão é dívida até a fatura ser paga, e dezembro ainda não fechou
+            t("Loja", Direcao.Saida, null, 120m, "roupas", D(11, 15), true),
+            t("Salário", Direcao.Entrada, null, 4300m, "salario", D(12, 5)),
+        ], inicio: D(8, 1), fim: D(12, 1), hoje: D(12, 4));
+
+        // Agosto não aparece (o banco ainda não estava conectado); outubro, sem movimento, aparece zerado
+        Assert.Equal(["2026-09", "2026-10", "2026-11"], meses.Select(m => m.Mes));
+        Assert.Equal((4000m, 300m, 0m, 0m), (meses[0].Receitas, meses[0].Despesas, meses[0].Dividas, meses[0].Investido));
+        Assert.Equal((0m, 0m), (meses[1].Receitas, meses[1].Despesas));
+        Assert.Equal((4200m, 350m, 900m, 500m), (meses[2].Receitas, meses[2].Despesas, meses[2].Dividas, meses[2].Investido));
+        Assert.Equal([CatalogoCategorias.FaturaCartao, "mercado"], meses[2].GastosPorCategoria.Select(c => c.CategoriaId));
+        Assert.Equal("salario", Assert.Single(meses[2].ReceitasPorCategoria).CategoriaId);
+    }
+
+    [Fact]
+    public void Sem_transacoes_nao_ha_meses()
+    {
+        Assert.Empty(CalculoEvolucao.Calcular([], new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 4)));
+    }
+}

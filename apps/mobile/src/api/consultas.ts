@@ -16,6 +16,7 @@ import {
   type Extrato,
   type Fatura,
   type Investimento,
+  type MesDaEvolucao,
   type Notificacao,
   type Patrimonio,
   type OpcoesDiagnostico,
@@ -50,13 +51,14 @@ export const chaves = {
   fatura: ['fatura'] as const,
   faturaPaga: (transacaoId: string) => ['fatura', 'paga', transacaoId] as const,
   extrato: (mes: string) => ['extrato', mes] as const,
+  evolucao: ['evolucao'] as const,
   pendentes: ['pendentes'] as const,
   notificacoes: ['notificacoes'] as const,
 };
 
 /** Recarrega tudo o que muda quando chegam dados do banco ou uma transação é classificada. */
 export async function recarregarDadosBancarios(qc: QueryClient) {
-  await Promise.all(['conexoes', 'contas', 'investimentos', 'patrimonio', 'divida', 'fatura', 'transacao', 'extrato', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+  await Promise.all(['conexoes', 'contas', 'investimentos', 'patrimonio', 'divida', 'fatura', 'transacao', 'extrato', 'evolucao', 'pendentes', 'notificacoes', 'plano'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 }
 
 function useLogado() {
@@ -155,6 +157,15 @@ export function useExtrato(mes: string) {
     queryKey: chaves.extrato(mes),
     enabled: useLogado(),
     queryFn: (): Promise<Extrato> => exigir(api.GET('/api/transacoes', { params: { query: { mes } } })),
+  });
+}
+
+/** Os meses fechados (até o mês passado), do mais antigo ao mais recente: receitas, despesas, dívidas e investido. */
+export function useEvolucao() {
+  return useQuery({
+    queryKey: chaves.evolucao,
+    enabled: useLogado(),
+    queryFn: (): Promise<MesDaEvolucao[]> => exigir(api.GET('/api/evolucao', { params: { query: { meses: 24 } } })),
   });
 }
 
