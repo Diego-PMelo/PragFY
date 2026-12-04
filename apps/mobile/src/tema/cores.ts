@@ -40,7 +40,8 @@ export const Cores = {
     /** Texto de link e aba ativa. */
     link: '#5b78ff',
     violetaTexto: '#c4b0ff',
-    sombra: '0px 4px 24px rgba(0, 0, 0, 0.35)',
+    // No escuro a sombra não aparece e só suja a borda: a separação fica com a borda fina
+    sombra: 'none',
   },
   claro: {
     ...base,
@@ -55,7 +56,7 @@ export const Cores = {
     destaqueSuave: 'rgba(4, 38, 176, 0.1)',
     link: '#0426b0',
     violetaTexto: '#6d3fe0',
-    sombra: '0px 4px 24px rgba(18, 14, 72, 0.08)',
+    sombra: '0px 2px 12px rgba(18, 14, 72, 0.06)',
   },
 };
 

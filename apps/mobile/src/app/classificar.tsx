@@ -181,7 +181,7 @@ function ItemPendente({
           {secoes.map((s) => (
             <View key={s.titulo} style={{ gap: 6 }}>
               <Pergunta>{s.titulo}</Pergunta>
-              <Chips opcoes={s.categorias.map((c) => ({ id: c.id, rotulo: c.nome }))} valor="" onChange={escolher} />
+              <Chips opcoes={s.categorias.map((c) => ({ id: c.id, rotulo: c.nome, cor: c.cor }))} valor="" onChange={escolher} />
             </View>
           ))}
           <Botao titulo="Fechar" tipo="secundario" onPress={() => setAberto(false)} />

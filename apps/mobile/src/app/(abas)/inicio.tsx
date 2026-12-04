@@ -4,10 +4,10 @@ import { useState } from 'react';
 
 import { api, type Notificacao } from '@/api/client';
 import { chaves, useConexoes, useDiagnostico, useEu, useExtrato, useIA, useLeitura, useNotificacoes, usePlano } from '@/api/consultas';
-import { AvisoPendente, IndicadorFase, ItemAcao, Saudacao } from '@/componentes/blocos';
+import { AvisoPendente, IndicadorFase, ItemAcao, LinhaDeLista, Saudacao } from '@/componentes/blocos';
 import { Dividas, ResumoDoMes, SaldoNaConta, SeletorDeMes } from '@/componentes/dinheiro';
 import type { NomeIcone } from '@/componentes/icone';
-import { Carregando, Cartao, Tela } from '@/componentes/ui';
+import { Carregando, Cartao, Grupo, Tela } from '@/componentes/ui';
 import { mesAtual } from '@/util/datas';
 import { numeroDaFase, progressoDaFase, proximoPasso } from '@/util/fase';
 
@@ -23,7 +23,6 @@ export default function Inicio() {
   const plano = usePlano();
   const leitura = useLeitura();
   const [verLidas, setVerLidas] = useState(false);
-  const [verIA, setVerIA] = useState(false);
 
   if (eu.isPending || diagnostico.isPending || conexoes.isPending) return <Carregando />;
 
@@ -85,24 +84,12 @@ export default function Inicio() {
       ) : null}
 
       {ia.ligada && diagnostico.data ? (
-        <>
-          <ItemAcao
-            ia
-            icone="sparkles-outline"
-            tom="violeta"
-            titulo="Inteligência artificial"
-            texto={verIA ? 'Escolha o que quer ver' : 'Leitura do seu dinheiro, onde economizar e perguntas'}
-            onPress={() => setVerIA((v) => !v)}
-          />
-          {verIA ? (
-            <>
-              <ItemAcao ia icone="document-text-outline" tom="violeta" titulo={leitura.data ? leitura.data.titulo : 'Leitura do seu diagnóstico'} texto="Sua situação em palavras simples" onPress={() => router.push('/leitura')} />
-              {temBanco ? <ItemAcao ia icone="cut-outline" tom="violeta" titulo="Onde dá para economizar" texto="Sem mexer no essencial" onPress={() => router.push('/economias')} /> : null}
-              <ItemAcao icone="bar-chart-outline" tom="violeta" titulo="Análises do mês" texto="O que mudou de um mês para o outro" onPress={() => router.push('/analises')} />
-              <ItemAcao icone="chatbubbles-outline" tom="violeta" titulo="Pergunte à IA" texto="Tire dúvidas sobre o seu dinheiro" onPress={() => router.push('/perguntar')} />
-            </>
-          ) : null}
-        </>
+        <Grupo titulo="Inteligência artificial">
+          <LinhaDeLista icone="document-text-outline" tom="violeta" titulo={leitura.data ? leitura.data.titulo : 'Leitura do seu diagnóstico'} texto="Sua situação em palavras simples" onPress={() => router.push('/leitura')} />
+          {temBanco ? <LinhaDeLista icone="cut-outline" tom="violeta" titulo="Onde dá para economizar" texto="Sem mexer no essencial" onPress={() => router.push('/economias')} /> : null}
+          <LinhaDeLista icone="bar-chart-outline" tom="violeta" titulo="Análises do mês" texto="O que mudou de um mês para o outro" onPress={() => router.push('/analises')} />
+          <LinhaDeLista icone="chatbubbles-outline" tom="violeta" titulo="Pergunte à IA" texto="Tire dúvidas sobre o seu dinheiro" onPress={() => router.push('/perguntar')} />
+        </Grupo>
       ) : null}
     </Tela>
   );

@@ -151,16 +151,18 @@ const FASES = [
   { nome: 'Fazer o dinheiro crescer', icone: 'trending-up', tom: 'verde' },
 ] as const;
 
-/** Fase do plano (1, 2 ou 3) com os passos ①②③, a barra de progresso e o próximo passo. */
+/** Fase do plano (1, 2 ou 3) com os passos ①②③, a barra de progresso, o porquê da fase (no Plano) e o próximo passo. */
 export function IndicadorFase({
   fase,
   progresso,
+  motivo,
   proximoPasso,
   onPress,
 }: {
   fase: 1 | 2 | 3;
   /** De 0 a 1, quanto da fase já foi feito. */
   progresso: number;
+  motivo?: string;
   proximoPasso?: string;
   onPress?: () => void;
 }) {
@@ -203,7 +205,16 @@ export function IndicadorFase({
       <View style={{ height: 6, borderRadius: 3, backgroundColor: c.input, overflow: 'hidden' }}>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: t.cor, width: `${Math.max(4, Math.min(100, progresso * 100))}%` }} />
       </View>
-      {proximoPasso ? <Text style={[fonte(), { fontSize: 13, color: c.apagado, lineHeight: 18 }]}>Próximo passo: {proximoPasso}</Text> : null}
+      {motivo ? <Text style={[fonte(), { fontSize: 13.5, color: c.texto2, lineHeight: 19 }]}>{motivo}</Text> : null}
+      {proximoPasso ? (
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start', paddingTop: motivo ? 10 : 0, borderTopWidth: motivo ? 1 : 0, borderTopColor: c.borda }}>
+          <Icone nome="arrow-forward-circle-outline" cor={t.cor} tamanho={17} />
+          <Text style={[fonte(), { flex: 1, fontSize: 13, color: c.texto2, lineHeight: 18 }]}>
+            <Text style={fonte('600')}>Próximo passo: </Text>
+            {proximoPasso}
+          </Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -271,6 +282,58 @@ export function AvisoPendente({
   );
 }
 
+/**
+ * Uma linha das listas agrupadas (`Grupo`): ícone, título, texto e, à direita, um valor, um controle ou a seta.
+ * `children` aparece embaixo, na largura toda (ex.: as opções do tema).
+ */
+export function LinhaDeLista({
+  icone,
+  tom,
+  titulo,
+  texto,
+  valor,
+  corValor,
+  direita,
+  onPress,
+  rotulo,
+  children,
+}: {
+  icone: NomeIcone;
+  tom: Tom;
+  titulo: string;
+  texto?: string;
+  valor?: string;
+  corValor?: string;
+  direita?: ReactNode;
+  onPress?: () => void;
+  /** Rótulo de acessibilidade, quando o título sozinho não basta. */
+  rotulo?: string;
+  children?: ReactNode;
+}) {
+  const c = useCores();
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={rotulo}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [{ paddingVertical: 12, paddingHorizontal: 14, gap: 12 }, pressed ? { backgroundColor: c.elevado } : null]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <QuadradoIcone icone={icone} tom={tom} tamanho={38} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text style={[fonte('600'), { fontSize: 14.5, color: c.texto }]} numberOfLines={2}>
+            {titulo}
+          </Text>
+          {texto ? <Text style={[fonte(), { fontSize: 12.5, color: c.apagado, lineHeight: 17 }]}>{texto}</Text> : null}
+        </View>
+        {valor ? <Text style={[fonte('700'), { fontSize: 14.5, color: corValor ?? c.texto }]}>{valor}</Text> : null}
+        {direita ?? (onPress ? <Icone nome="chevron-forward" cor={c.apagado} tamanho={18} /> : null)}
+      </View>
+      {children}
+    </Pressable>
+  );
+}
+
 /** Título de seção com um link opcional à direita ("Ver tudo"). */
 export function Secao({ titulo, link, onLink }: { titulo: string; link?: string; onLink?: () => void }) {
   const c = useCores();
@@ -296,6 +359,7 @@ const s = StyleSheet.create({
   passo: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#3355ff' },
   sino: { width: 46, height: 46, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  voltar: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   contador: { position: 'absolute', top: -6, right: -6, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });
 
@@ -312,7 +376,8 @@ export function Cabecalho({ titulo, sub, voltar, direita }: { titulo: string; su
           accessibilityRole="button"
           accessibilityLabel="Voltar"
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/inicio'))}
-          style={[s.sino, { backgroundColor: c.cartao, borderColor: c.borda, width: 42, height: 42, borderRadius: 12 }]}>
+          hitSlop={6}
+          style={({ pressed }) => [s.voltar, { backgroundColor: pressed ? c.elevado : c.cartao, borderColor: c.borda }]}>
           <Icone nome="chevron-back" cor={c.texto} tamanho={20} />
         </Pressable>
       ) : null}
