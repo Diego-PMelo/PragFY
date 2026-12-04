@@ -96,6 +96,7 @@ export type DividaDetalhe = S['DividaDetalheResposta'];
 export type Fatura = S['FaturaDetalhada'];
 export type LancamentoDaFatura = S['LancamentoDaFatura'];
 export type ParcelasDaCompra = S['ParcelasDaCompra'];
+export type ComprasDaCategoria = S['ComprasDaCategoria'];
 export type Plano = S['PlanoResposta'];
 export type Renegociacao = S['SimulacaoRenegociacao'];
 export type Leitura = S['LeituraResposta'];

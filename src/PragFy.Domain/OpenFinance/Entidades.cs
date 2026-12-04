@@ -152,8 +152,16 @@ public sealed class Transacao : IDadoDoUsuario
     /// <summary>Quem está do outro lado, como o banco informa. Nulo quando não informa (ver <see cref="ContraparteParaExibir"/>).</summary>
     public string? Contraparte { get; private set; }
 
-    /// <summary>Pix ou TED: pelo que o banco informa ou, sem isso, pela descrição.</summary>
-    public string? Meio => MeioDePagamento ?? TransferenciaEntrePessoas.MeioPelaDescricao(DescricaoOriginal ?? Descricao, Direcao);
+    /// <summary>
+    /// Pix, TED ou débito: pelo que o banco informa ou, quando ele não diz (nulo ou "OTHER", como o Nubank na compra no débito),
+    /// pela descrição.
+    /// </summary>
+    public string? Meio => MeioDePagamento is TransferenciaEntrePessoas.Pix or TransferenciaEntrePessoas.Ted or TransferenciaEntrePessoas.Debito
+        ? MeioDePagamento
+        : TransferenciaEntrePessoas.MeioPelaDescricao(DescricaoOriginal ?? Descricao, Direcao) ?? MeioDePagamento;
+
+    /// <summary>Lançamento do cartão de crédito: ainda não saiu da conta, é dívida até a fatura ser paga.</summary>
+    public bool NoCartao { get; private set; }
 
     /// <summary>Pessoa ou empresa do outro lado de um Pix ou TED.</summary>
     public string? ContraparteParaExibir => Contraparte ?? TransferenciaEntrePessoas.Contraparte(DescricaoOriginal ?? Descricao, Direcao);
@@ -198,7 +206,11 @@ public sealed class Transacao : IDadoDoUsuario
 
     public static Transacao Criar(Conta conta, TransacaoExterna e, DateTimeOffset agora)
     {
-        var t = new Transacao { Id = Guid.CreateVersion7(), UsuarioId = conta.UsuarioId, ContaId = conta.Id, IdExterno = e.Id, CriadaEm = agora };
+        var t = new Transacao
+        {
+            Id = Guid.CreateVersion7(), UsuarioId = conta.UsuarioId, ContaId = conta.Id, IdExterno = e.Id, CriadaEm = agora,
+            NoCartao = conta.Tipo == TipoConta.Cartao,
+        };
         t.Atualizar(e, agora);
         return t;
     }
@@ -244,6 +256,13 @@ public sealed class Transacao : IDadoDoUsuario
     {
         CategoriaId = categoriaId;
         OrigemCategoria = Domain.OpenFinance.OrigemCategoria.Usuario;
+    }
+
+    /// <summary>A categoria que o usuário escolheu deixou de existir: volta para a automática, mesmo a escolhida à mão.</summary>
+    public void VoltarParaAutomatica(string? categoriaId, OrigemCategoria? origem)
+    {
+        CategoriaId = categoriaId;
+        OrigemCategoria = categoriaId is null ? null : origem;
     }
 }
 

@@ -115,6 +115,7 @@ public sealed class ServicoIA(
             .ToListAsync(ct);
         var meses = saidas.Select(t => (t.Data.Year, t.Data.Month)).Distinct().Count();
         if (meses == 0) return [];
+        var proprias = await NomesDasCategoriasDoUsuarioAsync(ct);
 
         return saidas
             .Where(t => CatalogoCategorias.Obter(t.CategoriaId!) is { Tipo: TipoMovimento.Despesa })
@@ -122,7 +123,7 @@ public sealed class ServicoIA(
             .Select(g =>
             {
                 var c = CatalogoCategorias.Obter(g.Key)!;
-                return new GastoDaCategoria(g.Key, c.Nome, c.GrupoId ?? "", decimal.Round(g.Sum(t => t.Valor) / meses, 2), g.Count(),
+                return new GastoDaCategoria(g.Key, proprias.GetValueOrDefault(g.Key, c.Nome), c.GrupoId ?? "", decimal.Round(g.Sum(t => t.Valor) / meses, 2), g.Count(),
                     g.Select(t => ValidacaoIA.Mascarar(t.Descricao)).Distinct().Take(4).ToList());
             })
             .OrderByDescending(g => g.MediaMensal)
@@ -203,6 +204,7 @@ public sealed class ServicoIA(
         if (geral is null) return null;
 
         var inicio = DateOnly.ParseExact(mes + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var proprias = await NomesDasCategoriasDoUsuarioAsync(ct);
         async Task<object> Resumo(DateOnly de)
         {
             var transacoes = await db.Transacoes.AsNoTracking().Where(t => t.Data >= de && t.Data < de.AddMonths(1)).ToListAsync(ct);
@@ -211,7 +213,10 @@ public sealed class ServicoIA(
             {
                 mes = de.ToString("yyyy-MM", CultureInfo.InvariantCulture),
                 entradas = r.Entradas, saidas = r.Saidas, resultado = r.Resultado, pendentes = r.Pendentes,
-                saidasPorCategoria = r.SaidasPorCategoria.Select(c => new { categoria = CatalogoCategorias.Obter(c.CategoriaId)?.Nome, total = c.Total }),
+                saidasPorCategoria = r.SaidasPorCategoria.Select(c => new
+                {
+                    categoria = proprias.GetValueOrDefault(c.CategoriaId) ?? CatalogoCategorias.Obter(c.CategoriaId)?.Nome, total = c.Total,
+                }),
             };
         }
 
@@ -221,6 +226,13 @@ public sealed class ServicoIA(
         return $"{geral}\n\nMês analisado:\n{Prompts.Dados(await Resumo(inicio))}\n\nMês anterior:\n{Prompts.Dados(await Resumo(inicio.AddMonths(-1)))}"
              + (anterior is null ? "" : $"\n\nAnálise anterior:\n{Prompts.Dados(anterior)}");
     }
+
+    /// <summary>
+    /// Os nomes das categorias que o usuário criou. Vão para a IA como as do catálogo: são texto do próprio usuário,
+    /// não nome de pessoa ou loja.
+    /// </summary>
+    private Task<Dictionary<string, string>> NomesDasCategoriasDoUsuarioAsync(CancellationToken ct) =>
+        db.CategoriasDoUsuario.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Nome, ct);
 
     public string MesAnterior()
     {

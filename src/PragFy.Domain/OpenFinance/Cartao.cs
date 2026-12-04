@@ -47,15 +47,30 @@ public sealed record ParcelasDaCompra(
 public sealed record LancamentoDaFatura(
     Guid TransacaoId, DateOnly Data, string Descricao, string? Servico, string? CategoriaId, decimal Valor, Direcao Direcao, ParcelasDaCompra? Parcelas);
 
-/// <summary>A fatura aberta de um cartão, separada em fixos (assinaturas) e compras.</summary>
-/// <param name="FaturaAtual">Como o banco informa: o limite usado sem as parcelas futuras.</param>
+/// <summary>As compras de uma categoria na fatura, com o total (o estorno desconta).</summary>
+public sealed record ComprasDaCategoria(string? CategoriaId, decimal Total, IReadOnlyList<LancamentoDaFatura> Itens);
+
+/// <summary>Uma fatura de um cartão (a aberta, ou uma que já foi paga), separada em fixos (assinaturas) e compras.</summary>
+/// <param name="Fechamento">O dia em que a fatura fecha. O que cai nesse dia já é da próxima.</param>
+/// <param name="FaturaAtual">Na aberta, como o banco informa (o limite usado sem as parcelas futuras); na paga, o valor pago.</param>
 /// <param name="Outros">O que a fatura do banco tem além dos lançamentos do ciclo (fatura anterior em aberto, lançamento que o banco ainda não mandou).</param>
+/// <param name="PagaEm">Quando a fatura foi paga; nulo na aberta.</param>
+/// <param name="Fechada">A fatura já fechou e ainda não foi paga (entre o fechamento e o vencimento).</param>
+/// <param name="NaProximaFatura">Com a fatura fechada: o que já caiu na próxima, que o banco soma no limite usado.</param>
 public sealed record FaturaDetalhada(
     Guid ContaId, string Cartao, DateOnly Inicio, DateOnly Fechamento, DateOnly? Vencimento, bool CicloEstimado,
-    decimal FaturaAtual, decimal ParcelasFuturas, IReadOnlyList<LancamentoDaFatura> Fixos, IReadOnlyList<LancamentoDaFatura> Compras, decimal Outros)
+    decimal FaturaAtual, decimal ParcelasFuturas, IReadOnlyList<LancamentoDaFatura> Fixos, IReadOnlyList<LancamentoDaFatura> Compras, decimal Outros,
+    DateOnly? PagaEm = null, bool Fechada = false, decimal NaProximaFatura = 0)
 {
     public decimal TotalFixos => Fixos.Sum(Assinado);
     public decimal TotalCompras => Compras.Sum(Assinado);
+
+    /// <summary>As compras agrupadas por categoria, da que mais pesou para a que menos pesou.</summary>
+    public IReadOnlyList<ComprasDaCategoria> ComprasPorCategoria =>
+        Compras.GroupBy(l => l.CategoriaId)
+            .Select(g => new ComprasDaCategoria(g.Key, g.Sum(Assinado), g.ToList()))
+            .OrderByDescending(g => g.Total)
+            .ToList();
 
     private static decimal Assinado(LancamentoDaFatura l) => l.Direcao == Direcao.Saida ? l.Valor : -l.Valor;
 }
@@ -91,8 +106,9 @@ public static class CicloDaFatura
 }
 
 /// <summary>
-/// Monta a fatura aberta pelos lançamentos do cartão: o que é fixo todo mês (assinaturas) e o que é compra,
-/// com as parcelas de cada compra parcelada.
+/// Monta a fatura atual pelos lançamentos do cartão: o que é fixo todo mês (assinaturas) e o que é compra,
+/// com as parcelas de cada compra parcelada. Entre o fechamento e o vencimento, enquanto não é paga, a atual é a que fechou
+/// (é o valor que o banco cobra); depois do pagamento, a aberta.
 /// </summary>
 public static class CalculoFatura
 {
@@ -105,12 +121,70 @@ public static class CalculoFatura
         // O ciclo começa no dia do fechamento anterior (o que cai nele já é desta fatura) e vai até a véspera do próximo
         var inicio = ciclo is null ? hoje.AddDays(-30) : fechamento.AddMonths(-1);
 
-        // Os lançamentos que contam: nem o pagamento da fatura, nem o que só mudou de lugar
-        var validos = lancamentos
-            .Where(t => t.CategoriaId is null || CatalogoCategorias.Obter(t.CategoriaId)?.Tipo != TipoMovimento.Transferencia)
-            .ToList();
-        var futuras = validos.Where(t => t.Data > hoje).Sum(t => t.Direcao == Direcao.Saida ? t.Valor : -t.Valor);
-        var doCiclo = validos.Where(t => t.Data >= inicio && t.Data <= hoje).ToList();
+        var validos = Validos(lancamentos);
+        var futuras = Math.Max(0, validos.Where(t => t.Data > hoje).Sum(Assinado));
+        var faturaAtual = Math.Max(0, cartao.Saldo - futuras);
+
+        // A que fechou por último e ainda não venceu nem foi paga: o banco ainda cobra ela no limite usado
+        if (ciclo is { } c)
+        {
+            var fechouEm = c.Fechamento.AddMonths(-1);
+            var venceEm = c.Vencimento?.AddMonths(-1) ?? fechouEm.AddDays(CicloDaFatura.DiasAteVencer);
+            var paga = lancamentos.Any(t => t.Direcao == Direcao.Entrada && t.CategoriaId == CatalogoCategorias.FaturaCartao && t.Data >= fechouEm);
+            if (!paga && hoje <= venceEm)
+            {
+                var naProxima = validos.Where(t => t.Data >= fechouEm && t.Data <= hoje).Sum(Assinado);
+                return MontarCiclo(cartao, validos, natureza, fechouEm.AddMonths(-1), fechouEm, hoje, Math.Max(0, faturaAtual - naProxima), futuras,
+                    venceEm, cartao.FechamentoEstimado, pagaEm: null) with { Fechada = true, NaProximaFatura = naProxima };
+            }
+        }
+
+        // Sem ciclo, os últimos 30 dias, com hoje
+        return MontarCiclo(cartao, validos, natureza, inicio, ciclo is null ? hoje.AddDays(1) : fechamento, hoje, faturaAtual, futuras,
+            ciclo?.Vencimento, cartao.FechamentoEstimado || ciclo is null, pagaEm: null) with { Fechamento = fechamento };
+    }
+
+    /// <summary>
+    /// A fatura que um pagamento quitou: a que fechou por último até o dia do pagamento. Sem o fechamento do banco,
+    /// conta que fechou uns dias antes (<see cref="CicloDaFatura.DiasAteVencer"/>), como quem paga no vencimento.
+    /// </summary>
+    public static FaturaDetalhada MontarPaga(Conta cartao, IReadOnlyList<Transacao> lancamentos, Transacao pagamento, Func<Transacao, Natureza?> natureza)
+    {
+        var pago = pagamento.Data;
+        DateOnly fechamento;
+        DateOnly? vencimento = null;
+        if (cartao.FechamentoFatura is { } f)
+        {
+            // Anda de mês em mês até o último fechamento até o dia do pagamento
+            var meses = 0;
+            while (f.AddMonths(meses) > pago) meses--;
+            while (f.AddMonths(meses + 1) <= pago) meses++;
+            fechamento = f.AddMonths(meses);
+            vencimento = cartao.VencimentoFatura?.AddMonths(meses);
+        }
+        else fechamento = pago.AddDays(-CicloDaFatura.DiasAteVencer);
+
+        var inicio = fechamento.AddMonths(-1);
+        return MontarCiclo(cartao, Validos(lancamentos), natureza, inicio, fechamento, fechamento.AddDays(-1), pagamento.Valor, 0,
+            vencimento, cartao.FechamentoEstimado || cartao.FechamentoFatura is null, pagaEm: pago);
+    }
+
+    private static decimal Assinado(Transacao t) => t.Direcao == Direcao.Saida ? t.Valor : -t.Valor;
+
+    /// <summary>Os lançamentos que contam: nem o pagamento da fatura, nem o que só mudou de lugar.</summary>
+    private static List<Transacao> Validos(IReadOnlyList<Transacao> lancamentos) => lancamentos
+        .Where(t => t.CategoriaId is null || CatalogoCategorias.Obter(t.CategoriaId)?.Tipo != TipoMovimento.Transferencia)
+        .ToList();
+
+    /// <param name="fechamento">O fim do ciclo, sem contar: o que cai nesse dia é da próxima fatura.</param>
+    /// <param name="ate">O último dia com lançamentos nesta fatura (hoje, na aberta).</param>
+    /// <param name="valorDoBanco">O valor da fatura para o banco, para mostrar a diferença em "outros".</param>
+    private static FaturaDetalhada MontarCiclo(
+        Conta cartao, List<Transacao> validos, Func<Transacao, Natureza?> natureza, DateOnly inicio, DateOnly fechamento, DateOnly ate,
+        decimal valorDoBanco, decimal futuras, DateOnly? vencimento, bool estimado, DateOnly? pagaEm)
+    {
+        var hoje = ate;
+        var doCiclo = validos.Where(t => t.Data >= inicio && t.Data < fechamento && t.Data <= ate).ToList();
 
         // As parcelas de cada compra: mesma descrição sem a parcela, mesmo total e mesmo valor
         var compras = validos
@@ -129,7 +203,9 @@ public static class CalculoFatura
                 var lista = Enumerable.Range(1, p.Total).Select(n =>
                 {
                     var data = conhecidas.TryGetValue(n, out var x) ? x.Data : t.Data.AddMonths(n - p.Numero);
-                    var situacao = data < inicio ? SituacaoParcela.Paga : data <= hoje ? SituacaoParcela.NestaFatura : SituacaoParcela.Proxima;
+                    var situacao = data < inicio ? SituacaoParcela.Paga
+                        : data < fechamento && data <= hoje ? SituacaoParcela.NestaFatura
+                        : SituacaoParcela.Proxima;
                     return new ParcelaDaCompra(n, data, t.Valor, situacao, x?.Id);
                 }).ToList();
                 parcelas = new(p.Numero, p.Total, t.Valor, t.Valor * p.Total, p.Total - p.Numero, t.Valor * (p.Total - p.Numero), lista);
@@ -146,11 +222,10 @@ public static class CalculoFatura
         var fixos = doCiclo.Where(EhFixo).OrderByDescending(t => t.Valor).Select(Lancamento).ToList();
         var outras = doCiclo.Where(t => !EhFixo(t)).OrderByDescending(t => t.Direcao == Direcao.Saida).ThenByDescending(t => t.Valor).Select(Lancamento).ToList();
 
-        var faturaAtual = Math.Max(0, cartao.Saldo - Math.Max(0, futuras));
         var somaDoCiclo = fixos.Concat(outras).Sum(l => l.Direcao == Direcao.Saida ? l.Valor : -l.Valor);
-        var diferenca = faturaAtual - somaDoCiclo;
-        return new(cartao.Id, cartao.Nome, inicio, fechamento, ciclo?.Vencimento, cartao.FechamentoEstimado || ciclo is null,
-            faturaAtual, Math.Max(0, futuras), fixos, outras, Math.Abs(diferenca) < 1 ? 0 : decimal.Round(diferenca, 2));
+        var diferenca = valorDoBanco - somaDoCiclo;
+        return new(cartao.Id, cartao.Nome, inicio, fechamento, vencimento, estimado,
+            valorDoBanco, futuras, fixos, outras, Math.Abs(diferenca) < 1 ? 0 : decimal.Round(diferenca, 2), pagaEm);
     }
 }
 

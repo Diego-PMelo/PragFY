@@ -60,6 +60,68 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Debito_vai_para_transacoes_e_o_pagamento_abre_a_fatura_que_quitou()
+    {
+        var (client, sync, itemId) = await MariaConectadaAsync("debito@pragfy.test");
+        var corrente = factory.OpenFinance.Itens[itemId].Contas[0].Id;
+        factory.OpenFinance.Itens[itemId].Transacoes[corrente].Add(
+            new($"{itemId[..8]}-d1", Dia, "Compra no débito|BAR DA ESQUINA", null, 45m, Direcao.Saida, "Shopping", null, true, "OTHER"));
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+
+        var extrato = await ExtratoAsync(client);
+        var bar = extrato.Transacoes.Single(t => t.Descricao.Contains("BAR DA ESQUINA"));
+        // O nome diz que é bar; o meio diz que saiu da conta na hora, como um Pix
+        Assert.Equal((CatalogoCategorias.Restaurantes, "DEBITO", (Destino?)Destino.Transacoes), (bar.CategoriaId, bar.MeioDePagamento, bar.Destino));
+        Assert.Contains(extrato.Destinos.Single(d => d.Destino == Destino.Transacoes).Categorias, c => c.CategoriaId == CatalogoCategorias.Restaurantes && c.Total == 45m);
+
+        var pagamento = extrato.Transacoes.Single(t => t.CategoriaId == CatalogoCategorias.FaturaCartao && !t.NoCartao);
+        var paga = await client.GetFromJsonAsync<FaturaDetalhada>($"/api/cartao/fatura/paga/{pagamento.Id}", JsonTeste.Opcoes);
+        Assert.Equal((Dia, 900m), (paga!.PagaEm, paga.FaturaAtual));
+        Assert.Equal(paga.FaturaAtual - paga.TotalFixos - paga.TotalCompras, paga.Outros);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/cartao/fatura/paga/{bar.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Categoria_propria_e_so_do_usuario_e_ao_apagar_a_transacao_volta_para_a_automatica()
+    {
+        var (client, _, _) = await MariaConectadaAsync("propria@pragfy.test");
+        var nova = new { nome = "Academia", grupoId = CatalogoCategorias.Ajustavel, icone = "io:barbell-outline", cor = "#22c55e" };
+        var r = await client.PostAsJsonAsync("/api/categorias", nova);
+        Assert.Equal(HttpStatusCode.Created, r.StatusCode);
+        var academia = (await r.Content.ReadFromJsonAsync<Categorias.CategoriaResposta>(JsonTeste.Opcoes))!;
+        Assert.StartsWith("u.ajustavel.", academia.Id);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/categorias", nova)).StatusCode);                        // repetida
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/categorias", nova with { nome = "Lazer" })).StatusCode); // já existe no grupo
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/categorias", nova with { nome = "Outra", grupoId = "transferencias" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/categorias", nova with { nome = "Outra", icone = "bi-x" })).StatusCode);
+
+        var catalogo = await client.GetFromJsonAsync<Categorias.CatalogoResposta>("/api/categorias", JsonTeste.Opcoes);
+        Assert.Contains(catalogo!.Grupos.Single(g => g.Id == CatalogoCategorias.Ajustavel).Categorias, c => c.Id == academia.Id && c.Propria && c.Nome == "Academia");
+
+        // Usar na transação, com "lembrar"
+        var mercado = (await ExtratoAsync(client)).Transacoes.First(t => t.CategoriaId == "mercado");
+        Assert.Equal(HttpStatusCode.OK, (await client.PutAsJsonAsync($"/api/transacoes/{mercado.Id}/categoria", new { categoriaId = academia.Id, lembrar = true })).StatusCode);
+        var usada = (await ExtratoAsync(client)).Transacoes.Single(t => t.Id == mercado.Id);
+        Assert.Equal((academia.Id, (Destino?)Destino.Outros), (usada.CategoriaId, usada.Destino));
+
+        // Outro usuário não vê nem usa
+        var (outro, _, _) = await MariaConectadaAsync("propria-outro@pragfy.test");
+        var doOutro = await outro.GetFromJsonAsync<Categorias.CatalogoResposta>("/api/categorias", JsonTeste.Opcoes);
+        Assert.DoesNotContain(doOutro!.Grupos.SelectMany(g => g.Categorias), c => c.Propria);
+        var mercadoDoOutro = (await ExtratoAsync(outro)).Transacoes.First(t => t.CategoriaId == "mercado");
+        Assert.Equal(HttpStatusCode.BadRequest, (await outro.PutAsJsonAsync($"/api/transacoes/{mercadoDoOutro.Id}/categoria", new { categoriaId = academia.Id, lembrar = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await outro.DeleteAsync($"/api/categorias/{academia.Id}")).StatusCode);
+
+        // Editar e apagar
+        var editada = await client.PutAsJsonAsync($"/api/categorias/{academia.Id}", new { nome = "Academia e esporte", icone = "io:bicycle-outline", cor = "#16a34a" });
+        Assert.Equal(HttpStatusCode.OK, editada.StatusCode);
+        var apagada = await client.DeleteAsync($"/api/categorias/{academia.Id}");
+        Assert.Equal(1, (await apagada.Content.ReadFromJsonAsync<Categorias.CategoriaApagadaResposta>(JsonTeste.Opcoes))!.Reclassificadas);
+        var voltou = (await ExtratoAsync(client)).Transacoes.Single(t => t.Id == mercado.Id);
+        Assert.Equal(("mercado", (OrigemCategoria?)OrigemCategoria.Agregador), (voltou.CategoriaId, voltou.OrigemCategoria));
+    }
+
+    [Fact]
     public async Task O_emprestimo_abre_com_as_parcelas_e_o_que_falta_pagar()
     {
         var (client, _, _) = await MariaConectadaAsync("divida-detalhe@pragfy.test");
@@ -96,9 +158,12 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         Assert.Equal("fatura-cartao", Categoria("Pagamento fatura"));
         Assert.Equal("outros", Categoria("Compra deb"));
 
-        // Pagamento da fatura não conta como gasto (as compras do cartão já contam)
+        // O que saiu da conta: o pagamento da fatura conta, em Dívidas; as compras no cartão são dívida até lá
         Assert.Equal(1850m + 250m + 250m, extrato.Entradas);
-        Assert.Equal(260m + 80m + 62m + 89m, extrato.Saidas);
+        Assert.Equal(260m + 80m + 900m, extrato.Saidas);
+        var lanche = extrato.Transacoes.Single(t => t.Descricao.StartsWith("Lanche"));
+        Assert.Equal((true, (Destino?)null), (lanche.NoCartao, lanche.Destino));
+        Assert.Equal(Destino.Dividas, extrato.Transacoes.Single(t => t.Descricao.StartsWith("Pagamento fatura")).Destino);
 
         var dividas = await client.GetFromJsonAsync<List<DividaResposta>>("/api/dividas", JsonTeste.Opcoes);
         Assert.Equal(
@@ -248,9 +313,7 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         var parcela = extrato.Transacoes.Single(t => t.Descricao.StartsWith("Mercadolivre"));
         Assert.True(parcela.Prevista);
         Assert.Equal(106.90m, extrato.SaidasPrevistas);
-        Assert.Equal(extrato.Transacoes.Where(t => !t.Prevista && t.Direcao == Direcao.Saida
-                                                    && CatalogoCategorias.Obter(t.CategoriaId ?? "")?.Tipo != TipoMovimento.Transferencia)
-                                       .Sum(t => t.Valor), extrato.Saidas);
+        Assert.Equal(extrato.Transacoes.Where(t => !t.Prevista && t.Direcao == Direcao.Saida && t.Destino is not null).Sum(t => t.Valor), extrato.Saidas);
     }
 
     [Fact]

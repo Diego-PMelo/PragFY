@@ -95,7 +95,8 @@ public static class CatalogoCategorias
     public const string AppsEJogos = "assinaturas";
     public const string ComprasOnline = "compras-online";
 
-    public static Categoria? Obter(string id) => Categorias.FirstOrDefault(c => c.Id == id);
+    /// <summary>A categoria do catálogo ou, para um id <c>u.</c>, a criada pelo usuário (com o grupo e o tipo tirados do id).</summary>
+    public static Categoria? Obter(string id) => Categorias.FirstOrDefault(c => c.Id == id) ?? CategoriaDoUsuario.DoId(id);
 
     private static Categoria T(string id, string nome, string cor, string icone, int ordem) =>
         new() { Id = id, Nome = nome, Tipo = TipoMovimento.Transferencia, Cor = cor, Icone = icone, Ordem = ordem };

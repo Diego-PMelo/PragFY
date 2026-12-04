@@ -119,9 +119,9 @@ export function useCores(): Paleta {
 export const DESTINOS = {
   ContasDaVida: { nome: 'Contas da vida', cor: '#3355ff', icone: 'home-outline', descricao: 'Moradia, contas, mercado, transporte, saúde, educação' },
   Servicos: { nome: 'Serviços', cor: '#06b6d4', icone: 'grid-outline', descricao: 'Delivery, transporte por app, streaming, compras online' },
-  Transacoes: { nome: 'Transações', cor: '#8b5cf6', icone: 'swap-horizontal-outline', descricao: 'Pix e TED, para pessoas e empresas' },
-  Outros: { nome: 'Outros', cor: '#f59e0b', icone: 'bag-handle-outline', descricao: 'Restaurantes, lazer, roupas e o que ainda não tem grupo' },
-  Dividas: { nome: 'Dívidas', cor: '#e05252', icone: 'card-outline', descricao: 'Parcelas, juros e tarifas' },
+  Transacoes: { nome: 'Transações', cor: '#8b5cf6', icone: 'swap-horizontal-outline', descricao: 'Pix, TED e compras no débito (fora os serviços online)' },
+  Outros: { nome: 'Outros', cor: '#f59e0b', icone: 'bag-handle-outline', descricao: 'Restaurantes, lazer, roupas (fora do débito) e o que ainda não tem grupo' },
+  Dividas: { nome: 'Dívidas', cor: '#e05252', icone: 'card-outline', descricao: 'Fatura do cartão, parcelas, juros e tarifas' },
   Investido: { nome: 'Investido', cor: '#1d9e63', icone: 'trending-up', descricao: 'Caixinha e investimentos' },
   FicouNaConta: { nome: 'Ficou na conta', cor: '#7a779a', icone: 'wallet-outline', descricao: 'O que sobrou' },
 } as const;

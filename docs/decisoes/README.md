@@ -17,3 +17,4 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido e as consequ�
 | [0011](0011-destinos-do-dinheiro.md) | App organizado por destinos do dinheiro (planilha automática) e patrimônio | Aceita |
 | [0012](0012-transacoes-pix-ted-e-emprestimo.md) | Transações (PIX e TED) como destino, extrato por categoria e empréstimo como entrada | Aceita |
 | [0013](0013-servicos-online.md) | Serviços online como destino próprio; Escolhas vira Outros | Aceita |
+| [0014](0014-debito-em-transacoes-e-cartao-na-fatura.md) | Débito em Transações, cartão só na fatura (regime de caixa) e categorias do usuário | Aceita |

@@ -28,10 +28,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Catálogo de categorias: receitas e os grupos de despesas */
+        /** Catálogo de categorias: receitas, os grupos de despesas e as categorias criadas pelo usuário */
         get: operations["ListarCategorias"];
         put?: never;
-        post?: never;
+        /** Cria uma categoria do usuário, com nome, ícone e cor */
+        post: operations["CriarCategoria"];
         delete?: never;
         options?: never;
         head?: never;
@@ -533,6 +534,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/categorias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Muda o nome, o ícone ou a cor de uma categoria do usuário */
+        put: operations["EditarCategoria"];
+        post?: never;
+        /** Apaga uma categoria do usuário; as transações dela voltam para a classificação automática */
+        delete: operations["ApagarCategoria"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/diagnostico/opcoes": {
         parameters: {
             query?: never;
@@ -815,6 +834,23 @@ export interface paths {
         };
         /** A fatura aberta de cada cartão: fixos (assinaturas), compras e as parcelas de cada compra */
         get: operations["ObterFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cartao/fatura/paga/{transacaoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A fatura que um pagamento quitou, com os itens separados e agrupados por categoria */
+        get: operations["ObterFaturaPaga"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1130,6 +1166,11 @@ export interface components {
             receitas: components["schemas"]["CategoriaResposta"][];
             grupos: components["schemas"]["GrupoResposta"][];
             transferencias: components["schemas"]["CategoriaResposta"][];
+            gruposQueAceitamNova: string[];
+        };
+        CategoriaApagadaResposta: {
+            /** Format: int32 */
+            reclassificadas: number | string;
         };
         CategoriaResposta: {
             id: string;
@@ -1137,6 +1178,8 @@ export interface components {
             cor: string;
             icone: string;
             extra: boolean;
+            /** @default false */
+            propria: boolean;
         };
         ClasseInvestimento: {
             id: string;
@@ -1171,6 +1214,12 @@ export interface components {
             fixos: components["schemas"]["ItemFixo"][];
             foraDoPadrao: components["schemas"]["ItemForaDoPadrao"][];
             destinos: components["schemas"]["TotalPorDestino"][];
+        };
+        ComprasDaCategoria: {
+            categoriaId: null | string;
+            /** Format: double */
+            total: number | string;
+            itens: components["schemas"]["LancamentoDaFatura"][];
         };
         ConexaoResposta: {
             /** Format: uuid */
@@ -1347,6 +1396,11 @@ export interface components {
         };
         /** @enum {unknown} */
         Edicao: "Pessoal" | "Comercial";
+        EditarCategoriaRequisicao: {
+            nome: string;
+            icone: string;
+            cor: string;
+        };
         /** @enum {unknown} */
         EscolhaNatureza: "Automatico" | "Fixo" | "Variavel" | "SoDestaVez";
         EscolherEconomiaRequisicao: {
@@ -1412,10 +1466,20 @@ export interface components {
             compras: components["schemas"]["LancamentoDaFatura"][];
             /** Format: double */
             outros: number | string;
+            /** Format: date */
+            pagaEm?: null | string;
+            /** @default false */
+            fechada: boolean;
+            /**
+             * Format: double
+             * @default 0
+             */
+            naProximaFatura: number | string;
             /** Format: double */
             totalFixos?: number | string;
             /** Format: double */
             totalCompras?: number | string;
+            comprasPorCategoria?: null | components["schemas"]["ComprasDaCategoria"][];
         };
         FixoDoMes: {
             nome: string;
@@ -1565,6 +1629,12 @@ export interface components {
             /** Format: date-time */
             criadaEm: string;
             lida: boolean;
+        };
+        NovaCategoriaRequisicao: {
+            nome: string;
+            grupoId: string;
+            icone: string;
+            cor: string;
         };
         Opcao: {
             id: string;
@@ -1905,6 +1975,7 @@ export interface components {
             contraparte: null | string;
             chaveContraparte: null | string;
             servico: null | string;
+            noCartao: boolean;
         };
         TwoFactorRequest: {
             enable?: null | boolean;
@@ -1979,6 +2050,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogoResposta"];
+                };
+            };
+        };
+    };
+    CriarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaCategoriaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
         };
@@ -2128,6 +2232,77 @@ export interface operations {
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
+            };
+        };
+    };
+    EditarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditarCategoriaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ApagarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoriaApagadaResposta"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -2637,6 +2812,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FaturaDetalhada"][];
                 };
+            };
+        };
+    };
+    ObterFaturaPaga: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                transacaoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FaturaDetalhada"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

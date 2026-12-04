@@ -55,8 +55,13 @@ const DAS_CATEGORIAS: Record<string, NomeIcone> = {
   'bi-three-dots': 'ellipsis-horizontal',
 };
 
-export function iconeDaCategoria(bi: string | null | undefined): NomeIcone {
-  return (bi && DAS_CATEGORIAS[bi]) || 'help-circle-outline';
+/** O ícone de uma categoria: "bi-..." (as do catálogo) ou "io:<nome>" (as criadas no app, já no Ionicons). */
+export function iconeDaCategoria(icone: string | null | undefined): NomeIcone {
+  if (icone?.startsWith('io:')) {
+    const nome = icone.slice(3);
+    if (nome in Ionicons.glyphMap) return nome as NomeIcone;
+  }
+  return (icone && DAS_CATEGORIAS[icone]) || 'help-circle-outline';
 }
 
 /** "#e05252" → "rgba(224, 82, 82, 0.16)": o fundo suave do quadrado do ícone na cor da categoria. */

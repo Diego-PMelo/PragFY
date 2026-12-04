@@ -42,8 +42,8 @@ public class ServicosTests
     }
 
     [Theory]
-    [InlineData("Compra no débito - CASTELO DA PIZZA", "Eating out", CatalogoCategorias.Restaurantes)]   // pizzaria da cidade fica em Outros
-    [InlineData("Compra no débito - VIELA BAR", "Shopping", CatalogoCategorias.Restaurantes)]
+    [InlineData("Compra no débito - PIZZARIA DO BAIRRO", "Eating out", CatalogoCategorias.Restaurantes)]   // pizzaria da cidade fica em Outros
+    [InlineData("Compra no débito - BAR DA ESQUINA", "Shopping", CatalogoCategorias.Restaurantes)]
     [InlineData("RPGTOKENIA", "Digital services", CatalogoCategorias.AppsEJogos)]                     // serviço digital sem nome conhecido
     [InlineData("Compra no débito - LOJA 99 CENTAVOS", "Shopping", "outros")]                           // "99" sozinho não é a 99
     [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", "Services", CatalogoCategorias.PixSaida)]
