@@ -137,7 +137,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - categorizar;
   - avisar quando a autorização de uma conexão está para vencer;
   - gerar a análise mensal no dia 1.
-- **.NET Aspire:** no desenvolvimento, `dotnet run --project src/PragFy.AppHost` sobe o PostgreSQL (em Docker) e a API. Também abre um painel com logs, traces e o estado de cada serviço.
+- **.NET Aspire:** no desenvolvimento, `dotnet run --project src/PragFy.AppHost` sobe o PostgreSQL (em Docker) e a API. Também abre um painel com logs, traces e o estado de cada serviço. O banco roda num container só, com nome fixo (`pragfy-dev-postgres`), e é apagado quando o AppHost para (Ctrl+C); os dados ficam no volume `pragfy-postgres-data`. Assim não sobram containers `postgres-xxxx` de execuções anteriores.
 
 ## Banco: PostgreSQL
 
