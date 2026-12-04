@@ -52,7 +52,9 @@ export default function Evolucao() {
   const meses = periodo === 'tudo' ? todos : todos.slice(-Number(periodo));
   const sel = selecionado !== null && selecionado < meses.length ? selecionado : meses.length - 1;
   const mesSelecionado = meses[sel];
-  const antesDoSelecionado = todos[todos.indexOf(mesSelecionado) - 1];
+  // Embaixo do gráfico fica sempre o mês mais recente; tocar em outro mês só muda com quem ele é comparado
+  const maisRecente = todos[todos.length - 1];
+  const comparado = mesSelecionado === maisRecente ? undefined : mesSelecionado;
 
   // Na comparação o tempo anda da esquerda para a direita: à esquerda o mês de antes (b), à direita o de depois (a)
   const listaDeMeses = todos.map((m) => m.mes);
@@ -81,16 +83,16 @@ export default function Evolucao() {
       <Cartao>
         <GraficoDeLinhas meses={meses} series={series} selecionado={sel} onSelecionar={setSelecionado} />
         <View style={{ gap: 2, paddingTop: 10, borderTopWidth: 1, borderTopColor: c.borda }}>
-          <Text style={[fonte('700'), { color: c.texto, fontSize: 15, marginBottom: 2 }]}>{nomeDoMes(mesSelecionado.mes)}</Text>
+          <Text style={[fonte('700'), { color: c.texto, fontSize: 15, marginBottom: 2 }]}>{nomeDoMes(maisRecente.mes)}</Text>
           {SERIES.filter((s) => series.includes(s.id)).map((s) => {
-            const v = valorDa(mesSelecionado, s.id);
-            const diferenca = v - valorDa(antesDoSelecionado, s.id);
+            const v = valorDa(maisRecente, s.id);
+            const diferenca = comparado ? v - valorDa(comparado, s.id) : 0;
             return (
               <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: s.cor }} />
                 <Text style={[fonte('500'), { flex: 1, color: c.texto, fontSize: 14 }]}>{s.id === 'investido' && v < 0 ? 'Resgatou' : s.nome}</Text>
                 <Text style={[fonte('700'), { color: c.texto, fontSize: 14 }]}>{formatarReais(Math.abs(v))}</Text>
-                {antesDoSelecionado ? (
+                {comparado ? (
                   <Text style={[fonte('600'), { color: corDaVariacao(c, diferenca, s.subirEBom), fontSize: 12.5, minWidth: 92, textAlign: 'right' }]}>
                     {variacao(diferenca)}
                   </Text>
@@ -99,7 +101,9 @@ export default function Evolucao() {
             );
           })}
           <Text style={[fonte(), { color: c.apagado, fontSize: 12 }]}>
-            {antesDoSelecionado ? `Diferença para ${nomeDoMes(antesDoSelecionado.mes).toLowerCase()}. ` : ''}Toque no gráfico para ver outro mês.
+            {comparado
+              ? `Diferença para ${nomeDoMes(comparado.mes).toLowerCase()}. Toque em ${nomeDoMes(maisRecente.mes).toLowerCase()} para tirar a comparação.`
+              : 'Toque em outro mês do gráfico para comparar.'}
           </Text>
         </View>
       </Cartao>
