@@ -183,7 +183,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - `Pluggy:ClientId` e `Pluggy:ClientSecret` ficam no `dotnet user-secrets` no desenvolvimento e no Key Vault em produção, nunca no Git;
   - o Client Secret vale 180 dias, então o app avisa antes de vencer.
 - **Autenticação:** `POST /auth` troca as credenciais por uma API key que vale 2 horas. O cliente renova essa chave sozinho.
-- **Conexões:** a API da Pluggy **não lista** os items de uma conta Meu Pluggy. Por isso, cada `itemId` é cadastrado no PragFy, na tabela `conexoes`, por um endpoint de administração. A partir daí, a API consulta o status, o banco e a validade da autorização com `GET /items/{id}`.
+- **Conexões:** a API da Pluggy **não lista** os items de uma conta Meu Pluggy. Por isso, cada `itemId` é cadastrado no PragFy, na tabela `conexoes`, por um endpoint de administração. A partir daí, a API consulta o status, o banco e a validade da autorização com `GET /items/{id}`. **Cada `itemId` pertence a uma conta só, no sistema inteiro** (índice único em `conexoes.item_id`). Quem tenta cadastrar o `itemId` de outra conta recebe 409, e o banco continua só com a conta dona.
 - **Sincronização:** um job diário lê `/accounts`, `/transactions`, `/bills` (faturas do cartão), `/loans` (empréstimos) e `/investments` (caixinhas e investimentos) de cada item.
   - Investimentos ativos viram registros em `investimentos`, com o valor líquido de hoje. Os resgatados por inteiro somem. Se o banco não liberar `/investments`, a sincronização segue sem eles.
   - Empréstimos e o saldo rotativo do cartão viram registros em `dividas`, com saldo e juros.

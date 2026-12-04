@@ -1180,9 +1180,12 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                     b.HasKey("Id")
                         .HasName("pk_conexoes");
 
-                    b.HasIndex("UsuarioId", "ItemId")
+                    b.HasIndex("ItemId")
                         .IsUnique()
-                        .HasDatabaseName("ix_conexoes_usuario_id_item_id");
+                        .HasDatabaseName("ix_conexoes_item_id");
+
+                    b.HasIndex("UsuarioId")
+                        .HasDatabaseName("ix_conexoes_usuario_id");
 
                     b.ToTable("conexoes", (string)null);
                 });

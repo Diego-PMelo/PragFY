@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PragFy.Api.OpenFinance;
@@ -416,6 +417,22 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/conexoes", new { itemId = "nao-e-um-id" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/conexoes", new { itemId = Guid.NewGuid() })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/conexoes", new { itemId })).StatusCode);
+    }
+
+    [Fact]
+    public async Task O_itemId_de_outra_conta_e_recusado_e_nao_abre_os_dados_dela()
+    {
+        var (a, _, itemDeA) = await MariaConectadaAsync("item-a@pragfy.test");
+        var b = await ApiCliente.CriarUsuarioLogadoAsync(factory, "item-b@pragfy.test");
+
+        var r = await b.PostAsJsonAsync("/api/conexoes", new { itemId = itemDeA });
+
+        Assert.Equal(HttpStatusCode.Conflict, r.StatusCode);
+        Assert.Contains("outra conta", (await r.Content.ReadFromJsonAsync<ProblemDetails>(JsonTeste.Opcoes))!.Detail);
+        Assert.Empty((await b.GetFromJsonAsync<List<ConexaoResposta>>("/api/conexoes", JsonTeste.Opcoes))!);
+        Assert.Empty((await ExtratoAsync(b)).Transacoes);
+        // A conta dona continua com o banco
+        Assert.Single((await a.GetFromJsonAsync<List<ConexaoResposta>>("/api/conexoes", JsonTeste.Opcoes))!);
     }
 
     [Fact]
