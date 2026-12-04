@@ -12,7 +12,7 @@ import { Icone } from '@/componentes/icone';
 import { Cartao } from '@/componentes/ui';
 import { useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
-import { nomeDoMes } from '@/util/datas';
+import { mesAtual, nomeDoMes } from '@/util/datas';
 import { formatarReais } from '@/util/dinheiro';
 
 export type Serie = 'receitas' | 'despesas' | 'investido' | 'dividas';
@@ -297,7 +297,7 @@ export function GraficoDeLinhas({
                         fonte(i === selecionado ? '700' : '400'),
                         { position: 'absolute', left: x(i) - 22, width: 44, textAlign: 'center', fontSize: 11, color: i === selecionado ? c.texto : c.apagado },
                       ]}>
-                      {rotuloDoMes(m.mes, i === 0 || m.mes.endsWith('-01'))}
+                      {rotuloDoMes(m.mes)}
                     </Text>
                   ))}
                 </View>
@@ -311,8 +311,8 @@ export function GraficoDeLinhas({
   );
 }
 
-/** "nov" ou, no primeiro mês e em janeiro (quando o ano vira), "jan/26". */
-export function rotuloDoMes(mes: string, comAno = false): string {
+/** "nov" nos meses deste ano; "dez/25" nos de outro ano. */
+export function rotuloDoMes(mes: string): string {
   const [nome, ano] = nomeDoMes(mes).split(' de ');
-  return `${nome.slice(0, 3).toLowerCase()}${comAno ? `/${ano.slice(2)}` : ''}`;
+  return `${nome.slice(0, 3).toLowerCase()}${ano !== mesAtual().slice(0, 4) ? `/${ano.slice(2)}` : ''}`;
 }
