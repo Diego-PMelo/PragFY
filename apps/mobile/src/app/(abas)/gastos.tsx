@@ -202,18 +202,23 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
   const totais = [entrou > 0 ? `+ ${formatarReais(entrou)}` : null, saiu > 0 ? `− ${formatarReais(saiu)}` : null].filter(Boolean).join('  ');
 
   // Pix e TED: junta por quem está do outro lado e pelo sentido (o que mandou e o que recebeu, separados).
-  // Serviços: junta pelo serviço; sem serviço reconhecido (escolhido à mão), pela descrição.
-  const agrupa = secao.tipo === 'meio' || secao.tipo === 'servico';
+  // Nas outras seções (Serviços, Contas da vida, débito, cartão...): pelo serviço ou pelo nome na tela ("BISTEK" duas vezes
+  // vira uma linha com a soma). O que falta classificar fica uma por uma, porque cada uma abre a classificação.
+  const agrupa = secao.tipo !== 'pendente';
   const grupos = new Map<string, Transacao[]>();
   if (agrupa)
     for (const t of secao.lista) {
-      const chave = secao.tipo === 'meio' ? `${t.chaveContraparte ?? ''}|${t.direcao}` : `${t.servico ?? t.chaveDescricao}|${t.direcao}`;
+      const chave = secao.tipo === 'meio' ? `${t.chaveContraparte ?? ''}|${t.direcao}` : `${t.servico ?? chaveDoNome(t.descricao)}|${t.direcao}`;
       grupos.set(chave, [...(grupos.get(chave) ?? []), t]);
     }
+  // Entre contas, caixinha e compra no cartão: sem sinal e em cinza, como na linha sozinha
+  const neutra = secao.tipo === 'transferencia' || secao.tipo === 'cartao';
   const somar = (l: Transacao[]) => l.reduce((v, t) => v + Number(t.valor), 0);
   const quantos = (n: number) => {
     if (secao.tipo === 'meio') return `${n} ${secao.chave === 'pix' ? 'Pix' : 'TED'}`;
-    const [um, varios] = UNIDADE_DO_SERVICO[primeira.categoriaId ?? ''] ?? ['compra', 'compras'];
+    const [um, varios] =
+      UNIDADE_DO_SERVICO[primeira.categoriaId ?? ''] ??
+      (secao.tipo === 'entrada' ? ['entrada', 'entradas'] : secao.tipo === 'saida' || secao.tipo === 'transferencia' ? ['lançamento', 'lançamentos'] : ['compra', 'compras']);
     return `${n} ${n === 1 ? um : varios}`;
   };
 
@@ -247,14 +252,18 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
                   quantidade={quantos(lista.length)}
                   porPessoa
                 />
+              ) : lista.length === 1 ? (
+                // Uma só: a linha de sempre (com o detalhe dela e o toque que abre a fatura paga, por exemplo)
+                <ItemTransacao key={chave} t={lista[0]} />
               ) : (
                 <GrupoDaSecao
                   key={chave}
                   lista={lista}
                   nome={lista[0].servico ?? lista[0].descricao}
                   quantidade={quantos(lista.length)}
-                  icone={iconeDaCategoria(cat?.icone)}
-                  cor={cat?.cor ?? DESTINOS.Servicos.cor}
+                  icone={iconeDaCategoria((lista[0].categoriaId ? indice.get(lista[0].categoriaId) : cat)?.icone)}
+                  cor={(lista[0].categoriaId ? indice.get(lista[0].categoriaId) : cat)?.cor ?? DESTINOS.Servicos.cor}
+                  neutra={neutra}
                 />
               ),
             )
@@ -274,6 +283,7 @@ function GrupoDaSecao({
   porPessoa = false,
   icone,
   cor: corDoServico,
+  neutra = false,
 }: {
   lista: Transacao[];
   nome: string;
@@ -282,12 +292,16 @@ function GrupoDaSecao({
   porPessoa?: boolean;
   icone?: NomeIcone;
   cor?: string;
+  /** Não conta no mês (entre contas, caixinha, compra no cartão): valor em cinza e sem sinal. */
+  neutra?: boolean;
 }) {
   const c = useCores();
   const [aberto, setAberto] = useState(false);
   const entrada = lista[0].direcao === 'Entrada';
   const soma = lista.reduce((v, t) => v + Number(t.valor), 0);
-  const cor = entrada ? c.verde : (corDoServico ?? DESTINOS.Transacoes.cor);
+  const cor = entrada && !neutra ? c.verde : (corDoServico ?? DESTINOS.Transacoes.cor);
+  const corDoValor = neutra ? c.apagado : entrada ? c.verde : c.texto;
+  const sinal = neutra ? '' : entrada ? '+ ' : '− ';
   const sentido = porPessoa ? (entrada ? 'Recebeu' : 'Mandou') : null;
   return (
     <View style={{ backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: RAIO }}>
@@ -308,8 +322,8 @@ function GrupoDaSecao({
             {sentido ? `${sentido} · ${quantidade}` : quantidade}
           </Text>
         </View>
-        <Text style={[fonte('700'), { color: entrada ? c.verde : c.texto, fontSize: 15 }]}>
-          {entrada ? '+ ' : '− '}
+        <Text style={[fonte('700'), { color: corDoValor, fontSize: 15 }]}>
+          {sinal}
           {formatarReais(soma)}
         </Text>
         <Icone nome={aberto ? 'chevron-up' : 'chevron-down'} cor={c.apagado} tamanho={14} />
@@ -320,15 +334,15 @@ function GrupoDaSecao({
             <Pressable
               key={t.id}
               accessibilityRole="button"
-              accessibilityHint="Trocar a categoria"
-              onPress={() => router.push({ pathname: '/transacao/[id]', params: { id: t.id } })}
+              accessibilityHint={t.categoriaId === 'fatura-cartao' && t.destino === 'Dividas' ? 'Ver os itens da fatura' : 'Trocar a categoria'}
+              onPress={() => router.push(aoTocar(t))}
               style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 14 }, pressed ? { opacity: 0.7 } : null]}>
               <Text style={[fonte('500'), { width: 48, color: c.texto2, fontSize: 13.5 }]}>{diaMes(t.data)}</Text>
               <Text style={[fonte(), { flex: 1, color: c.apagado, fontSize: 13 }]} numberOfLines={1}>
                 {t.conta}
               </Text>
-              <Text style={[fonte('600'), { color: entrada ? c.verde : c.texto, fontSize: 14 }]}>
-                {entrada ? '+ ' : '− '}
+              <Text style={[fonte('600'), { color: corDoValor, fontSize: 14 }]}>
+                {sinal}
                 {formatarReais(t.valor)}
               </Text>
               <Icone nome="chevron-forward" cor={c.apagado} tamanho={14} />
@@ -338,6 +352,23 @@ function GrupoDaSecao({
       ) : null}
     </View>
   );
+}
+
+/** Sem categoria vai para "A classificar" (agrupado); com categoria, abre a troca; o pagamento da fatura abre a fatura que ele quitou. */
+function aoTocar(t: Transacao) {
+  if (t.categoriaId === 'fatura-cartao' && t.destino === 'Dividas') return { pathname: '/fatura-paga/[id]' as const, params: { id: t.id } };
+  if (t.categoriaId) return { pathname: '/transacao/[id]' as const, params: { id: t.id } };
+  return '/classificar' as const;
+}
+
+/** O nome na tela sem caixa, acentos e números: "Bistek Supermercados 12" e "BISTEK SUPERMERCADOS" juntam. */
+function chaveDoNome(nome: string) {
+  return nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .trim();
 }
 
 function ItemTransacao({ t }: { t: Transacao }) {
@@ -362,16 +393,7 @@ function ItemTransacao({ t }: { t: Transacao }) {
     <Pressable
       accessibilityRole="button"
       accessibilityHint={pagamentoDaFatura ? 'Ver os itens da fatura' : cat ? 'Trocar a categoria' : 'Classificar'}
-      // Sem categoria vai para "A classificar" (agrupado); com categoria, abre a troca; o pagamento da fatura abre a fatura que ele quitou
-      onPress={() =>
-        router.push(
-          pagamentoDaFatura
-            ? { pathname: '/fatura-paga/[id]', params: { id: t.id } }
-            : cat
-              ? { pathname: '/transacao/[id]', params: { id: t.id } }
-              : '/classificar',
-        )
-      }
+      onPress={() => router.push(aoTocar(t))}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, backgroundColor: c.cartao, borderColor: c.borda, borderWidth: 1, borderRadius: RAIO }}>
       <View style={{ width: 42, height: 42, borderRadius: 12, backgroundColor: corSuave(corIcone), alignItems: 'center', justifyContent: 'center' }}>
         <Icone nome={cat ? iconeDaCategoria(cat.icone) : 'help-circle-outline'} cor={corIcone} tamanho={20} />
