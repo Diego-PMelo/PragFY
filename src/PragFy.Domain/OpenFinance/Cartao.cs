@@ -55,10 +55,12 @@ public sealed record ComprasDaCategoria(string? CategoriaId, decimal Total, IRea
 /// <param name="FaturaAtual">Na aberta, como o banco informa (o limite usado sem as parcelas futuras); na paga, o valor pago.</param>
 /// <param name="Outros">O que a fatura do banco tem além dos lançamentos do ciclo (fatura anterior em aberto, lançamento que o banco ainda não mandou).</param>
 /// <param name="PagaEm">Quando a fatura foi paga; nulo na aberta.</param>
+/// <param name="Fechada">A fatura já fechou e ainda não foi paga (entre o fechamento e o vencimento).</param>
+/// <param name="NaProximaFatura">Com a fatura fechada: o que já caiu na próxima, que o banco soma no limite usado.</param>
 public sealed record FaturaDetalhada(
     Guid ContaId, string Cartao, DateOnly Inicio, DateOnly Fechamento, DateOnly? Vencimento, bool CicloEstimado,
     decimal FaturaAtual, decimal ParcelasFuturas, IReadOnlyList<LancamentoDaFatura> Fixos, IReadOnlyList<LancamentoDaFatura> Compras, decimal Outros,
-    DateOnly? PagaEm = null)
+    DateOnly? PagaEm = null, bool Fechada = false, decimal NaProximaFatura = 0)
 {
     public decimal TotalFixos => Fixos.Sum(Assinado);
     public decimal TotalCompras => Compras.Sum(Assinado);
@@ -104,8 +106,9 @@ public static class CicloDaFatura
 }
 
 /// <summary>
-/// Monta a fatura aberta pelos lançamentos do cartão: o que é fixo todo mês (assinaturas) e o que é compra,
-/// com as parcelas de cada compra parcelada.
+/// Monta a fatura atual pelos lançamentos do cartão: o que é fixo todo mês (assinaturas) e o que é compra,
+/// com as parcelas de cada compra parcelada. Entre o fechamento e o vencimento, enquanto não é paga, a atual é a que fechou
+/// (é o valor que o banco cobra); depois do pagamento, a aberta.
 /// </summary>
 public static class CalculoFatura
 {
@@ -119,8 +122,23 @@ public static class CalculoFatura
         var inicio = ciclo is null ? hoje.AddDays(-30) : fechamento.AddMonths(-1);
 
         var validos = Validos(lancamentos);
-        var futuras = Math.Max(0, validos.Where(t => t.Data > hoje).Sum(t => t.Direcao == Direcao.Saida ? t.Valor : -t.Valor));
+        var futuras = Math.Max(0, validos.Where(t => t.Data > hoje).Sum(Assinado));
         var faturaAtual = Math.Max(0, cartao.Saldo - futuras);
+
+        // A que fechou por último e ainda não venceu nem foi paga: o banco ainda cobra ela no limite usado
+        if (ciclo is { } c)
+        {
+            var fechouEm = c.Fechamento.AddMonths(-1);
+            var venceEm = c.Vencimento?.AddMonths(-1) ?? fechouEm.AddDays(CicloDaFatura.DiasAteVencer);
+            var paga = lancamentos.Any(t => t.Direcao == Direcao.Entrada && t.CategoriaId == CatalogoCategorias.FaturaCartao && t.Data >= fechouEm);
+            if (!paga && hoje <= venceEm)
+            {
+                var naProxima = validos.Where(t => t.Data >= fechouEm && t.Data <= hoje).Sum(Assinado);
+                return MontarCiclo(cartao, validos, natureza, fechouEm.AddMonths(-1), fechouEm, hoje, Math.Max(0, faturaAtual - naProxima), futuras,
+                    venceEm, cartao.FechamentoEstimado, pagaEm: null) with { Fechada = true, NaProximaFatura = naProxima };
+            }
+        }
+
         // Sem ciclo, os últimos 30 dias, com hoje
         return MontarCiclo(cartao, validos, natureza, inicio, ciclo is null ? hoje.AddDays(1) : fechamento, hoje, faturaAtual, futuras,
             ciclo?.Vencimento, cartao.FechamentoEstimado || ciclo is null, pagaEm: null) with { Fechamento = fechamento };
@@ -150,6 +168,8 @@ public static class CalculoFatura
         return MontarCiclo(cartao, Validos(lancamentos), natureza, inicio, fechamento, fechamento.AddDays(-1), pagamento.Valor, 0,
             vencimento, cartao.FechamentoEstimado || cartao.FechamentoFatura is null, pagaEm: pago);
     }
+
+    private static decimal Assinado(Transacao t) => t.Direcao == Direcao.Saida ? t.Valor : -t.Valor;
 
     /// <summary>Os lançamentos que contam: nem o pagamento da fatura, nem o que só mudou de lugar.</summary>
     private static List<Transacao> Validos(IReadOnlyList<Transacao> lancamentos) => lancamentos

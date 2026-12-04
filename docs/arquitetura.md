@@ -238,9 +238,9 @@ Tudo em `PragFy.Domain/Plano`, com testes; a IA (Marco 5) só explica esses núm
 O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0011-destinos-do-dinheiro.md)): quanto tem na conta, quanto entrou, quanto saiu (e com o quê), quanto foi investido, quanto deve e o que fazer agora.
 
 - **Destinos** (`Categorias/Destinos.cs`):
-  - **Contas da vida:** o grupo Essencial.
+  - **Contas da vida:** o grupo Essencial, fora o que foi pago no débito.
   - **Serviços:** serviços online conhecidos, em Delivery (iFood, 99 Food, Uber Eats...), Transporte por app (Uber, 99, inDrive), Streaming, Apps e jogos e Compras online ([ADR 0013](decisoes/0013-servicos-online.md)).
-  - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas, em "Transações (PIX)" e "Transações (TED)" ([ADR 0012](decisoes/0012-transacoes-pix-ted-e-emprestimo.md)). Também a compra no débito das categorias de Outros, como "Débito · categoria" ([ADR 0014](decisoes/0014-debito-em-transacoes-e-cartao-na-fatura.md)).
+  - **Transações:** todo Pix e toda TED que sai, para pessoas e empresas, em "Transações (PIX)" e "Transações (TED)" ([ADR 0012](decisoes/0012-transacoes-pix-ted-e-emprestimo.md)). Também a compra no débito das categorias de Contas da vida e de Outros, como "Débito · categoria" ([ADR 0014](decisoes/0014-debito-em-transacoes-e-cartao-na-fatura.md)).
   - **Outros:** o antigo Escolhas, com Dá para ajustar e Risco (restaurantes e lanches, lazer, roupas, outros gastos, apostas), quando não foi pago no débito. O que ainda está a classificar também entra aqui. Vai ser dividido em destinos mais claros aos poucos.
   - **Dívidas:** o pagamento da fatura do cartão, parcelas, juros e tarifas.
   - **Investido:** caixinha e investimentos, menos o que voltou. Não é gasto: fica fora do "Saiu".
@@ -270,6 +270,7 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
   - **Fixos e compras:** fixo é o que o mês típico marca como fixo ou é Streaming, e nunca uma parcela (a parcela se repete todo mês, mas é compra). O resto é compra, do maior para o menor. O estorno desconta. O pagamento da fatura fica de fora.
   - **Parcelas de uma compra:** lidas do "n/N" no fim da descrição (`Parcelamento`) e juntadas pela descrição sem a parcela, pelo total e pelo valor. Cada uma é paga, desta fatura ou próxima. As que o banco não mandou ganham a data estimada, mês a mês.
   - **Outros lançamentos:** a diferença entre a fatura atual do banco e a soma do ciclo (fatura anterior em aberto, juros, lançamento que ainda não chegou), para a conta fechar.
+  - **Fatura fechada e ainda não paga** (`Fechada`): entre o fechamento e o vencimento, sem o "Pagamento recebido" no cartão, a fatura atual é a que fechou, porque é o valor que o banco cobra. O que já caiu no ciclo seguinte aparece à parte (`NaProximaFatura`).
   - **Compras por categoria** (`ComprasPorCategoria`): as compras vêm agrupadas pela categoria, com o nome do serviço. Na parcelada, "Trocar categoria" abre a transação.
   - **Fatura paga** (`CalculoFatura.MontarPaga`, `GET /api/cartao/fatura/paga/{transacaoId}`): tocar no pagamento da fatura (no extrato) abre o ciclo que fechou antes dele, com o valor pago como total. Sem data de fechamento, usa 7 dias antes do pagamento. Com mais de um cartão, fica o que fecha melhor com o valor pago.
 - **Telas:**
@@ -326,7 +327,7 @@ Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa 
 
 **O cartão conta pela fatura.** A compra no cartão de crédito tem categoria (para a fatura e as sugestões de economia), mas não entra no Saiu: o que entra é o pagamento da fatura, em Dívidas, no dia em que sai da conta. Assim nada conta duas vezes ([ADR 0014](decisoes/0014-debito-em-transacoes-e-cartao-na-fatura.md)).
 
-**O meio decide o destino do débito.** "Compra no débito" (pela descrição, porque o Nubank manda `paymentMethod` "OTHER") ganha o meio `DEBITO`. A categoria vem do nome do estabelecimento, como sempre; se ela é de Outros, o destino vira Transações. Na troca de categoria, essa seção aparece como "Transações · Débito".
+**O meio decide o destino do débito.** "Compra no débito" (pela descrição, porque o Nubank manda `paymentMethod` "OTHER") ganha o meio `DEBITO`. A categoria vem do nome do estabelecimento, como sempre; se ela é de Contas da vida ou de Outros, o destino vira Transações (Serviços fica em Serviços). Na troca de categoria, essas seções aparecem como "Transações · Débito · contas da vida" e "Transações · Débito · outros".
 
 **Categorias do usuário.** O "+" no fim de cada seção da troca de categoria cria uma categoria com nome, ícone e cor (`CategoriaDoUsuario`, `POST/PUT/DELETE /api/categorias`), só para aquele usuário. O id carrega o grupo (`u.ajustavel.k3f9q2`), então o domínio sabe o tipo e o destino sem consultar o banco. Ao apagar, as regras dela somem e as transações voltam para a classificação automática. Por isso as categorias não têm FK para `categorias`: a API valida que o id existe no catálogo ou é do usuário.
 

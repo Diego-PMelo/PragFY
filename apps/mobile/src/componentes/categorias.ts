@@ -10,6 +10,9 @@ const GRUPO_DA_SECAO: Partial<Record<IdDestino, string>> = {
   Dividas: 'divida',
 };
 
+/** No débito, estas seções vão para Transações (o dinheiro saiu da conta na hora); o texto diferencia as duas. */
+const DO_DEBITO: Partial<Record<IdDestino, string>> = { ContasDaVida: ' · contas da vida', Outros: ' · outros' };
+
 export type SecaoDeCategorias = {
   titulo: string;
   categorias: CategoriaInfo[];
@@ -20,7 +23,7 @@ export type SecaoDeCategorias = {
 /**
  * Categorias que combinam com o sentido, em seções: entrada é receita ou transferência;
  * saída é despesa, pelos destinos do dinheiro (contas da vida, serviços, transações, outros, dívidas), ou transferência.
- * Na compra no débito, Outros aparece como "Transações · Débito": as mesmas categorias, mas o dinheiro saiu da conta na hora.
+ * Na compra no débito, Contas da vida e Outros aparecem como "Transações · Débito": as mesmas categorias, mas o dinheiro saiu da conta na hora.
  * A API recusa o que não combina.
  */
 export function secoesDaCategoria(catalogo: Catalogo, entrada: boolean, debito = false): SecaoDeCategorias[] {
@@ -36,7 +39,7 @@ export function secoesDaCategoria(catalogo: Catalogo, entrada: boolean, debito =
         // Na mesma ordem do card do mês
         .sort(([a], [b]) => Object.keys(DESTINOS).indexOf(a) - Object.keys(DESTINOS).indexOf(b))
         .map(([id, categorias]) => ({
-          titulo: debito && id === 'Outros' ? `${DESTINOS.Transacoes.nome} · Débito` : DESTINOS[id].nome,
+          titulo: debito && DO_DEBITO[id] ? `${DESTINOS.Transacoes.nome} · Débito${DO_DEBITO[id]}` : DESTINOS[id].nome,
           categorias,
           grupoId: aceita(GRUPO_DA_SECAO[id]),
         }));

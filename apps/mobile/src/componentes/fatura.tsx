@@ -22,20 +22,29 @@ export function FaturaDoCartao({ f, varios = false }: { f: Fatura; varios?: bool
   const futuras = Number(f.parcelasFuturas);
   const outros = Number(f.outros);
   const paga = !!f.pagaEm;
-  const datas = paga
+  const fechada = !paga && !!f.fechada;
+  const naProxima = Number(f.naProximaFatura ?? 0);
+  const datas = paga || fechada
     ? `Compras de ${diaMes(f.inicio)} a ${diaMes(somarDia(f.fechamento, -1))}`
     : [`fecha em ${diaMes(f.fechamento)}`, f.vencimento ? `vence em ${diaMes(f.vencimento)}` : null].filter(Boolean).join(' · ');
-  const rotulo = paga ? `Paga em ${diaMes(f.pagaEm!)}` : 'Fatura atual';
+  const rotulo = paga
+    ? `Paga em ${diaMes(f.pagaEm!)}`
+    : fechada
+      ? `Fechou em ${diaMes(f.fechamento)}${f.vencimento ? ` · vence em ${diaMes(f.vencimento)}` : ''}`
+      : 'Fatura atual';
   return (
     <>
       <Cartao>
         <Text style={[fonte(), { color: c.texto2, fontSize: 13.5 }]}>{varios || paga ? `${rotulo} · ${f.cartao}` : rotulo}</Text>
         <Text style={[fonte('800'), { color: c.texto, fontSize: 28, letterSpacing: -0.4 }]}>{formatarReais(f.faturaAtual)}</Text>
         <Text style={[fonte(), { color: c.texto2, fontSize: 13.5 }]}>
-          {f.cicloEstimado && !paga ? `Pelas datas das faturas passadas, ${datas} (aproximado)` : datas.charAt(0).toUpperCase() + datas.slice(1)}
+          {f.cicloEstimado && !paga && !fechada ? `Pelas datas das faturas passadas, ${datas} (aproximado)` : datas.charAt(0).toUpperCase() + datas.slice(1)}
         </Text>
         {paga ? (
           <Text style={[fonte(), { color: c.apagado, fontSize: 13 }]}>Cada compra entrou no Saiu só agora, junto com o pagamento da fatura.</Text>
+        ) : null}
+        {fechada && naProxima > 0 ? (
+          <Text style={[fonte(), { color: c.apagado, fontSize: 13 }]}>+ {formatarReais(naProxima)} já na próxima fatura</Text>
         ) : null}
         {futuras > 0 && !paga ? (
           <Text style={[fonte(), { color: c.apagado, fontSize: 13 }]}>+ {formatarReais(futuras)} em parcelas das próximas faturas</Text>

@@ -22,11 +22,12 @@ O dono quer ver o dinheiro **quando ele sai da conta**:
 2. **Débito é um meio, como PIX e TED** (`TransferenciaEntrePessoas.Debito`).
    - **Reconhecimento:** pelo `paymentMethod` da Pluggy (DEBIT, DEBIT_CARD) ou pela descrição ("Compra no débito", "compra débito", "débito visa/elo/master", "maestro"...). O Nubank manda "OTHER", então a descrição é o que vale.
    - **A categoria continua vindo do nome do estabelecimento,** como no "VIELA BAR". O usuário corrige o que vier errado.
-   - **O destino muda pelo meio:** a compra no débito de uma categoria de Outros (Restaurantes, Lazer, Vestuário, Outros gastos, Apostas) vai para **Transações**, e aparece como "Débito · categoria".
-   - **Ficam onde estavam:** o débito em Serviços (iFood pela NuPay) e nas Contas da vida (mercado, farmácia, posto).
+   - **O destino muda pelo meio:** a compra no débito das categorias de Contas da vida (mercado, farmácia, posto) e de Outros (Restaurantes, Lazer, Vestuário, Outros gastos, Apostas) vai para **Transações**, e aparece como "Débito · categoria".
+   - **Fica onde estava:** o débito em Serviços (iFood pela NuPay), que já tem a própria linha por serviço.
 3. **A fatura mostra o que o pagamento quitou.**
    - **Fatura paga** (`CalculoFatura.MontarPaga`, `GET /api/cartao/fatura/paga/{transacaoId}`): é o ciclo que fechou antes do pagamento, com o valor pago como total.
    - **As compras vêm agrupadas por categoria** (`ComprasPorCategoria`), tanto na paga quanto na aberta, com o nome do serviço.
+   - **Entre o fechamento e o vencimento, enquanto não é paga, a fatura atual é a que fechou** (`Fechada`), porque é ela que o banco cobra no limite usado. Mostrar o ciclo aberto, quase vazio, jogava tudo em "Outros lançamentos". O que já caiu no ciclo seguinte aparece à parte (`NaProximaFatura`). Depois do pagamento (o "Pagamento recebido" no cartão) ou do vencimento, volta para a aberta.
    - No extrato, as compras do cartão ficam numa seção cinza, "No cartão · vai para a fatura".
 4. **Categorias criadas pelo usuário** (`CategoriaDoUsuario`, tabela `categorias_do_usuario`).
    - **O que tem:** nome, ícone (Ionicons, "io:<nome>") e cor, criadas pelo "+" no fim de cada seção da troca de categoria.
@@ -38,7 +39,7 @@ O dono quer ver o dinheiro **quando ele sai da conta**:
 - **Nos dados reais de novembro, o Saiu passa de R$ 6.156,17 para R$ 6.225,67:**
   - saem as compras no cartão (R$ 350,30);
   - entra o pagamento da fatura (R$ 419,80).
-- **R$ 664,40 em compras no débito saem de Outros e vão para Transações.**
+- **R$ 1.108,25 em compras no débito vão para Transações:** R$ 664,40 que estavam em Outros e R$ 443,85 que estavam em Contas da vida. Ficam em Serviços R$ 205,01.
 - **O mês típico do plano segue a mesma regra.** Ele continua olhando as transações do cartão para separar os fixos da fatura (as assinaturas), sem somá-las no custo de vida.
 - **As sugestões de economia da IA continuam olhando todas as compras,** inclusive as do cartão, porque mostram onde dá para cortar.
 - **A diferença entre o valor pago e a soma dos itens aparece em "Outros lançamentos",** como na fatura aberta. No Nubank sobram cerca de R$ 93 por mês que não vêm nas transações da Pluggy.

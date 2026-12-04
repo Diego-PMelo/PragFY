@@ -54,6 +54,38 @@ public class FaturaTests
     }
 
     [Fact]
+    public void Entre_o_fechamento_e_o_vencimento_sem_pagar_a_fatura_atual_e_a_que_fechou()
+    {
+        // Fechou em 03/12 e vence em 10/12; hoje é 05/12 e ainda não pagou. O banco cobra 300 (a fechada) + 40 (já na próxima)
+        var hoje = new DateOnly(2026, 12, 5);
+        var cartao = Cartao(340m + 106.90m, new DateOnly(2027, 1, 3), new DateOnly(2027, 1, 10));
+        var streaming = L(cartao, "Serviço de vídeo", 24.90m, new DateOnly(2026, 11, 24), CatalogoCategorias.Streaming);
+        var parcela = L(cartao, "Loja Online 2/3", 106.90m, new DateOnly(2026, 11, 16), "compras-online");
+        var lanche = L(cartao, "Lanchonete Exemplo", 168.20m, new DateOnly(2026, 11, 5), "delivery");
+        var proxima = L(cartao, "Livraria Exemplo", 40m, new DateOnly(2026, 12, 4), "outros");
+        var futura = L(cartao, "Loja Online 3/3", 106.90m, new DateOnly(2026, 12, 16), "compras-online");
+        var pagaAntes = L(cartao, "Pagamento recebido", 500m, new DateOnly(2026, 11, 10), CatalogoCategorias.FaturaCartao, Direcao.Entrada);
+        List<Transacao> lancamentos = [streaming, parcela, lanche, proxima, futura, pagaAntes];
+
+        var f = CalculoFatura.Montar(cartao, lancamentos, _ => null, hoje);
+        Assert.True(f.Fechada);
+        Assert.Equal((new DateOnly(2026, 11, 3), new DateOnly(2026, 12, 3), (DateOnly?)new DateOnly(2026, 12, 10)), (f.Inicio, f.Fechamento, f.Vencimento));
+        Assert.Equal((300m, 40m, 0m), (f.FaturaAtual, f.NaProximaFatura, f.Outros));
+        Assert.Equal([streaming.Id], f.Fixos.Select(l => l.TransacaoId));
+        Assert.Equal([lanche.Id, parcela.Id], f.Compras.Select(l => l.TransacaoId));
+
+        // Pagou (o cartão recebe o pagamento): volta a mostrar a aberta
+        var paga = L(cartao, "Pagamento recebido", 300m, new DateOnly(2026, 12, 5), CatalogoCategorias.FaturaCartao, Direcao.Entrada);
+        var aberta = CalculoFatura.Montar(Cartao(40m + 106.90m, new DateOnly(2027, 1, 3), new DateOnly(2027, 1, 10)), [.. lancamentos, paga], _ => null, hoje);
+        Assert.False(aberta.Fechada);
+        Assert.Equal((new DateOnly(2027, 1, 3), 40m), (aberta.Fechamento, aberta.FaturaAtual));
+        Assert.Equal([proxima.Id], aberta.Compras.Select(l => l.TransacaoId));
+
+        // Venceu sem pagar: também volta para a aberta (a diferença aparece em outros)
+        Assert.False(CalculoFatura.Montar(cartao, lancamentos, _ => null, new DateOnly(2026, 12, 11)).Fechada);
+    }
+
+    [Fact]
     public void A_fatura_separa_fixos_de_compras_e_mostra_as_parcelas_de_cada_compra()
     {
         // Fatura do ciclo: 44,90 + 110 + 106,90 + 250 − 30 = 481,80; parcelas futuras 5 × 106,90; e 100 de uma fatura anterior em aberto

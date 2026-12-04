@@ -16,7 +16,7 @@ public class DestinosTests
     [InlineData("Compra no débito|LOJA EXEMPLO", "vestuario", Destino.Transacoes)]
     [InlineData("Compra no débito|LOJA EXEMPLO", null, Destino.Transacoes)]                              // pendente, no débito
     [InlineData("Compra no débito|TED LANCHES", CatalogoCategorias.Restaurantes, Destino.Transacoes)]     // não é uma TED
-    [InlineData("COMPRA CARTAO DEBITO MERCADO EXEMPLO", "mercado", Destino.ContasDaVida)]                // o essencial fica
+    [InlineData("COMPRA CARTAO DEBITO MERCADO EXEMPLO", "mercado", Destino.Transacoes)]                  // o essencial no débito também
     [InlineData("Compra no débito via NuPay|iFood", CatalogoCategorias.DeliveryApp, Destino.Servicos)]   // serviço online fica
     [InlineData("Pagamento de boleto BAR DA ESQUINA", CatalogoCategorias.Restaurantes, Destino.Outros)]  // sem ser no débito
     [InlineData("Pagamento de fatura", CatalogoCategorias.FaturaCartao, Destino.Dividas)]

@@ -1468,6 +1468,13 @@ export interface components {
             outros: number | string;
             /** Format: date */
             pagaEm?: null | string;
+            /** @default false */
+            fechada: boolean;
+            /**
+             * Format: double
+             * @default 0
+             */
+            naProximaFatura: number | string;
             /** Format: double */
             totalFixos?: number | string;
             /** Format: double */
