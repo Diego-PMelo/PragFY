@@ -278,6 +278,13 @@ O app responde 4 perguntas, sempre com as mesmas palavras ([ADR 0011](decisoes/0
   - **Fatura paga** (`CalculoFatura.MontarPaga`, `GET /api/cartao/fatura/paga/{transacaoId}`): tocar no pagamento da fatura (no extrato) abre o ciclo que fechou antes dele, com o valor pago como total. Sem data de fechamento, usa 7 dias antes do pagamento. Com mais de um cartão, fica o que fecha melhor com o valor pago.
 - **Telas:**
   - **Início:** o saldo na conta; o mês (com setas para trocar) em Entrou, Saiu e Investido; as dívidas (cada uma abre o detalhe do empréstimo ou a fatura); e a fase do plano.
+  - **Mês fechado** (Início, embaixo das dívidas): o último mês que fechou (no dia 1º de dezembro, novembro) em quatro torres, Receitas, Despesas, Investimentos e Dívidas. O tracinho em cada torre marca o mês anterior, e a legenda diz o valor e quanto mudou (verde quando a mudança é boa, vermelho quando é ruim). Toca para abrir a Evolução da conta.
+  - **Evolução da conta** (`CalculoEvolucao`, `GET /api/evolucao?meses=24`): os meses fechados, a partir do primeiro com transações, pelas mesmas contas do resumo do mês.
+    - **Séries:** Receitas é o que entrou; Despesas, os destinos de gasto fora Dívidas; Dívidas, o que foi pago no mês de fatura, parcelas, juros e tarifas (não o saldo devedor, que o Open Finance não dá mês a mês); Investimentos, o que foi para a caixinha e os investimentos menos o que voltou.
+    - **Curva:** período de 3, 6 ou 12 meses ou tudo, e as séries escolhidas por chips. Tocar num mês mostra os valores dele e a diferença para o mês anterior.
+    - **Comparar meses:** dois meses quaisquer, lado a lado, com a diferença de cada série.
+    - **Por categoria:** gastos ou receitas dos dois meses, das maiores mudanças para as menores.
+    - Os gráficos são feitos só com `View` (sem `react-native-svg`), para chegar ao APK pelo EAS Update.
   - **Extrato:** o mês em seções por categoria (entradas primeiro, depois PIX, TED e o débito por categoria, os gastos e, no fim, em cinza, as compras no cartão, "No cartão · vai para a fatura", e o que não conta como gasto). O filtro tem duas camadas, que se combinam:
     - **sentido:** um seletor com Tudo, Entradas e Saídas. Tudo mostra os dois sentidos.
     - **categorias:** Contas da vida, Serviços, Transações, Outros, Dívidas e Investido, numa linha que rola para o lado, cada uma com a cor do destino. Dá para marcar várias, e sem nenhuma marcada vale todas.

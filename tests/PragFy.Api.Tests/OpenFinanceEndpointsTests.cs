@@ -31,6 +31,28 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         (await client.GetFromJsonAsync<ExtratoResposta>($"/api/transacoes?mes={Mes}", JsonTeste.Opcoes))!;
 
     [Fact]
+    public async Task Evolucao_traz_so_os_meses_fechados()
+    {
+        var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, "evolucao@pragfy.test");
+        var itemId = Guid.NewGuid().ToString();
+        var cenario = factory.OpenFinance.CenarioMaria(itemId, Dia);
+        var passado = Dia.AddMonths(-1);
+        cenario.Transacoes[cenario.Contas[0].Id].AddRange([
+            new($"{itemId[..8]}-e1", passado, "Salário outubro", null, 1700m, Direcao.Entrada, "Salary", null, true),
+            new($"{itemId[..8]}-e2", passado, "Atacarejo", null, 240m, Direcao.Saida, "Groceries", null, true),
+        ]);
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/conexoes", new { itemId })).StatusCode);
+
+        var meses = (await client.GetFromJsonAsync<List<MesDaEvolucao>>("/api/evolucao?meses=6", JsonTeste.Opcoes))!;
+
+        var hoje = DateOnly.FromDateTime(DateTime.UtcNow);
+        Assert.All(meses, m => Assert.True(string.CompareOrdinal(m.Mes, hoje.ToString("yyyy-MM")) < 0, $"{m.Mes} ainda não fechou"));
+        var mes = Assert.Single(meses, m => m.Mes == passado.ToString("yyyy-MM"));
+        Assert.Equal((1700m, 240m), (mes.Receitas, mes.Despesas));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/evolucao?meses=40")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_fatura_aberta_separa_fixos_e_compras_com_as_parcelas()
     {
         var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, "fatura-of@pragfy.test");

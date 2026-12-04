@@ -116,6 +116,8 @@ public static class OpenFinanceEndpoints
         dados.MapGet("/investimentos", ListarInvestimentosAsync).WithName("ListarInvestimentos")
             .WithSummary("Caixinhas e aplicações, com o saldo informado pelo banco");
         dados.MapGet("/transacoes", ExtratoAsync).WithName("ObterExtrato").WithSummary("Transações e resumo de um mês (?mes=2026-11)");
+        dados.MapGet("/evolucao", EvolucaoAsync).WithName("ObterEvolucao")
+            .WithSummary("Os meses fechados (até o mês passado): receitas, despesas, dívidas e investido, com as categorias (?meses=12)");
         dados.MapGet("/transacoes/{id:guid}", ObterTransacaoAsync).WithName("ObterTransacao").WithSummary("Uma transação, para trocar a categoria");
         dados.MapGet("/transacoes/pendentes", PendentesAsync).WithName("ListarPendentes").WithSummary("Transações sem categoria (\"A classificar\")");
         dados.MapPut("/transacoes/{id:guid}/categoria", ClassificarAsync).WithName("ClassificarTransacao")
@@ -294,6 +296,24 @@ public static class OpenFinanceEndpoints
             inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture), resumo.Entradas, resumo.Saidas, resumo.Resultado,
             resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje, perfil)).ToList(), resumo.SaidasPrevistas,
             resumo.Guardado, fixos, resumo.EntradasPorCategoria, resumo.Destinos, resumo.Aplicado, resumo.Resgatado));
+    }
+
+    /// <summary>
+    /// A evolução da conta mês a mês: os últimos <paramref name="meses"/> meses fechados (o mês atual ainda não fechou),
+    /// a partir do primeiro com transações.
+    /// </summary>
+    private static async Task<Results<Ok<List<MesDaEvolucao>>, ValidationProblem>> EvolucaoAsync(
+        int? meses, PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
+    {
+        var quantos = meses ?? 12;
+        if (quantos is < 1 or > 24)
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["meses"] = ["Use de 1 a 24 meses."] });
+
+        var hoje = Hoje(relogio);
+        var fim = new DateOnly(hoje.Year, hoje.Month, 1);
+        var inicio = fim.AddMonths(-quantos);
+        var transacoes = await db.Transacoes.AsNoTracking().Where(t => t.Data >= inicio && t.Data < fim).ToListAsync(ct);
+        return TypedResults.Ok(CalculoEvolucao.Calcular(transacoes, inicio, fim, hoje).ToList());
     }
 
     /// <summary>Os gastos fixos comparados com o mês: os que já saíram e os que ainda vêm, com o dia típico.</summary>

@@ -6,6 +6,7 @@ import { api, type Notificacao } from '@/api/client';
 import { chaves, useConexoes, useDiagnostico, useEu, useExtrato, useIA, useLeitura, useNotificacoes, usePlano } from '@/api/consultas';
 import { AvisoPendente, IndicadorFase, ItemAcao, LinhaDeLista, Saudacao } from '@/componentes/blocos';
 import { Dividas, ResumoDoMes, SaldoNaConta, SeletorDeMes } from '@/componentes/dinheiro';
+import { CartaoMesFechado } from '@/componentes/evolucao';
 import type { NomeIcone } from '@/componentes/icone';
 import { Carregando, Cartao, Grupo, Tela } from '@/componentes/ui';
 import { mesAtual } from '@/util/datas';
@@ -60,6 +61,7 @@ export default function Inicio() {
             {e ? <ResumoDoMes key={mes} extrato={e} mes={mes} /> : <Carregando />}
           </Cartao>
           <Dividas />
+          <CartaoMesFechado />
         </>
       ) : (
         <ItemAcao

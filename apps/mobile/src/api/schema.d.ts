@@ -706,6 +706,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evolucao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Os meses fechados (até o mês passado): receitas, despesas, dívidas e investido, com as categorias (?meses=12) */
+        get: operations["ObterEvolucao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transacoes/{id}": {
         parameters: {
             query?: never;
@@ -1628,6 +1645,19 @@ export interface components {
             password: string;
             twoFactorCode?: null | string;
             twoFactorRecoveryCode?: null | string;
+        };
+        MesDaEvolucao: {
+            mes: string;
+            /** Format: double */
+            receitas: number | string;
+            /** Format: double */
+            despesas: number | string;
+            /** Format: double */
+            dividas: number | string;
+            /** Format: double */
+            investido: number | string;
+            receitasPorCategoria: components["schemas"]["TotalPorCategoria"][];
+            gastosPorCategoria: components["schemas"]["TotalPorCategoria"][];
         };
         MetaReserva: {
             nome: string;
@@ -2611,6 +2641,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtratoResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+        };
+    };
+    ObterEvolucao: {
+        parameters: {
+            query?: {
+                meses?: number | string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MesDaEvolucao"][];
                 };
             };
             /** @description Bad Request */

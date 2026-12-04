@@ -91,6 +91,7 @@ export type Conta = S['ContaResposta'];
 export type Investimento = S['InvestimentoResposta'];
 export type Patrimonio = S['PatrimonioResposta'];
 export type TotalPorDestino = S['TotalPorDestino'];
+export type MesDaEvolucao = S['MesDaEvolucao'];
 export type Notificacao = S['NotificacaoResposta'];
 export type Divida = S['DividaResposta'];
 export type DividaDetalhe = S['DividaDetalheResposta'];
