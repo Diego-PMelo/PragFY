@@ -21,12 +21,21 @@ function New-Aleatorio([int]$Tamanho) {
     -join ($bytes | ForEach-Object { $letras[$_ % $letras.Length] })
 }
 
+# 32 bytes aleatorios em Base64: a chave AES-256 dos segredos das contas
+function New-ChaveDeSegredos {
+    $bytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    [Convert]::ToBase64String($bytes)
+}
+
 $senha = New-Aleatorio 32
 $token = New-Aleatorio 24
+$chave = New-ChaveDeSegredos
 
 $conteudo = (Get-Content $exemplo -Raw) `
     -replace '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$senha" `
-    -replace '(?m)^TOKEN_CONFIGURACAO_INICIAL=.*$', "TOKEN_CONFIGURACAO_INICIAL=$token"
+    -replace '(?m)^TOKEN_CONFIGURACAO_INICIAL=.*$', "TOKEN_CONFIGURACAO_INICIAL=$token" `
+    -replace '(?m)^CHAVE_SEGREDOS=.*$', "CHAVE_SEGREDOS=$chave"
 [System.IO.File]::WriteAllText($env_, $conteudo, (New-Object System.Text.UTF8Encoding $false))
 
 Write-Host "Criado: $env_"

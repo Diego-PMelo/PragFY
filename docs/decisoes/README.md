@@ -18,3 +18,4 @@ Cada arquivo registra uma decisão: o contexto, o que foi decidido e as consequ�
 | [0012](0012-transacoes-pix-ted-e-emprestimo.md) | Transações (PIX e TED) como destino, extrato por categoria e empréstimo como entrada | Aceita |
 | [0013](0013-servicos-online.md) | Serviços online como destino próprio; Escolhas vira Outros | Aceita |
 | [0014](0014-debito-em-transacoes-e-cartao-na-fatura.md) | Débito em Transações, cartão só na fatura (regime de caixa) e categorias do usuário | Aceita |
+| [0015](0015-credenciais-do-meu-pluggy-por-conta.md) | Credenciais do Meu Pluggy por conta e cadastro aberto na Pessoal | Aceita |

@@ -27,7 +27,10 @@ public sealed class OpcoesPragFy
 /// <summary>Feature flags (seção "FeatureManagement"). Os valores padrão por edição estão no appsettings.</summary>
 public static class Funcionalidades
 {
-    /// <summary>Qualquer pessoa pode criar conta. Desligado na Pessoal.</summary>
+    /// <summary>
+    /// Qualquer pessoa que alcança o servidor pode criar conta. Ligado por padrão: na Pessoal, cada conta usa o próprio
+    /// Meu Pluggy, e o servidor só é alcançável pelo Tailscale (ADR 0015). Desligado, só a conta do dono pode ser criada.
+    /// </summary>
     public const string CadastroAberto = "CadastroAberto";
 
     /// <summary>Bancos conectados pelo widget Pluggy Connect dentro do app. Desligado na Pessoal (Meu Pluggy).</summary>
@@ -63,7 +66,7 @@ public static class ConfigEndpoints
             opcoes.Value.Edicao,
             PrecisaCriarConta: !existeUsuario,
             PrecisaTokenConfiguracao: !existeUsuario && !cadastroAberto && !ambiente.IsDevelopment(),
-            OpenFinanceConfigurado: openFinance.Configurado,
+            OpenFinanceConfigurado: await openFinance.ConfiguradoAsync(ct),
             IaConfigurada: ia.Configurado,
             new FuncionalidadesResposta(cadastroAberto, await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget)));
     }

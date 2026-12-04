@@ -1,22 +1,54 @@
-using Microsoft.Extensions.Options;
 using PragFy.Domain.OpenFinance;
+using PragFy.Infrastructure.Protecao;
 
 namespace PragFy.Infrastructure.OpenFinance.Pluggy;
 
 /// <summary>
-/// Open Finance da edição Pessoal: lê, com as credenciais pessoais, os items que o dono
-/// conectou no Meu Pluggy (ADR 0007). A API não lista esses items; os itemId são cadastrados no PragFy.
+/// Open Finance da edição Pessoal: lê, com as credenciais do Meu Pluggy da própria conta, os items que ela
+/// conectou lá (ADR 0007 e 0015). A API não lista esses items; os itemId são cadastrados no PragFy.
 /// </summary>
-public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPluggy> opcoes) : IOpenFinanceProvider
+public sealed class MeuPluggyProvider(ClientePluggy pluggy, IFonteDeCredenciaisPluggy fonte) : IOpenFinanceProvider
 {
     private const int TamanhoPagina = 500;
     private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
 
-    public bool Configurado => opcoes.Value.Configurado;
+    private CredenciaisPluggy? _credenciais;
+
+    public async Task<bool> ConfiguradoAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await fonte.ResolverAsync(ct) is not null;
+        }
+        catch (SegredoIndisponivelException)
+        {
+            return false;
+        }
+    }
+
+    public Task<bool> CredenciaisValidasAsync(string clientId, string clientSecret, CancellationToken ct) =>
+        pluggy.CredenciaisValidasAsync(new(clientId, clientSecret), ct);
+
+    /// <summary>As credenciais da conta da requisição (ou da tarefa), lidas uma vez por escopo.</summary>
+    private async Task<CredenciaisPluggy> CredenciaisAsync(CancellationToken ct)
+    {
+        if (_credenciais is not null) return _credenciais;
+        try
+        {
+            _credenciais = (await fonte.ResolverAsync(ct))?.Credenciais
+                ?? throw new OpenFinanceIndisponivelException(
+                    "Esta conta ainda não tem as credenciais do Meu Pluggy. Cadastre o Client ID e o Client Secret em Bancos conectados.");
+        }
+        catch (SegredoIndisponivelException e)
+        {
+            throw new OpenFinanceIndisponivelException($"{e.Message} Cadastre as credenciais do Meu Pluggy de novo em Bancos conectados.", e);
+        }
+        return _credenciais;
+    }
 
     public async Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct)
     {
-        var item = await pluggy.GetAsync<PluggyItem>($"/items/{Uri.EscapeDataString(itemId)}", ct, nuloSe404: true);
+        var item = await pluggy.GetAsync<PluggyItem>(await CredenciaisAsync(ct), $"/items/{Uri.EscapeDataString(itemId)}", ct, nuloSe404: true);
         return item is null
             ? null
             : new ItemExterno(item.Id, item.Connector?.Name ?? "Banco", item.Connector?.PrimaryColor, item.Status,
@@ -46,13 +78,14 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
 
     public async Task<IReadOnlyList<TransacaoExterna>> ListarTransacoesAsync(string contaId, DateOnly desde, CancellationToken ct)
     {
+        var credenciais = await CredenciaisAsync(ct);
         var resultado = new List<TransacaoExterna>();
         var consulta = $"?accountId={Uri.EscapeDataString(contaId)}&dateFrom={desde:yyyy-MM-dd}";
 
         // Paginação por cursor: "next" já é a query string da próxima página
         for (var paginas = 0; consulta is not null && paginas < 200; paginas++)
         {
-            var pagina = await pluggy.GetAsync<PluggyCursor<PluggyTransaction>>($"/v2/transactions{consulta}", ct);
+            var pagina = await pluggy.GetAsync<PluggyCursor<PluggyTransaction>>(credenciais, $"/v2/transactions{consulta}", ct);
             foreach (var t in pagina?.Results ?? [])
                 resultado.Add(Converter(t));
             consulta = string.IsNullOrEmpty(pagina?.Next) ? null : pagina.Next;
@@ -145,11 +178,12 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IOptions<OpcoesPlugg
 
     private async Task<List<T>> TodasAsPaginasAsync<T>(string caminho, CancellationToken ct)
     {
+        var credenciais = await CredenciaisAsync(ct);
         var todos = new List<T>();
         var separador = caminho.Contains('?') ? '&' : '?';
         for (var pagina = 1; pagina <= 100; pagina++)
         {
-            var resposta = await pluggy.GetAsync<PluggyPagina<T>>($"{caminho}{separador}pageSize={TamanhoPagina}&page={pagina}", ct);
+            var resposta = await pluggy.GetAsync<PluggyPagina<T>>(credenciais, $"{caminho}{separador}pageSize={TamanhoPagina}&page={pagina}", ct);
             todos.AddRange(resposta?.Results ?? []);
             if (resposta is null || resposta.TotalPages <= pagina) break;
         }

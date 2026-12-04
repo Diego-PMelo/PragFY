@@ -7,6 +7,7 @@ import {
   type Catalogo,
   type CategoriaInfo,
   type Conexao,
+  type CredenciaisMeuPluggy,
   type Conta,
   type Config,
   type Diagnostico,
@@ -40,6 +41,7 @@ export const chaves = {
   opcoes: ['diagnostico', 'opcoes'] as const,
   categorias: ['categorias'] as const,
   conexoes: ['conexoes'] as const,
+  meuPluggy: ['meu-pluggy'] as const,
   contas: ['contas'] as const,
   investimentos: ['investimentos'] as const,
   patrimonio: ['patrimonio'] as const,
@@ -79,6 +81,15 @@ export function useCategorias() {
 
 export function useConexoes() {
   return useQuery({ queryKey: chaves.conexoes, enabled: useLogado(), queryFn: (): Promise<Conexao[]> => exigir(api.GET('/api/conexoes')) });
+}
+
+/** As credenciais do Meu Pluggy da conta: se tem, e de onde vêm (o secret nunca volta). */
+export function useCredenciaisMeuPluggy() {
+  return useQuery({
+    queryKey: chaves.meuPluggy,
+    enabled: useLogado(),
+    queryFn: (): Promise<CredenciaisMeuPluggy> => exigir(api.GET('/api/eu/meu-pluggy')),
+  });
 }
 
 export function useContas() {

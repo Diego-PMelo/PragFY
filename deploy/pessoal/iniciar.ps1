@@ -74,8 +74,24 @@ foreach ($linha in Get-Content $env_) {
 }
 if (-not $valores['POSTGRES_PASSWORD']) { Stop-ComErro "POSTGRES_PASSWORD esta vazio no .env. Apague o .env e rode de novo para gerar outro." }
 Write-Ok ".env encontrado."
+# Um .env de antes das credenciais por conta: cria a chave que criptografa o Client Secret de cada conta
+if (-not $valores['CHAVE_SEGREDOS']) {
+    $bytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $chave = [Convert]::ToBase64String($bytes)
+    $texto = [System.IO.File]::ReadAllText($env_)
+    if ($texto -match '(?m)^CHAVE_SEGREDOS=.*$') {
+        $texto = $texto -replace '(?m)^CHAVE_SEGREDOS=.*$', "CHAVE_SEGREDOS=$chave"
+    } else {
+        if (-not $texto.EndsWith("`n")) { $texto += "`r`n" }
+        $texto += "`r`n# Criptografa o Client Secret do Meu Pluggy de cada conta. Guarde junto com o backup do banco.`r`nCHAVE_SEGREDOS=$chave`r`n"
+    }
+    [System.IO.File]::WriteAllText($env_, $texto, (New-Object System.Text.UTF8Encoding $false))
+    $valores['CHAVE_SEGREDOS'] = $chave
+    Write-Ok "CHAVE_SEGREDOS criada no .env (guarde o .env junto com os backups)."
+}
 if (-not $valores['PLUGGY_CLIENT_ID'] -or -not $valores['PLUGGY_CLIENT_SECRET']) {
-    Write-Aviso "PLUGGY_CLIENT_ID ou PLUGGY_CLIENT_SECRET vazio: a sincronizacao com os bancos nao vai funcionar."
+    Write-Aviso "PLUGGY_CLIENT_ID ou PLUGGY_CLIENT_SECRET vazio: so as contas que cadastrarem as proprias credenciais no app vao sincronizar."
 }
 if (-not $valores['ANTHROPIC_API_KEY']) {
     Write-Aviso "ANTHROPIC_API_KEY vazio: o app funciona, mas sem a IA."

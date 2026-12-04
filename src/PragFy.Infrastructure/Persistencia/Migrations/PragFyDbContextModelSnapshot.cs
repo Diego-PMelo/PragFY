@@ -1273,6 +1273,43 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                     b.ToTable("contas", (string)null);
                 });
 
+            modelBuilder.Entity("PragFy.Domain.OpenFinance.CredencialPluggy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AtualizadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizada_em");
+
+                    b.Property<string>("ClientId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("client_id");
+
+                    b.Property<string>("SecretProtegido")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("secret_protegido");
+
+                    b.Property<string>("UsuarioId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_credenciais_pluggy");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_credenciais_pluggy_usuario_id");
+
+                    b.ToTable("credenciais_pluggy", (string)null);
+                });
+
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Divida", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2033,6 +2070,16 @@ namespace PragFy.Infrastructure.Persistencia.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_contas_conexoes_conexao_id");
+                });
+
+            modelBuilder.Entity("PragFy.Domain.OpenFinance.CredencialPluggy", b =>
+                {
+                    b.HasOne("PragFy.Infrastructure.Identidade.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_credenciais_pluggy_usuarios_usuario_id");
                 });
 
             modelBuilder.Entity("PragFy.Domain.OpenFinance.Divida", b =>

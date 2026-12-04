@@ -66,7 +66,8 @@ export default function CriarConta() {
     await entrar(login.data);
     await api.PUT('/api/eu', { body: { nome } });
     await queryClient.invalidateQueries({ queryKey: chaves.config });
-    router.replace('/');
+    // Na Pessoal, o segundo passo são as credenciais do Meu Pluggy da conta (o dono pode já usar as do servidor)
+    router.replace(config.data?.funcionalidades.conexaoPorWidget ? '/' : '/meu-pluggy?cadastro=1');
   });
 
   return (
@@ -75,7 +76,9 @@ export default function CriarConta() {
         sub={
           primeiroAcesso
             ? 'Primeiro acesso: esta será a conta do dono do PragFy. Depois dela, o cadastro fecha.'
-            : 'Grátis. Sem cartão, sem pegadinha.'
+            : config.data?.funcionalidades.conexaoPorWidget
+              ? 'Grátis. Sem cartão, sem pegadinha.'
+              : 'Passo 1 de 2. Depois, você cola as credenciais do seu Meu Pluggy.'
         }>
         Crie sua conta
       </Titulo>

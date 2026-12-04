@@ -83,6 +83,7 @@ export type Opcao = S['Opcao'];
 export type Catalogo = S['CatalogoResposta'];
 export type CategoriaInfo = S['CategoriaResposta'];
 export type Conexao = S['ConexaoResposta'];
+export type CredenciaisMeuPluggy = S['CredenciaisMeuPluggyResposta'];
 export type Extrato = S['ExtratoResposta'];
 export type Transacao = S['TransacaoResposta'];
 export type TransacaoDetalhe = S['TransacaoDetalheResposta'];

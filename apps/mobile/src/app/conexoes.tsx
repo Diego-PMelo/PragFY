@@ -1,9 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { api, detalheDoProblema, errosDeValidacao, type Conexao } from '@/api/client';
-import { recarregarDadosBancarios, useConexoes, useConfig } from '@/api/consultas';
+import { recarregarDadosBancarios, useConexoes, useCredenciaisMeuPluggy } from '@/api/consultas';
 import { Cabecalho } from '@/componentes/blocos';
 import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
@@ -14,7 +15,7 @@ import { dataHora } from '@/util/datas';
 /** Edição Pessoal: os bancos são conectados no Meu Pluggy e o app só cadastra o itemId. */
 export default function Conexoes() {
   const cores = useCores();
-  const config = useConfig();
+  const credenciais = useCredenciaisMeuPluggy();
   const conexoes = useConexoes();
   const qc = useQueryClient();
   const [itemId, setItemId] = useState('');
@@ -22,7 +23,8 @@ export default function Conexoes() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
 
-  if (config.isPending || conexoes.isPending) return <Carregando />;
+  if (credenciais.isPending || conexoes.isPending) return <Carregando />;
+  const comCredenciais = !!credenciais.data?.configuradas;
 
   const conectar = async () => {
     setErro(null);
@@ -65,14 +67,23 @@ export default function Conexoes() {
     <Tela>
       <Cabecalho voltar titulo="Bancos conectados" sub="Seus bancos entram pelo Meu Pluggy, o app gratuito da Pluggy para uso pessoal." />
 
-      {!config.data?.openFinanceConfigurado ? (
-        <Aviso>
-          A API ainda não tem as credenciais do Meu Pluggy. No computador, na pasta do PragFy, rode:{'\n\n'}
-          {'dotnet user-secrets set Pluggy:ClientId "SEU_CLIENT_ID" --project src/PragFy.Api\n'}
-          {'dotnet user-secrets set Pluggy:ClientSecret "SEU_CLIENT_SECRET" --project src/PragFy.Api\n\n'}
-          Depois reinicie a API.
-        </Aviso>
-      ) : null}
+      <Cartao>
+        <Text style={{ ...fonte(), fontSize: 16, ...fonte('700'), color: cores.texto }}>Seu Meu Pluggy</Text>
+        {comCredenciais ? (
+          <Texto fraco>
+            {credenciais.data?.origem === 'servidor'
+              ? `Usando as credenciais do servidor (Client ID …${credenciais.data.clientIdFinal}).`
+              : `Client ID …${credenciais.data?.clientIdFinal}. O secret fica criptografado no servidor.`}
+          </Texto>
+        ) : (
+          <Aviso>Cadastre o Client ID e o Client Secret do seu Meu Pluggy para conectar os seus bancos.</Aviso>
+        )}
+        <Botao
+          titulo={comCredenciais ? 'Trocar credenciais' : 'Cadastrar credenciais'}
+          tipo={comCredenciais ? 'secundario' : 'principal'}
+          onPress={() => router.push('/meu-pluggy')}
+        />
+      </Cartao>
 
       {conexoes.data?.length === 0 ? <Texto fraco>Nenhum banco conectado ainda.</Texto> : null}
       {conexoes.data?.map((c) => (
@@ -121,7 +132,7 @@ export default function Conexoes() {
           titulo="Conectar"
           onPress={conectar}
           carregando={ocupado === 'novo'}
-          desativado={!itemId.trim() || !config.data?.openFinanceConfigurado}
+          desativado={!itemId.trim() || !comCredenciais}
         />
         <Texto fraco>A primeira sincronização traz até 12 meses de transações. Depois, o PragFy busca o que há de novo toda vez que você abre o app (e todo dia às 7h). O Meu Pluggy atualiza cada banco a cada 24 horas: o que acabou de acontecer pode levar até um dia para aparecer.</Texto>
       </Cartao>

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using Microsoft.Extensions.Options;
 using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.OpenFinance.Pluggy;
 
@@ -43,12 +42,20 @@ public class ClientePluggyTests
             new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
+    /// <summary>Credenciais fixas, como se a conta logada tivesse cadastrado estas (ou nenhuma).</summary>
+    private sealed class FonteFixa(CredenciaisPluggy? credenciais) : IFonteDeCredenciaisPluggy
+    {
+        public Task<CredenciaisResolvidas?> ResolverAsync(CancellationToken ct) =>
+            Task.FromResult(credenciais is null ? null : new CredenciaisResolvidas(credenciais, OrigemCredenciais.Conta, null));
+    }
+
+    private static ClientePluggy Cliente(PluggyGravada pluggy, ChavesApiPluggy? chaves = null) =>
+        new(new HttpClient(pluggy) { BaseAddress = new Uri("https://api.pluggy.ai") }, chaves ?? new ChavesApiPluggy(), TimeProvider.System);
+
     private static (MeuPluggyProvider Provider, PluggyGravada Pluggy) Criar(string secret = "certo")
     {
         var pluggy = new PluggyGravada();
-        var opcoes = Options.Create(new OpcoesPluggy { ClientId = "id", ClientSecret = secret });
-        var cliente = new ClientePluggy(new HttpClient(pluggy) { BaseAddress = new Uri("https://api.pluggy.ai") }, opcoes, new ChaveApiPluggy(), TimeProvider.System);
-        return (new MeuPluggyProvider(cliente, opcoes), pluggy);
+        return (new MeuPluggyProvider(Cliente(pluggy), new FonteFixa(new("id", secret))), pluggy);
     }
 
     [Fact]
@@ -87,16 +94,36 @@ public class ClientePluggyTests
     [Fact]
     public async Task Credenciais_erradas_ou_ausentes_explicam_o_problema()
     {
-        var erradas = await Assert.ThrowsAsync<OpenFinanceIndisponivelException>(() => Criar("errado").Provider.ObterItemAsync("abc", default));
+        var erradas = await Assert.ThrowsAnyAsync<OpenFinanceIndisponivelException>(() => Criar("errado").Provider.ObterItemAsync("abc", default));
         Assert.Contains("180 dias", erradas.Message);
 
-        var opcoes = Options.Create(new OpcoesPluggy());
-        var semCredenciais = new MeuPluggyProvider(
-            new ClientePluggy(new HttpClient(new PluggyGravada()) { BaseAddress = new Uri("https://api.pluggy.ai") }, opcoes, new ChaveApiPluggy(), TimeProvider.System), opcoes);
-        Assert.False(semCredenciais.Configurado);
+        var semCredenciais = new MeuPluggyProvider(Cliente(new PluggyGravada()), new FonteFixa(null));
+        Assert.False(await semCredenciais.ConfiguradoAsync(default));
         var ausentes = await Assert.ThrowsAsync<OpenFinanceIndisponivelException>(() => semCredenciais.ObterItemAsync("abc", default));
-        Assert.Contains("dotnet user-secrets", ausentes.Message);
+        Assert.Contains("Client ID e o Client Secret", ausentes.Message);
     }
+
+    [Fact]
+    public async Task Cada_credencial_tem_a_propria_api_key()
+    {
+        var pluggy = new PluggyGravada();
+        var cliente = Cliente(pluggy);
+
+        Assert.True(await cliente.CredenciaisValidasAsync(new("conta-a", "certo"), default));
+        Assert.False(await cliente.CredenciaisValidasAsync(new("conta-b", "errado"), default));
+
+        // Duas credenciais diferentes: duas API keys, cada uma reaproveitada nas chamadas dela
+        var a = await cliente.ObterApiKeyAsync(new("conta-a", "certo"), default);
+        var c = await cliente.ObterApiKeyAsync(new("conta-c", "certo"), default);
+        Assert.NotEqual(a, c);
+        Assert.Equal(a, await cliente.ObterApiKeyAsync(new("conta-a", "certo"), default));
+        Assert.Equal(c, await cliente.ObterApiKeyAsync(new("conta-c", "certo"), default));
+        Assert.Equal(3, pluggy.Auths);   // a validação de A, a tentativa recusada de B e a de C
+    }
+
+    [Fact]
+    public void O_secret_nunca_aparece_no_texto_da_credencial() =>
+        Assert.DoesNotContain("segredo", new CredenciaisPluggy("id", "segredo").ToString());
 
     [Fact]
     public async Task Transacoes_seguem_o_cursor_next_e_normalizam_sentido_valor_e_data()

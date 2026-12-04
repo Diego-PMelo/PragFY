@@ -41,6 +41,8 @@ services:
       ConnectionStrings__pragfydb: "Host=postgres;Database=pragfy;Username=pragfy;Password=${POSTGRES_PASSWORD}"
       Banco__AplicarMigrations: "true"
       PragFy__TokenConfiguracaoInicial: ${TOKEN_CONFIGURACAO_INICIAL:-}
+      Segredos__Chave: ${CHAVE_SEGREDOS:-}
+      FeatureManagement__CadastroAberto: ${CADASTRO_ABERTO:-true}
       Pluggy__ClientId: ${PLUGGY_CLIENT_ID:-}
       Pluggy__ClientSecret: ${PLUGGY_CLIENT_SECRET:-}
       Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}

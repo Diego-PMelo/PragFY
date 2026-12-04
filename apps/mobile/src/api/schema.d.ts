@@ -859,6 +859,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/eu/meu-pluggy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Se a conta tem credenciais do Meu Pluggy e de onde vêm (o secret nunca volta) */
+        get: operations["ObterCredenciaisMeuPluggy"];
+        /** Confere o Client ID e o Client Secret na Pluggy e guarda, com o secret criptografado */
+        put: operations["SalvarCredenciaisMeuPluggy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notificacoes": {
         parameters: {
             query?: never;
@@ -1258,6 +1276,13 @@ export interface components {
             saldo: number | string;
             /** Format: double */
             limiteCredito: null | number | string;
+        };
+        CredenciaisMeuPluggyResposta: {
+            configuradas: boolean;
+            origem: null | string;
+            clientIdFinal: null | string;
+            /** Format: date-time */
+            atualizadaEm: null | string;
         };
         /** @enum {unknown} */
         Destino: "ContasDaVida" | "Outros" | "Dividas" | "Investido" | "FicouNaConta" | "Transacoes" | "Servicos";
@@ -1861,6 +1886,10 @@ export interface components {
             /** Format: double */
             reservaAtual: null | number | string;
             textoLivre: null | string;
+        };
+        SalvarCredenciaisMeuPluggyRequisicao: {
+            clientId: null | string;
+            clientSecret: null | string;
         };
         SimulacaoRenegociacao: {
             divida: components["schemas"]["DividaPlano"];
@@ -2841,6 +2870,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ObterCredenciaisMeuPluggy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredenciaisMeuPluggyResposta"];
+                };
+            };
+        };
+    };
+    SalvarCredenciaisMeuPluggy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalvarCredenciaisMeuPluggyRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CredenciaisMeuPluggyResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
