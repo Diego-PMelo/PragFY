@@ -1,11 +1,16 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.Extensions.Options;
+using System.Security.Cryptography;
+using System.Text;
 using PragFy.Domain.OpenFinance;
 
 namespace PragFy.Infrastructure.OpenFinance.Pluggy;
 
-/// <summary>Seção "Pluggy": credenciais pessoais do Meu Pluggy (dotnet user-secrets / Key Vault).</summary>
+/// <summary>
+/// Seção "Pluggy": as credenciais do Meu Pluggy do dono do servidor (dotnet user-secrets / .env).
+/// Valem só para a conta do dono enquanto ela não cadastra as próprias no app; as outras contas usam as delas.
+/// </summary>
 public sealed class OpcoesPluggy
 {
     public const string Secao = "Pluggy";
@@ -15,30 +20,62 @@ public sealed class OpcoesPluggy
     public string UrlBase { get; set; } = "https://api.pluggy.ai";
 
     public bool Configurado => !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(ClientSecret);
+
+    public CredenciaisPluggy? Credenciais => Configurado ? new(ClientId!.Trim(), ClientSecret!.Trim()) : null;
 }
 
-/// <summary>Guarda a API key da Pluggy entre requisições (vale 2 horas; renovamos antes).</summary>
-public sealed class ChaveApiPluggy
+/// <summary>Client ID e Client Secret de uma aplicação no dashboard.pluggy.ai.</summary>
+public sealed record CredenciaisPluggy(string ClientId, string ClientSecret)
+{
+    // Nunca imprimir o secret em log
+    public override string ToString() => $"CredenciaisPluggy {{ ClientId = {ClientId} }}";
+}
+
+/// <summary>Guarda a API key da Pluggy de cada credencial entre requisições (vale 2 horas; renovamos antes).</summary>
+public sealed class ChavesApiPluggy
 {
     public static readonly TimeSpan Validade = TimeSpan.FromMinutes(110);
 
-    public SemaphoreSlim Trava { get; } = new(1, 1);
-    public string? Valor { get; set; }
-    public DateTimeOffset ExpiraEm { get; set; }
+    internal sealed class Entrada
+    {
+        public SemaphoreSlim Trava { get; } = new(1, 1);
+        public string? Valor { get; set; }
+        public DateTimeOffset ExpiraEm { get; set; }
+    }
+
+    private readonly ConcurrentDictionary<string, Entrada> _porCredencial = new();
+
+    /// <summary>Pela credencial inteira: trocar o secret pede uma API key nova.</summary>
+    internal Entrada Para(CredenciaisPluggy c) =>
+        _porCredencial.GetOrAdd(c.ClientId + ":" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(c.ClientSecret))), _ => new());
 }
 
 /// <summary>
 /// Cliente HTTP da API REST da Pluggy (https://api.pluggy.ai), escrito a partir do OpenAPI oficial.
-/// Autentica com Client ID e Client Secret em POST /auth e renova a API key sozinho.
+/// Autentica com Client ID e Client Secret em POST /auth e renova a API key sozinho. Cada chamada diz com que credencial.
 /// </summary>
-public sealed class ClientePluggy(HttpClient http, IOptions<OpcoesPluggy> opcoes, ChaveApiPluggy chave, TimeProvider relogio)
+public sealed class ClientePluggy(HttpClient http, ChavesApiPluggy chaves, TimeProvider relogio)
 {
     private sealed record AuthResposta(string ApiKey);
 
-    public async Task<string> ObterApiKeyAsync(CancellationToken ct, bool forcarNova = false)
+    /// <summary>A Pluggy aceita a credencial? Falso quando ela recusa (401/403); outros erros viram exceção.</summary>
+    public async Task<bool> CredenciaisValidasAsync(CredenciaisPluggy c, CancellationToken ct)
     {
-        var agora = relogio.GetUtcNow();
-        if (!forcarNova && chave.Valor is not null && chave.ExpiraEm > agora)
+        try
+        {
+            await ObterApiKeyAsync(c, ct, forcarNova: true);
+            return true;
+        }
+        catch (CredenciaisRecusadasException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<string> ObterApiKeyAsync(CredenciaisPluggy c, CancellationToken ct, bool forcarNova = false)
+    {
+        var chave = chaves.Para(c);
+        if (!forcarNova && chave.Valor is not null && chave.ExpiraEm > relogio.GetUtcNow())
             return chave.Valor;
 
         await chave.Trava.WaitAsync(ct);
@@ -47,21 +84,16 @@ public sealed class ClientePluggy(HttpClient http, IOptions<OpcoesPluggy> opcoes
             if (!forcarNova && chave.Valor is not null && chave.ExpiraEm > relogio.GetUtcNow())
                 return chave.Valor;
 
-            var o = opcoes.Value;
-            if (!o.Configurado)
-                throw new OpenFinanceIndisponivelException(
-                    "Credenciais do Meu Pluggy não configuradas. Defina Pluggy:ClientId e Pluggy:ClientSecret com dotnet user-secrets.");
-
-            using var resposta = await http.PostAsJsonAsync("/auth", new { clientId = o.ClientId, clientSecret = o.ClientSecret }, ct);
-            if (resposta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                throw new OpenFinanceIndisponivelException(
-                    $"A Pluggy recusou as credenciais ({(int)resposta.StatusCode}). Confira o Client ID e se o Client Secret venceu (validade de 180 dias).");
+            using var resposta = await http.PostAsJsonAsync("/auth", new { clientId = c.ClientId, clientSecret = c.ClientSecret }, ct);
+            if (resposta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.BadRequest)
+                throw new CredenciaisRecusadasException(
+                    $"A Pluggy recusou as credenciais do Meu Pluggy ({(int)resposta.StatusCode}). Confira o Client ID e se o Client Secret venceu (validade de 180 dias).");
             resposta.EnsureSuccessStatusCode();
 
             var auth = await resposta.Content.ReadFromJsonAsync<AuthResposta>(ct)
                        ?? throw new OpenFinanceIndisponivelException("Resposta vazia da Pluggy em /auth.");
             chave.Valor = auth.ApiKey;
-            chave.ExpiraEm = relogio.GetUtcNow() + ChaveApiPluggy.Validade;
+            chave.ExpiraEm = relogio.GetUtcNow() + ChavesApiPluggy.Validade;
             return auth.ApiKey;
         }
         finally
@@ -71,11 +103,11 @@ public sealed class ClientePluggy(HttpClient http, IOptions<OpcoesPluggy> opcoes
     }
 
     /// <summary>GET autenticado. Com <paramref name="nuloSe404"/>, 404 vira <c>default</c>.</summary>
-    public async Task<T?> GetAsync<T>(string caminho, CancellationToken ct, bool nuloSe404 = false)
+    public async Task<T?> GetAsync<T>(CredenciaisPluggy c, string caminho, CancellationToken ct, bool nuloSe404 = false)
     {
         for (var tentativa = 0; ; tentativa++)
         {
-            var apiKey = await ObterApiKeyAsync(ct, forcarNova: tentativa > 0);
+            var apiKey = await ObterApiKeyAsync(c, ct, forcarNova: tentativa > 0);
             using var req = new HttpRequestMessage(HttpMethod.Get, caminho);
             req.Headers.Add("X-API-KEY", apiKey);
             using var resposta = await http.SendAsync(req, ct);
@@ -93,3 +125,6 @@ public sealed class ClientePluggy(HttpClient http, IOptions<OpcoesPluggy> opcoes
         }
     }
 }
+
+/// <summary>A Pluggy recusou o Client ID e o Client Secret.</summary>
+public sealed class CredenciaisRecusadasException(string mensagem) : OpenFinanceIndisponivelException(mensagem);

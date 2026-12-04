@@ -67,11 +67,19 @@ builder.Services.AddDataProtection()
     .SetApplicationName("PragFy")
     .PersistKeysToDbContext<PragFyDbContext>();
 builder.Services.AddSingleton<ProtecaoDeTexto>();
+
+// Segredos dos usuários (o Client Secret do Meu Pluggy), com a chave fora do banco (Segredos:Chave, CHAVE_SEGREDOS no .env)
+builder.Services.Configure<OpcoesSegredos>(builder.Configuration.GetSection(OpcoesSegredos.Secao));
+if (builder.Environment.IsDevelopment())
+    builder.Services.PostConfigure<OpcoesSegredos>(o => { if (!o.Configurado) o.Chave = OpcoesSegredos.ChaveDeDesenvolvimento; });
+builder.Services.AddSingleton<CofreDeSegredos>();
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Open Finance: Meu Pluggy com as credenciais pessoais (Pluggy:ClientId / Pluggy:ClientSecret, ADR 0007)
+// Open Finance: Meu Pluggy com as credenciais de cada conta (ADR 0007 e 0015). As do servidor
+// (Pluggy:ClientId / Pluggy:ClientSecret) valem só para a conta do dono, enquanto ela não cadastra as próprias.
 builder.Services.Configure<OpcoesPluggy>(builder.Configuration.GetSection(OpcoesPluggy.Secao));
-builder.Services.AddSingleton<ChaveApiPluggy>();
+builder.Services.AddSingleton<ChavesApiPluggy>();
+builder.Services.AddScoped<IFonteDeCredenciaisPluggy, FonteDeCredenciaisPluggy>();
 builder.Services.AddHttpClient<ClientePluggy>((sp, http) =>
     http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<OpcoesPluggy>>().Value.UrlBase));
 builder.Services.AddScoped<IOpenFinanceProvider, MeuPluggyProvider>();
@@ -141,6 +149,7 @@ app.MapConta();
 app.MapCategorias();
 app.MapDiagnostico();
 app.MapOpenFinance();
+app.MapMeuPluggy();
 app.MapNotificacoes();
 app.MapDispositivos();
 app.MapPlano();

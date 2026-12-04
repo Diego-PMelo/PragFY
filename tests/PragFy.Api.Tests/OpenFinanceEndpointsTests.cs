@@ -473,7 +473,7 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         {
             var r = await client.PostAsJsonAsync("/api/conexoes", new { itemId = Guid.NewGuid() });
             Assert.Equal(HttpStatusCode.ServiceUnavailable, r.StatusCode);
-            Assert.Contains("Pluggy:ClientId", await r.Content.ReadAsStringAsync());
+            Assert.Contains("credenciais do Meu Pluggy", await r.Content.ReadAsStringAsync());
         }
         finally
         {

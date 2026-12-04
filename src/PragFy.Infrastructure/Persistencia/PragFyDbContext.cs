@@ -27,6 +27,7 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
     public DbSet<Categoria> Categorias => Set<Categoria>();
     public DbSet<Diagnostico> Diagnosticos => Set<Diagnostico>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+    public DbSet<CredencialPluggy> CredenciaisPluggy => Set<CredencialPluggy>();
     public DbSet<Conexao> Conexoes => Set<Conexao>();
     public DbSet<Conta> Contas => Set<Conta>();
     public DbSet<Transacao> Transacoes => Set<Transacao>();
@@ -196,6 +197,15 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
 
     private static void ConfigurarOpenFinance(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<CredencialPluggy>(e =>
+        {
+            e.ToTable("credenciais_pluggy");
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => c.UsuarioId).IsUnique();   // uma credencial por conta
+            e.HasOne<Usuario>().WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.ClientId).HasMaxLength(100);
+        });
+
         modelBuilder.Entity<Conexao>(e =>
         {
             e.ToTable("conexoes");

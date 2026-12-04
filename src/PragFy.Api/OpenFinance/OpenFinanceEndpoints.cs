@@ -160,8 +160,8 @@ public static class OpenFinanceEndpoints
                 ["itemId"] = ["Cole o itemId do Dashboard da Pluggy (formato 1a2b3c4d-...)."],
             });
 
-        if (!openFinance.Configurado)
-            return Indisponivel("Credenciais do Meu Pluggy não configuradas. Defina Pluggy:ClientId e Pluggy:ClientSecret com dotnet user-secrets.");
+        if (!await openFinance.ConfiguradoAsync(ct))
+            return Indisponivel("Esta conta ainda não tem as credenciais do Meu Pluggy. Cadastre o Client ID e o Client Secret antes de conectar um banco.");
 
         // O itemId é único no sistema inteiro, não só por usuário: quem cola o itemId de outra pessoa não lê o banco dela
         var dono = await db.Conexoes.IgnoreQueryFilters().Where(c => c.ItemId == itemId).Select(c => c.UsuarioId).FirstOrDefaultAsync(ct);

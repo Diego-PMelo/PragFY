@@ -2,6 +2,31 @@ using PragFy.Domain.Usuarios;
 
 namespace PragFy.Domain.OpenFinance;
 
+/// <summary>
+/// As credenciais do Meu Pluggy de uma conta (o Client ID e o Client Secret da aplicação dela no dashboard.pluggy.ai).
+/// Cada conta lê só os bancos que conectou no próprio Meu Pluggy. O secret fica criptografado, ligado ao usuário.
+/// </summary>
+public sealed class CredencialPluggy : IDadoDoUsuario
+{
+    public Guid Id { get; private set; }
+    public string UsuarioId { get; private set; } = null!;
+    public string ClientId { get; private set; } = null!;
+    public string SecretProtegido { get; private set; } = null!;
+    public DateTimeOffset AtualizadaEm { get; private set; }
+
+    private CredencialPluggy() { }
+
+    public static CredencialPluggy Criar(string usuarioId, string clientId, string secretProtegido, DateTimeOffset agora) =>
+        new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId, ClientId = clientId, SecretProtegido = secretProtegido, AtualizadaEm = agora };
+
+    public void Trocar(string clientId, string secretProtegido, DateTimeOffset agora)
+    {
+        ClientId = clientId;
+        SecretProtegido = secretProtegido;
+        AtualizadaEm = agora;
+    }
+}
+
 /// <summary>Um banco conectado. Na edição Pessoal, um item do Meu Pluggy cadastrado pelo usuário.</summary>
 public sealed class Conexao : IDadoDoUsuario
 {

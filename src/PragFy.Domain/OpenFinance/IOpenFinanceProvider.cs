@@ -84,8 +84,11 @@ public sealed record InvestimentoExterno(
 /// </summary>
 public interface IOpenFinanceProvider
 {
-    /// <summary>Indica se as credenciais estão configuradas.</summary>
-    bool Configurado { get; }
+    /// <summary>A conta logada (ou a da tarefa) tem credenciais para ler os bancos dela.</summary>
+    Task<bool> ConfiguradoAsync(CancellationToken ct);
+
+    /// <summary>O agregador aceita estas credenciais? Falso quando ele recusa.</summary>
+    Task<bool> CredenciaisValidasAsync(string clientId, string clientSecret, CancellationToken ct);
 
     /// <summary>Dados do item, ou nulo se não existir ou não pertencer a estas credenciais.</summary>
     Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct);
@@ -103,4 +106,4 @@ public interface IOpenFinanceProvider
 }
 
 /// <summary>Credenciais ausentes ou recusadas pelo agregador.</summary>
-public sealed class OpenFinanceIndisponivelException(string mensagem, Exception? interna = null) : Exception(mensagem, interna);
+public class OpenFinanceIndisponivelException(string mensagem, Exception? interna = null) : Exception(mensagem, interna);

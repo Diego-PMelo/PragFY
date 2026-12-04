@@ -14,9 +14,9 @@ O PragFy terá duas edições, na **mesma base de código**:
 
 | | **Pessoal** (em desenvolvimento) | **Comercial** (ideia inicial, mais tarde) |
 |---|---|---|
-| Para quem | Só o dono | Qualquer pessoa |
-| Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais pessoais e os `itemId` cadastrados | Plano pago da Pluggy, com o widget Pluggy Connect dentro do app |
-| Cadastro | Fechado: só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
+| Para quem | O dono e quem ele deixar entrar no servidor (pelo Tailscale), cada um com o próprio Meu Pluggy | Qualquer pessoa |
+| Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais de cada conta e os `itemId` cadastrados | Plano pago da Pluggy, com o widget Pluggy Connect dentro do app |
+| Cadastro | Aberto para quem alcança o servidor ([ADR 0015](decisoes/0015-credenciais-do-meu-pluggy-por-conta.md)); com `CADASTRO_ABERTO=false`, só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
 | Distribuição | APK de Android pelo build interno do EAS | App Store e Google Play |
 | Privacidade | Proteção técnica dos dados | A técnica e mais a parte formal da LGPD: termos, política, consentimentos, encarregado de dados |
 | Cobrança | Não há | Assinatura, a definir |
@@ -123,7 +123,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 - **`PragFy.Api`:**
   - endpoints;
   - autenticação com **ASP.NET Core Identity** e tokens bearer, nas rotas `/api/auth/login`, `/api/auth/refresh` e `/api/auth/register`:
-    - **Primeiro acesso na Pessoal:** com o banco sem contas, o app abre a tela "Crie sua conta" e o `/api/auth/register` aceita **uma** conta, a do dono. Depois dela, o cadastro fecha (403). Fora do desenvolvimento, esse primeiro cadastro também exige o header `X-Token-Configuracao` com o valor de `PragFy:TokenConfiguracaoInicial`, que fica no Key Vault. Assim ninguém consegue ocupar a conta do dono numa API recém-publicada. Na Comercial, a flag `CadastroAberto` libera o cadastro para todos.
+    - **Cadastro na Pessoal:** aberto por padrão (`CadastroAberto`), porque o servidor só é alcançável pelo Tailscale e cada conta lê só o próprio Meu Pluggy ([ADR 0015](decisoes/0015-credenciais-do-meu-pluggy-por-conta.md)). Depois de criar a conta, o app pede as credenciais do Meu Pluggy dela. Com `CADASTRO_ABERTO=false`, vale a regra antiga: o `/api/auth/register` aceita **uma** conta, a do dono, e depois responde 403. Nesse modo, fora do desenvolvimento, o primeiro cadastro exige o header `X-Token-Configuracao` com o valor de `PragFy:TokenConfiguracaoInicial`.
     - **Senha:** mínimo de 10 caracteres, sem regras de composição (NIST SP 800-63B), e bloqueio após 5 tentativas erradas.
     - **Validação do token a cada requisição:** o token deixa de valer se a conta for apagada ou se o carimbo de segurança mudar, por exemplo numa troca de senha.
     - **Chaves de criptografia** (tokens e texto livre) na tabela `chaves_protecao_dados`, para sobreviverem a reinícios; em produção, protegidas pelo Key Vault;
@@ -172,16 +172,19 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 **Edição Pessoal (agora): a [Pluggy](https://pluggy.ai), pelo [Meu Pluggy](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use).** A Pluggy é um agregador regulado. O Meu Pluggy é o app gratuito dela para pessoas físicas conectarem os próprios bancos. Um desenvolvedor pode ler esses dados pela mesma API da Pluggy, de graça e sem due diligence, desde que sejam os **próprios dados e para uso pessoal**.
 
-**Configuração (feita uma vez, pelo dono, nos sites da Pluggy):**
+**Configuração (feita uma vez, por cada pessoa, nos sites da Pluggy):**
 1. No [meu.pluggy.ai](https://meu.pluggy.ai), conectar cada banco pelo Open Finance. Cada banco é autorizado no próprio app do banco.
 2. No [Dashboard da Pluggy](https://dashboard.pluggy.ai), com a mesma conta, criar uma aplicação e ativar o conector **MeuPluggy** (Customization → Connectors → grupo "Personal").
 3. Na página **Demo** da aplicação, clicar em "Connect Account", escolher **MeuPluggy** e entrar com a conta do Meu Pluggy. Cada banco conectado vira um **item**, com um `itemId`.
 4. Copiar o **Client ID**, o **Client Secret** (mostrado uma vez só) e os `itemId` de cada item.
 
 **Como a API do PragFy usa:**
-- **Credenciais pessoais:**
-  - `Pluggy:ClientId` e `Pluggy:ClientSecret` ficam no `dotnet user-secrets` no desenvolvimento e no Key Vault em produção, nunca no Git;
-  - o Client Secret vale 180 dias, então o app avisa antes de vencer.
+- **Credenciais de cada conta** ([ADR 0015](decisoes/0015-credenciais-do-meu-pluggy-por-conta.md)):
+  - cada conta cola o Client ID e o Client Secret dela no app, no segundo passo do cadastro ou em Bancos conectados (`PUT /api/eu/meu-pluggy`). A API confere na Pluggy antes de guardar;
+  - o secret fica criptografado (AES-256-GCM, tabela `credenciais_pluggy`), com a chave fora do banco (`CHAVE_SEGREDOS` no `.env`). O app nunca recebe o secret de volta;
+  - toda chamada à Pluggy usa a credencial da conta dona da conexão, inclusive no job diário;
+  - `Pluggy:ClientId` e `Pluggy:ClientSecret` do servidor (`dotnet user-secrets` no desenvolvimento, `.env` em produção, nunca no Git) valem só para a conta do dono, enquanto ela não cadastra as próprias;
+  - o Client Secret vale 180 dias. Quando vence, a conta cola o novo em Bancos conectados.
 - **Autenticação:** `POST /auth` troca as credenciais por uma API key que vale 2 horas. O cliente renova essa chave sozinho.
 - **Conexões:** a API da Pluggy **não lista** os items de uma conta Meu Pluggy. Por isso, cada `itemId` é cadastrado no PragFy, na tabela `conexoes`, por um endpoint de administração. A partir daí, a API consulta o status, o banco e a validade da autorização com `GET /items/{id}`. **Cada `itemId` pertence a uma conta só, no sistema inteiro** (índice único em `conexoes.item_id`). Quem tenta cadastrar o `itemId` de outra conta recebe 409, e o banco continua só com a conta dona.
 - **Sincronização:** um job diário lê `/accounts`, `/transactions`, `/bills` (faturas do cartão), `/loans` (empréstimos) e `/investments` (caixinhas e investimentos) de cada item.
