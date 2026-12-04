@@ -35,11 +35,16 @@ O dono quer ver o dinheiro **quando ele sai da conta**:
    - **Só o dono vê e usa** (filtro por usuário).
    - **Apagar** remove as regras "lembrar" e as sugestões de economia da categoria. As transações dela voltam para a classificação automática.
 
+5. **Serviço é serviço, qualquer que seja o meio.** O nome do serviço online conhecido (`Servicos.Reconhecer`) é verificado antes do Pix e da TED nas saídas: um Pix para a Uber vai para Transporte por app, e um Pix para o iFood pelo app vai para Delivery. Isso revê a regra das ADRs [0012](0012-transacoes-pix-ted-e-emprestimo.md) e [0013](0013-servicos-online.md), em que todo Pix ia para Transações.
+   - **O iFood Pago fica em Transações (PIX).** É o banco por onde restaurantes da cidade recebem, não o app.
+   - **O Pix recebido de um serviço** (um reembolso da Uber, por exemplo) continua entrada, como antes.
+
 ## Consequências
 - **Nos dados reais de novembro, o Saiu passa de R$ 6.156,17 para R$ 6.225,67:**
   - saem as compras no cartão (R$ 350,30);
   - entra o pagamento da fatura (R$ 419,80).
 - **R$ 1.108,25 em compras no débito vão para Transações:** R$ 664,40 que estavam em Outros e R$ 443,85 que estavam em Contas da vida. Ficam em Serviços R$ 205,01.
+- **Nos dados reais, 38 Pix saem de Transações (PIX) e vão para Serviços:** 34 para a Uber (R$ 584,79), 3 para a Nuuvem, que entrou em Apps e jogos (R$ 531,75), e 1 para o iFood (R$ 126,48).
 - **O mês típico do plano segue a mesma regra.** Ele continua olhando as transações do cartão para separar os fixos da fatura (as assinaturas), sem somá-las no custo de vida.
 - **As sugestões de economia da IA continuam olhando todas as compras,** inclusive as do cartão, porque mostram onde dá para cortar.
 - **A diferença entre o valor pago e a soma dos itens aparece em "Outros lançamentos",** como na fatura aberta. No Nubank sobram cerca de R$ 93 por mês que não vêm nas transações da Pluggy.

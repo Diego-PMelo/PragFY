@@ -67,8 +67,8 @@ public class CategorizacaoTests
     [InlineData("Compra no débito - BURGER KING", Direcao.Saida, "Shopping", "delivery")]
     [InlineData("Compra no débito - FARMACIAS EXEMPLO", Direcao.Saida, "Shopping", "saude")]
     [InlineData("Compra no débito - CENTRO OTICO MODELO", Direcao.Saida, "Shopping", "saude")]
-    [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]   // todo Pix, até para empresa
-    [InlineData("Transferência enviada pelo Pix - NUUVEM LTDA", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]
+    [InlineData("Transferência enviada pelo Pix - IFOOD PAGO INSTITUICAO DE PAGAMENTO S A", Direcao.Saida, "Services", CatalogoCategorias.PixSaida)]   // o banco do iFood, não o app
+    [InlineData("Transferência enviada pelo Pix - NUUVEM LTDA", Direcao.Saida, "Services", CatalogoCategorias.AppsEJogos)]
     [InlineData("LATAM AIR*FMYZJS", Direcao.Saida, "Airport and airlines", "lazer")]
     [InlineData("EBN*CRUNCHYRO", Direcao.Saida, "Services", "streaming")]
     [InlineData("EC *MELIMAIS", Direcao.Saida, "Online shopping", "streaming")]
@@ -92,11 +92,12 @@ public class CategorizacaoTests
         Assert.Equal((esperado, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
     }
 
-    // Todo Pix e toda TED vão para Transações, de pessoa ou de empresa, nos dois sentidos
+    // Todo Pix e toda TED vão para Transações, de pessoa ou de empresa, nos dois sentidos; só o Pix para um serviço online conhecido vai para Serviços
     [Theory]
     [InlineData("Transferência enviada pelo Pix|Clara Ribeiro Nunes", Direcao.Saida, "Transfers", CatalogoCategorias.PixSaida)]
     [InlineData("Transferência enviada pelo Pix - CLARA RIBEIRO NUNES", Direcao.Saida, "Transfers", CatalogoCategorias.PixSaida)]
-    [InlineData("Transferência enviada pelo Pix|UBER DO BRASIL TECNOLOGIA LTDA", Direcao.Saida, "Taxi and ride-hailing", CatalogoCategorias.PixSaida)]
+    [InlineData("Transferência enviada pelo Pix|UBER DO BRASIL TECNOLOGIA LTDA", Direcao.Saida, "Taxi and ride-hailing", CatalogoCategorias.TransporteApp)]
+    [InlineData("Transferência enviada pelo Pix|IFOOD.COM AGENCIA DE RESTAURANTES ONLINE S.A.", Direcao.Saida, "Food delivery", CatalogoCategorias.DeliveryApp)]
     [InlineData("Transferência enviada pelo Pix|CLARO S A", Direcao.Saida, "Telecommunications", CatalogoCategorias.PixSaida)]
     [InlineData("Pagamento de Pix", Direcao.Saida, "Transfer - PIX", CatalogoCategorias.PixSaida)]
     [InlineData("Transferência Recebida|JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transfers", CatalogoCategorias.PixEntrada)]   // sem dizer o meio: Pix
