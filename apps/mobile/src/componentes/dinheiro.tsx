@@ -11,7 +11,8 @@ import type { Extrato, TotalPorDestino } from '@/api/client';
 import { useCategorias, usePatrimonio } from '@/api/consultas';
 import { useSincronizando } from '@/api/sincronizacao';
 import { Icone, type NomeIcone } from '@/componentes/icone';
-import { Cartao } from '@/componentes/ui';
+import { LinhaDeLista } from '@/componentes/blocos';
+import { Cartao, Grupo } from '@/componentes/ui';
 import { DESTINOS, useCores, type IdDestino } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { mesAtual, nomeDoMes, porcento, somarMeses } from '@/util/datas';
@@ -324,30 +325,23 @@ export function Dividas() {
       : []),
   ];
   return (
-    <Cartao>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={[fonte('700'), { flex: 1, color: c.texto, fontSize: 15 }]}>Dívidas</Text>
-        {itens.length > 0 ? <Text style={[fonte('800'), { color: c.vermelho, fontSize: 16 }]}>{formatarReais(p.deve)}</Text> : null}
-      </View>
-      {itens.length === 0 ? <Text style={[fonte(), { color: c.texto2, fontSize: 13.5 }]}>Nenhuma dívida nos bancos conectados.</Text> : null}
+    <Grupo titulo="Dívidas" total={itens.length > 0 ? <Text style={[fonte('700'), { color: c.vermelho, fontSize: 13 }]}>{formatarReais(p.deve)}</Text> : undefined}>
+      {itens.length === 0 ? (
+        <LinhaDeLista icone="checkmark-circle-outline" tom="verde" titulo="Nenhuma dívida" texto="Nada em aberto nos bancos conectados." />
+      ) : null}
       {itens.map((i) => (
-        <Pressable
+        <LinhaDeLista
           key={i.chave}
-          accessibilityRole="button"
-          accessibilityLabel={`${i.rotulo}, ${formatarReais(i.valor)}. Ver detalhes`}
+          icone={i.chave === 'cartao' ? 'card-outline' : 'cash-outline'}
+          tom="vermelho"
+          titulo={i.rotulo}
+          texto={i.sub}
+          valor={formatarReais(i.valor)}
+          rotulo={`${i.rotulo}, ${formatarReais(i.valor)}. Ver detalhes`}
           onPress={i.abrir}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 4, opacity: pressed ? 0.6 : 1 })}>
-          <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-            <Text style={[fonte('500'), { color: c.texto, fontSize: 14.5 }]} numberOfLines={1}>
-              {i.rotulo}
-            </Text>
-            {i.sub ? <Text style={[fonte(), { color: c.apagado, fontSize: 12.5 }]}>{i.sub}</Text> : null}
-          </View>
-          <Text style={[fonte('700'), { color: c.texto, fontSize: 14.5 }]}>{formatarReais(i.valor)}</Text>
-          <Icone nome="chevron-forward" cor={c.apagado} tamanho={16} />
-        </Pressable>
+        />
       ))}
-    </Cartao>
+    </Grupo>
   );
 }
 

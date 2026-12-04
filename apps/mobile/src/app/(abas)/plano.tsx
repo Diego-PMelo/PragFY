@@ -5,11 +5,11 @@ import { Pressable, Switch, Text, View } from 'react-native';
 
 import { api, type Plano } from '@/api/client';
 import { useIA, usePlano } from '@/api/consultas';
-import { Cabecalho, IndicadorFase, Secao } from '@/componentes/blocos';
+import { Cabecalho, IndicadorFase } from '@/componentes/blocos';
 import { MesNormal } from '@/componentes/dinheiro';
 import { SeloIA } from '@/componentes/ia';
 import { Icone } from '@/componentes/icone';
-import { Aviso, Botao, Campo, Carregando, Cartao, Pergunta, Tela, Texto, Titulo } from '@/componentes/ui';
+import { Aviso, Botao, Campo, Carregando, Cartao, Grupo, Pergunta, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useCores, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { mesCurto, mesDaqui, porcento } from '@/util/datas';
@@ -57,8 +57,7 @@ export default function PlanoTela() {
           ) : null
         }
       />
-      <IndicadorFase fase={numeroDaFase(p)} progresso={progressoDaFase(p)} proximoPasso={proximoPasso(p)} />
-      <Texto fraco>{p.motivoFase}</Texto>
+      <IndicadorFase fase={numeroDaFase(p)} progresso={progressoDaFase(p)} motivo={p.motivoFase} proximoPasso={proximoPasso(p)} />
       {p.rendaExtra ? (
         <Aviso tipo="info">
           Nos últimos {p.rendaExtra.meses} meses entraram {formatarReais(p.rendaExtra.total)} de 13º, férias e saque-aniversário do FGTS. Não contam no mês normal. {p.rendaExtra.sugestao}
@@ -165,16 +164,17 @@ function PlanoDividas({ plano }: { plano: Plano }) {
           ))}
         </View>
         <Texto fraco>Saldo das dívidas mês a mês, de hoje até zerar.</Texto>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: ajustar }}
+          onPress={() => setAjustar((v) => !v)}
+          hitSlop={6}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 12, borderTopWidth: 1, borderTopColor: cores.borda, opacity: pressed ? 0.6 : 1 })}>
+          <Icone nome="options-outline" cor={cores.link} tamanho={16} />
+          <Text style={[fonte('600'), { flex: 1, color: cores.link, fontSize: 14 }]}>Ajustar como pagar</Text>
+          <Icone nome={ajustar ? 'chevron-up' : 'chevron-down'} cor={cores.link} tamanho={16} />
+        </Pressable>
       </Cartao>
-
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: ajustar }}
-        onPress={() => setAjustar((v) => !v)}
-        style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 }}>
-        <Text style={[fonte('600'), { color: cores.link, fontSize: 14 }]}>Ajustar como pagar</Text>
-        <Text style={[fonte('600'), { color: cores.link, fontSize: 14 }]}>{ajustar ? '−' : '+'}</Text>
-      </Pressable>
       {ajustar ? (
       <Cartao>
         <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Como pagar</Text>
@@ -213,20 +213,36 @@ function PlanoDividas({ plano }: { plano: Plano }) {
       </Cartao>
       ) : null}
 
-      <Secao titulo={`Ordem de pagamento · ${formatarReais(d.totalDividas)} hoje`} />
-      {d.dividas.map((x) => (
-        <Cartao key={x.id} cor={x.cara ? cores.vermelho : cores.ambar}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700'), flexShrink: 1 }}>{x.ordem}. {x.nome}</Text>
-            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>{formatarReais(x.saldo)}</Text>
-          </View>
-          <Texto fraco>
-            {x.banco ? `${x.banco} · ` : ''}~{porcento(x.taxaMensal)} ao mês{x.taxaEstimada ? ' (média do mercado: o banco não informou)' : ''}
-          </Texto>
-          <Texto fraco>{x.quitadaNoMes ? `Quitada em ${mesDaqui(Number(x.quitadaNoMes))}` : 'Ainda não quita no prazo do plano'}</Texto>
-          {x.podeRenegociar ? <Botao titulo="Como renegociar" tipo="secundario" onPress={() => router.push(`/renegociar/${x.id}`)} /> : null}
-        </Cartao>
-      ))}
+      <Grupo titulo="Ordem de pagamento" total={`${formatarReais(d.totalDividas)} hoje`} recuo={56}>
+        {d.dividas.map((x) => {
+          const cor = x.cara ? cores.vermelho : cores.ambar;
+          return (
+            <View key={x.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
+              <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: x.cara ? cores.vermelhoSuave : cores.ambarSuave }}>
+                <Text style={[fonte('800'), { color: cor, fontSize: 14 }]}>{x.ordem}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Text style={[fonte('600'), { flex: 1, color: cores.texto, fontSize: 14.5 }]}>{x.nome}</Text>
+                  <Text style={[fonte('700'), { color: cores.texto, fontSize: 14.5 }]}>{formatarReais(x.saldo)}</Text>
+                </View>
+                <Text style={[fonte(), { color: cores.apagado, fontSize: 12.5, lineHeight: 17 }]}>
+                  {x.banco ? `${x.banco} · ` : ''}~{porcento(x.taxaMensal)} ao mês{x.taxaEstimada ? ' (média do mercado: o banco não informou)' : ''}
+                </Text>
+                <Text style={[fonte('500'), { color: x.quitadaNoMes ? cores.texto2 : cor, fontSize: 12.5 }]}>
+                  {x.quitadaNoMes ? `Quitada em ${mesDaqui(Number(x.quitadaNoMes))}` : 'Ainda não quita no prazo do plano'}
+                </Text>
+                {x.podeRenegociar ? (
+                  <Pressable accessibilityRole="link" onPress={() => router.push(`/renegociar/${x.id}`)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
+                    <Text style={[fonte('600'), { color: cores.link, fontSize: 13.5 }]}>Como renegociar</Text>
+                    <Icone nome="chevron-forward" cor={cores.link} tamanho={14} />
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+      </Grupo>
 
       {d.soOMinimo.map((m) => (
         <Aviso key={m.nome}>
@@ -234,12 +250,20 @@ function PlanoDividas({ plano }: { plano: Plano }) {
         </Aviso>
       ))}
 
-      <Cartao>
-        <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Os 3 passos</Text>
-        <Texto>1. Parar de aumentar a dívida: guarde o cartão e use Pix ou débito.</Texto>
-        <Texto>2. Trocar a dívida cara por uma mais barata (veja &quot;Como renegociar&quot;).</Texto>
-        <Texto>3. Quitar na ordem: cada dívida quitada libera dinheiro para a próxima.</Texto>
-      </Cartao>
+      <Grupo titulo="Os 3 passos" recuo={56}>
+        {[
+          'Parar de aumentar a dívida: guarde o cartão e use Pix ou débito.',
+          'Trocar a dívida cara por uma mais barata (veja "Como renegociar").',
+          'Quitar na ordem: cada dívida quitada libera dinheiro para a próxima.',
+        ].map((passo, i) => (
+          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 }}>
+            <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: cores.destaqueSuave }}>
+              <Text style={[fonte('800'), { color: cores.link, fontSize: 14 }]}>{i + 1}</Text>
+            </View>
+            <Text style={[fonte(), { flex: 1, color: cores.texto, fontSize: 14, lineHeight: 20 }]}>{passo}</Text>
+          </View>
+        ))}
+      </Grupo>
     </>
   );
 }
@@ -313,11 +337,11 @@ function PlanoCarteira({ plano }: { plano: Plano }) {
             <Text style={{ ...fonte(), color: cores.texto, ...fonte('600'), width: 110, textAlign: 'right' }}>{formatarReais(f.valorDoMes)}</Text>
           </View>
         ))}
+        <Texto fraco>O PragFy não indica produtos nem movimenta seu dinheiro. Mostra a proporção por classe e explica cada opção para você escolher.</Texto>
       </Cartao>
       {c.ajustes.map((a) => (
         <Aviso key={a} tipo="info">{a}</Aviso>
       ))}
-      <Texto fraco>O PragFy não indica produtos nem movimenta seu dinheiro. Mostra a proporção por classe e explica cada opção para você escolher.</Texto>
     </>
   );
 }

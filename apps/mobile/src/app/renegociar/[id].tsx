@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { useIA, useRenegociacao } from '@/api/consultas';
-import { AvisoPendente, Cabecalho, CartaoDestaque, ItemAcao, Secao } from '@/componentes/blocos';
-import { Aviso, Botao, Carregando, Cartao, Tela, Texto } from '@/componentes/ui';
+import { AvisoPendente, Cabecalho, CartaoDestaque, ItemAcao, LinhaDeLista } from '@/componentes/blocos';
+import { Aviso, Botao, Carregando, Cartao, Grupo, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { porcento } from '@/util/datas';
@@ -62,24 +62,26 @@ export default function Renegociar() {
         />
       ) : null}
 
-      <Secao titulo="Opções para pedir" />
-      {x.alternativas.map((a) => (
-        <Cartao key={a.nome}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-            <Text style={{ ...fonte(), color: cores.texto, ...fonte('700'), flexShrink: 1 }}>{a.nome}</Text>
-            <Text style={{ ...fonte(), color: cores.texto2 }}>~{porcento(a.taxaMensal)} a.m.</Text>
+      <Grupo titulo="Opções para pedir" recuo={14}>
+        {x.alternativas.map((a) => (
+          <View key={a.nome} style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 3 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+              <Text style={[fonte('600'), { color: cores.texto, fontSize: 14.5, flexShrink: 1 }]}>{a.nome}</Text>
+              <Text style={[fonte('600'), { color: cores.texto2, fontSize: 13.5 }]}>~{porcento(a.taxaMensal)} a.m.</Text>
+            </View>
+            <Text style={[fonte(), { color: cores.apagado, fontSize: 13, lineHeight: 18 }]}>{a.comoPedir}</Text>
+            <Text style={[fonte('600'), { color: cores.texto, fontSize: 13 }]}>
+              {a.parcelas}× {formatarReais(a.valorParcela)} · total {formatarReais(a.totalPago)}
+            </Text>
           </View>
-          <Texto fraco>{a.comoPedir}</Texto>
-          <Texto fraco>
-            {a.parcelas}× {formatarReais(a.valorParcela)} · total {formatarReais(a.totalPago)}
-          </Texto>
-        </Cartao>
-      ))}
+        ))}
+      </Grupo>
 
-      <Secao titulo="Passo a passo" />
-      {PASSOS.map(([titulo, texto], i) => (
-        <ItemAcao key={titulo} icone={ICONES_PASSOS[i]} tom="azul" titulo={titulo} texto={texto} />
-      ))}
+      <Grupo titulo="Passo a passo">
+        {PASSOS.map(([titulo, texto], i) => (
+          <LinhaDeLista key={titulo} icone={ICONES_PASSOS[i]} tom="azul" titulo={titulo} texto={texto} />
+        ))}
+      </Grupo>
 
       <Cartao>
         <Text style={{ ...fonte(), color: cores.texto, ...fonte('700') }}>Mensagem pronta</Text>

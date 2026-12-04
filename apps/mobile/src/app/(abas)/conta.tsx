@@ -1,17 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 
 import { api, type Eu } from '@/api/client';
 import { chaves, useConfig, useEu, useIA } from '@/api/consultas';
-import { QuadradoIcone, Secao, type Tom } from '@/componentes/blocos';
-import { Icone, type NomeIcone } from '@/componentes/icone';
-import { Aviso, Botao, Campo, Carregando, Chips, Tela, Titulo } from '@/componentes/ui';
+import { LinhaDeLista as Linha } from '@/componentes/blocos';
+import { Aviso, Botao, Campo, Carregando, Grupo, Segmentos, Tela, Titulo } from '@/componentes/ui';
 import { ligarPush, pushDisponivel, removerDispositivo } from '@/notificacoes/push';
 import { useSessao } from '@/sessao/sessao';
-import { Degrades, RAIO, useCores, useTema, type Tema } from '@/tema/cores';
+import { Degrades, useCores, useTema, type Tema } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 
 type Preferencias = Eu['preferencias'];
@@ -139,8 +138,7 @@ export default function Conta() {
 
       {aviso ? <Aviso>{aviso}</Aviso> : null}
 
-      <Secao titulo="Preferências" />
-      <Grupo>
+      <Grupo titulo="Preferências">
         <Linha
           icone="sparkles-outline"
           tom="violeta"
@@ -162,8 +160,8 @@ export default function Conta() {
           texto={textoPush}
           direita={<Interruptor valor={preferencias.notificacoesAtivadas} onChange={mudarNotificacoes} rotulo="Notificações" />}
         />
-        <Linha icone="contrast-outline" tom="azul" titulo="Tema" texto="Vale só para este aparelho." ultima>
-          <Chips
+        <Linha icone="contrast-outline" tom="azul" titulo="Tema" texto="Vale só para este aparelho.">
+          <Segmentos
             opcoes={[
               { id: 'sistema', rotulo: 'Do sistema' },
               { id: 'claro', rotulo: 'Claro' },
@@ -175,8 +173,7 @@ export default function Conta() {
         </Linha>
       </Grupo>
 
-      <Secao titulo="Seus dados" />
-      <Grupo>
+      <Grupo titulo="Seus dados">
         <Linha
           icone="business-outline"
           tom="azul"
@@ -190,12 +187,10 @@ export default function Conta() {
           titulo="Refazer o diagnóstico"
           texto="Renda, custo de vida, dívidas e objetivos"
           onPress={() => router.push('/diagnostico')}
-          ultima
         />
       </Grupo>
 
-      <Secao titulo="Conta" />
-      <Grupo>
+      <Grupo titulo="Conta">
         <Linha
           icone="log-out-outline"
           tom="azul"
@@ -206,66 +201,13 @@ export default function Conta() {
             router.replace('/');
           }}
         />
-        <Linha icone="trash-outline" tom="vermelho" titulo="Apagar minha conta" texto="Apaga tudo o que o PragFy guardou" onPress={() => router.push('/apagar-conta')} ultima />
+        <Linha icone="trash-outline" tom="vermelho" titulo="Apagar minha conta" texto="Apaga tudo o que o PragFy guardou" onPress={() => router.push('/apagar-conta')} />
       </Grupo>
 
       <Text style={[fonte(), { fontSize: 12, color: cores.apagado, textAlign: 'center', marginTop: 6, marginBottom: 12 }]}>
         PragFy · Edição {config.data?.edicao ?? '—'} · versão {Constants.expoConfig?.version ?? '—'}
       </Text>
     </Tela>
-  );
-}
-
-function Grupo({ children }: { children: ReactNode }) {
-  const c = useCores();
-  return (
-    <View style={{ backgroundColor: c.cartao, borderRadius: RAIO, borderWidth: 1, borderColor: c.borda, boxShadow: c.sombra, overflow: 'hidden' }}>
-      {children}
-    </View>
-  );
-}
-
-/** Linha de configuração: ícone, título, texto e, à direita, um interruptor ou uma seta. */
-function Linha({
-  icone,
-  tom,
-  titulo,
-  texto,
-  direita,
-  onPress,
-  ultima,
-  children,
-}: {
-  icone: NomeIcone;
-  tom: Tom;
-  titulo: string;
-  texto?: string;
-  direita?: ReactNode;
-  onPress?: () => void;
-  ultima?: boolean;
-  children?: ReactNode;
-}) {
-  const c = useCores();
-  return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [
-        { padding: 14, gap: 12 },
-        ultima ? null : { borderBottomWidth: 1, borderBottomColor: c.borda },
-        pressed ? { backgroundColor: c.elevado } : null,
-      ]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <QuadradoIcone icone={icone} tom={tom} tamanho={38} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={[fonte('600'), { fontSize: 15, color: c.texto }]}>{titulo}</Text>
-          {texto ? <Text style={[fonte(), { fontSize: 12.5, color: c.apagado, lineHeight: 17 }]}>{texto}</Text> : null}
-        </View>
-        {direita ?? (onPress ? <Icone nome="chevron-forward" cor={c.apagado} tamanho={18} /> : null)}
-      </View>
-      {children}
-    </Pressable>
   );
 }
 

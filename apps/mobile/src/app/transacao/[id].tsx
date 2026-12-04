@@ -102,7 +102,7 @@ export default function TrocarCategoria() {
           <View key={s.titulo} style={{ gap: 6 }}>
             <Pergunta>{s.titulo}</Pergunta>
             <Chips
-              opcoes={s.categorias.map((c) => ({ id: c.id, rotulo: c.nome, editavel: c.propria }))}
+              opcoes={s.categorias.map((c) => ({ id: c.id, rotulo: c.nome, editavel: c.propria, cor: c.cor }))}
               valor={t.categoriaId ?? ''}
               onChange={escolher}
               onLongPress={(id) => {
