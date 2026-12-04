@@ -200,7 +200,8 @@ public sealed class PragFyDbContext(DbContextOptions<PragFyDbContext> options, I
         {
             e.ToTable("conexoes");
             e.HasKey(c => c.Id);
-            e.HasIndex(c => new { c.UsuarioId, c.ItemId }).IsUnique();
+            e.HasIndex(c => c.ItemId).IsUnique();   // um item da Pluggy pertence a uma conta só, no sistema inteiro
+            e.HasIndex(c => c.UsuarioId);
             e.HasOne<Usuario>().WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Cascade);
             e.Property(c => c.ItemId).HasMaxLength(64);
             e.Property(c => c.Origem).HasMaxLength(20);

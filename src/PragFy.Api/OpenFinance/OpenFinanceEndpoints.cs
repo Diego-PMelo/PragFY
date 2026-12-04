@@ -163,8 +163,10 @@ public static class OpenFinanceEndpoints
         if (!openFinance.Configurado)
             return Indisponivel("Credenciais do Meu Pluggy não configuradas. Defina Pluggy:ClientId e Pluggy:ClientSecret com dotnet user-secrets.");
 
-        if (await db.Conexoes.AnyAsync(c => c.ItemId == itemId, ct))
-            return TypedResults.Conflict(new ProblemDetails { Title = "Já conectado", Detail = "Este itemId já está cadastrado." });
+        // O itemId é único no sistema inteiro, não só por usuário: quem cola o itemId de outra pessoa não lê o banco dela
+        var dono = await db.Conexoes.IgnoreQueryFilters().Where(c => c.ItemId == itemId).Select(c => c.UsuarioId).FirstOrDefaultAsync(ct);
+        if (dono is not null)
+            return JaConectado(dono == usuario.Id);
 
         ItemExterno? item;
         try
@@ -184,7 +186,15 @@ public static class OpenFinanceEndpoints
         var agora = relogio.GetUtcNow();
         var conexao = Conexao.Criar(usuario.Id!, item, Conexao.OrigemMeuPluggy, agora);
         db.Conexoes.Add(conexao);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // Dois cadastros do mesmo itemId ao mesmo tempo: o índice único segura o segundo
+            return JaConectado(false);
+        }
 
         try
         {
@@ -493,6 +503,15 @@ public static class OpenFinanceEndpoints
         try { await ia.SugerirCategoriasAsync(ct); }
         catch (Exception e) when (e is IaIndisponivelException or IaRecusouException or HttpRequestException) { }
     }
+
+    private static Conflict<ProblemDetails> JaConectado(bool doProprioUsuario) =>
+        TypedResults.Conflict(new ProblemDetails
+        {
+            Title = "Já conectado",
+            Detail = doProprioUsuario
+                ? "Este itemId já está cadastrado."
+                : "Este itemId já está ligado a outra conta do PragFy. Cada banco conectado pertence a uma conta só.",
+        });
 
     private static ProblemHttpResult Indisponivel(string detalhe) =>
         TypedResults.Problem(detalhe, statusCode: StatusCodes.Status503ServiceUnavailable, title: "Open Finance indisponível");
