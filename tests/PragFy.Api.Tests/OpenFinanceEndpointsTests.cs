@@ -276,7 +276,7 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
 
         var pix = (await ExtratoAsync(client)).Transacoes.Single(t => t.Descricao.Contains("Ana Paula"));
-        Assert.Equal("Transferência para Ana Paula de Souza", pix.Descricao);
+        Assert.Equal("Ana Paula de Souza", pix.Descricao);   // só o nome: o Pix aparece na seção
         Assert.Equal(CatalogoCategorias.PixSaida, pix.CategoriaId);
         Assert.Equal((TransferenciaEntrePessoas.Pix, "Ana Paula de Souza"), (pix.MeioDePagamento, pix.Contraparte));
         Assert.Equal(Destino.Transacoes, pix.Destino);

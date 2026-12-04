@@ -128,14 +128,26 @@ public class CategorizacaoTests
         Assert.Null(TransferenciaEntrePessoas.NomeDaPessoa(descricao, Direcao.Saida));
     }
 
+    // Só o nome, sem o prefixo da operação: o meio já aparece na seção e no ícone
     [Theory]
-    [InlineData("Transferência enviada pelo Pix|PEDRO HENRIQUE DA COSTA", Direcao.Saida, "Transferência para Pedro Henrique da Costa")]
-    [InlineData("Transferência enviada pelo Pix|Pedro Henrique Da Costa", Direcao.Saida, "Transferência para Pedro Henrique da Costa")]
-    [InlineData("Transferência enviada pelo Pix|Maria Luísa Fontes", Direcao.Saida, "Transferência para Maria Luísa Fontes")]
-    [InlineData("Transferência Recebida|12345678 JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Transferência de Jose Carlos de Almeida")]
-    [InlineData("Compra no débito|MIRANTE", Direcao.Saida, "Compra no débito · MIRANTE")]
-    [InlineData("Aplicação RDB", Direcao.Saida, "Aplicação RDB")]
-    public void Descricao_para_exibir_mostra_a_pessoa(string descricao, Direcao direcao, string esperado)
+    [InlineData("Transferência enviada pelo Pix|PEDRO HENRIQUE DA COSTA", Direcao.Saida, "Pedro Henrique da Costa")]
+    [InlineData("Transferência enviada pelo Pix|Pedro Henrique Da Costa", Direcao.Saida, "Pedro Henrique da Costa")]
+    [InlineData("Transferência enviada pelo Pix|Maria Luísa Fontes", Direcao.Saida, "Maria Luísa Fontes")]
+    [InlineData("Transferência Recebida|12345678 JOSE CARLOS DE ALMEIDA", Direcao.Entrada, "Jose Carlos de Almeida")]
+    [InlineData("Compra no débito|BAR DO EXEMPLO", Direcao.Saida, "BAR DO EXEMPLO")]
+    [InlineData("Compra no débito via NuPay|iFood", Direcao.Saida, "iFood")]
+    [InlineData("Compra no débito - PIZZARIA DO BAIRRO", Direcao.Saida, "PIZZARIA DO BAIRRO")]
+    [InlineData("COMPRA CARTAO DEBITO MERCADO EXEMPLO", Direcao.Saida, "MERCADO EXEMPLO")]
+    [InlineData("Compra no crédito|LOJA FICTICIA", Direcao.Saida, "LOJA FICTICIA")]
+    [InlineData("Pagamento efetuado|COMPANHIA DE LUZ EXEMPLO", Direcao.Saida, "COMPANHIA DE LUZ EXEMPLO")]
+    [InlineData("Parcela Paga | Empréstimo pessoal", Direcao.Saida, "Empréstimo pessoal")]
+    [InlineData("Reembolso recebido pelo Pix|UBER DO BRASIL TECNOLOGIA LTDA", Direcao.Entrada, "UBER DO BRASIL TECNOLOGIA LTDA")]
+    [InlineData("Transferência enviada pelo Pix - CLARA RIBEIRO NUNES - •••.123.456-•• - BANCO EXEMPLO", Direcao.Saida, "Clara Ribeiro Nunes")]
+    [InlineData("Aplicação RDB", Direcao.Saida, "Aplicação RDB")]                 // sem prefixo: fica como veio
+    [InlineData("Pagamento de fatura", Direcao.Saida, "Pagamento de fatura")]
+    [InlineData("Compra no débito", Direcao.Saida, "Compra no débito")]           // sem nome depois: não some tudo
+    [InlineData("LOJA EXEMPLO - FILIAL CENTRO", Direcao.Saida, "LOJA EXEMPLO - FILIAL CENTRO")]   // " - " sem prefixo conhecido fica
+    public void Descricao_para_exibir_mostra_so_o_nome(string descricao, Direcao direcao, string esperado)
     {
         Assert.Equal(esperado, Transacao(descricao, direcao, null).DescricaoParaExibir);
     }

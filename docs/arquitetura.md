@@ -319,6 +319,8 @@ O objetivo é classificar sozinho tudo o que dá e deixar para o usuário só o 
    - o usuário recebe um aviso, por exemplo: "3 transações para classificar", no app e por push;
    - com a IA ligada, ela sugere a categoria e o porquê (depois de cada sincronização e ao abrir "A classificar"); o usuário confirma com "Sim, é X" ou escolhe outra.
 
+**Na tela, só o nome.** A descrição mostrada (`DescricaoParaExibir`, `NomeDaTransacao`) tira o prefixo da operação que o banco põe antes do nome: "Compra no débito|VIELA BAR" vira "VIELA BAR", "Transferência enviada pelo Pix|FULANO" vira "Fulano", e o mesmo para "Compra no débito via NuPay", "Pagamento efetuado", "Parcela Paga", "Reembolso recebido pelo Pix" e os formatos com " - " ou sem separador ("COMPRA CARTAO DEBITO ..."). O meio já aparece na seção e no ícone. A descrição completa continua guardada e é a que vale para as regras e a categorização.
+
 Termos sempre casam inteiros: "bar" não casa com "barateiro" e "gas" não casa com "gasolina". As regras automáticas gravam a origem `Agregador`, e a categoria original da Pluggy fica em cada transação, para ajustar as listas com dados reais.
 
 **O histórico acompanha as regras.** Cada sincronização busca no banco só a janela recente (12 meses na primeira, 10 dias nas seguintes), mas reaplica as regras em todas as transações do usuário que não foram escolhidas à mão. Assim, uma versão nova das regras ou uma regra nova do usuário corrige também os meses antigos.

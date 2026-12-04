@@ -210,7 +210,7 @@ public static class CalculoFatura
                 }).ToList();
                 parcelas = new(p.Numero, p.Total, t.Valor, t.Valor * p.Total, p.Total - p.Numero, t.Valor * (p.Total - p.Numero), lista);
             }
-            return new(t.Id, t.Data, t.Descricao, t.Servico, t.CategoriaId, t.Valor, t.Direcao, parcelas);
+            return new(t.Id, t.Data, t.DescricaoParaExibir, t.Servico, t.CategoriaId, t.Valor, t.Direcao, parcelas);
         }
 
         // Fixo: o que se repete todo mês (o mês típico diz) ou é streaming. Parcela nunca é fixo, mesmo caindo todo mês.
