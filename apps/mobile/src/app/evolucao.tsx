@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import type { MesDaEvolucao } from '@/api/client';
 import { useCategorias, useEvolucao } from '@/api/consultas';
 import { Cabecalho } from '@/componentes/blocos';
-import { corDaVariacao, GraficoDeLinhas, SERIES, valorDa, variacao, type Serie } from '@/componentes/evolucao';
+import { corDaVariacao, GraficoDeLinhas, rotuloDoMes, SERIES, valorDa, variacao, type Serie } from '@/componentes/evolucao';
 import { corSuave, Icone, iconeDaCategoria, type NomeIcone } from '@/componentes/icone';
 import { Carregando, Cartao, Chips, Grupo, Segmentos, Tela, Texto } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
@@ -218,7 +218,6 @@ function SeletorDaLista({
 }) {
   const c = useCores();
   const i = meses.indexOf(valor);
-  const [nome, ano] = nomeDoMes(valor).split(' de ');
   const seta = (icone: NomeIcone, descricao: string, destino: number) => {
     const pode = destino >= Math.max(0, desde) && destino <= Math.min(meses.length - 1, ate);
     return (
@@ -239,7 +238,7 @@ function SeletorDaLista({
       <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: c.input, borderRadius: 12, borderWidth: 1, borderColor: c.borda }}>
         {seta('chevron-back', `${rotulo}: mês anterior`, i - 1)}
         <Text style={[fonte('700'), { flex: 1, textAlign: 'center', color: c.texto, fontSize: 13.5 }]} numberOfLines={1}>
-          {nome.slice(0, 3)}/{ano.slice(2)}
+          {rotuloDoMes(valor).replace(/^./, (l) => l.toUpperCase())}
         </Text>
         {seta('chevron-forward', `${rotulo}: próximo mês`, i + 1)}
       </View>
