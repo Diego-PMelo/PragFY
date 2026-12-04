@@ -1,6 +1,13 @@
 import type { Plano } from '@/api/client';
 import { formatarReais } from '@/util/dinheiro';
 
+/** As três fases do plano, na ordem: o nome, o ícone e o tom de cada uma. */
+export const FASES = [
+  { nome: 'Sair do vermelho', icone: 'help-buoy-outline', tom: 'vermelho' },
+  { nome: 'Criar um colchão', icone: 'umbrella-outline', tom: 'ambar' },
+  { nome: 'Fazer o dinheiro crescer', icone: 'trending-up', tom: 'verde' },
+] as const;
+
 /** Número, avanço e próximo passo da fase do plano: o Início e o Plano mostram igual. */
 export function numeroDaFase(p: Plano): 1 | 2 | 3 {
   return p.fase === 'SairDoVermelho' ? 1 : p.fase === 'CriarUmColchao' ? 2 : 3;

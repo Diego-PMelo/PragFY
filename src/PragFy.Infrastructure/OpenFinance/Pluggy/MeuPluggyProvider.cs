@@ -1,3 +1,4 @@
+using PragFy.Domain;
 using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.Protecao;
 
@@ -5,13 +6,11 @@ namespace PragFy.Infrastructure.OpenFinance.Pluggy;
 
 /// <summary>
 /// Open Finance da edição Pessoal: lê, com as credenciais do Meu Pluggy da própria conta, os items que ela
-/// conectou lá (ADR 0007 e 0015). A API não lista esses items; os itemId são cadastrados no PragFy.
+/// conectou lá (docs/decisoes.md #4 e #10). A API não lista esses items; os itemId são cadastrados no PragFy.
 /// </summary>
 public sealed class MeuPluggyProvider(ClientePluggy pluggy, IFonteDeCredenciaisPluggy fonte) : IOpenFinanceProvider
 {
     private const int TamanhoPagina = 500;
-    private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-
     private CredenciaisPluggy? _credenciais;
 
     public async Task<bool> ConfiguradoAsync(CancellationToken ct)
@@ -174,7 +173,7 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IFonteDeCredenciaisP
 
     /// <summary>Data no fuso de Brasília (a Pluggy manda em UTC: 03:00Z é meia-noite aqui).</summary>
     private static DateOnly DataLocal(DateTimeOffset instante) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instante, Brasilia).DateTime);
+        Brasilia.Data(instante);
 
     private async Task<List<T>> TodasAsPaginasAsync<T>(string caminho, CancellationToken ct)
     {

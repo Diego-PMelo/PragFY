@@ -109,7 +109,7 @@ public static class Extensions
     public static WebApplication MapDefaultEndpoints(this WebApplication app)
     {
         // Mapeados em todos os ambientes: o Docker Compose da edição Pessoal usa /health no healthcheck.
-        // A resposta é só "Healthy"/"Unhealthy", sem detalhes, e a API fica atrás do Tailscale (ADR 0009).
+        // A resposta é só "Healthy"/"Unhealthy", sem detalhes, e a API fica atrás do Tailscale (docs/decisoes.md #2).
         // All health checks must pass for app to be considered ready to accept traffic after starting
         app.MapHealthChecks(HealthEndpointPath);
 

@@ -1,3 +1,4 @@
+using PragFy.Domain;
 using PragFy.Domain.Categorias;
 using PragFy.Domain.OpenFinance;
 
@@ -85,6 +86,12 @@ public sealed record PerfilDoMes(
     internal sealed record Grupo(bool Fixo, decimal Teto, ItemFixo? Item);
 }
 
+public static class PerfilDoMesExtensoes
+{
+    /// <summary>A natureza da transação quando há padrões; nula com a média simples (poucos meses) ou sem perfil.</summary>
+    public static Natureza? NaturezaPorPadroes(this PerfilDoMes? perfil, Transacao t) => perfil is { PorPadroes: true } ? perfil.Natureza(t) : null;
+}
+
 /// <summary>
 /// Separa o que é fixo, o que é variável e o que fugiu do padrão, pelo histórico.
 /// <list type="bullet">
@@ -110,7 +117,7 @@ public static class AnaliseDePadroes
 
     /// <summary>Mesma descrição; nos Pix entre pessoas, a mesma pessoa (o banco varia o texto, com e sem CPF).</summary>
     public static string ChaveDoGrupo(Transacao t) =>
-        TransferenciaEntrePessoas.NomeDaPessoa(t.DescricaoOriginal ?? t.Descricao, t.Direcao) is { } pessoa
+        TransferenciaEntrePessoas.NomeDaPessoa(t.DescricaoDoBanco, t.Direcao) is { } pessoa
             ? "pessoa " + NormalizacaoDescricao.Chave(pessoa)
             : t.ChaveDescricao;
 
@@ -133,7 +140,7 @@ public static class AnaliseDePadroes
         {
             var categoria = t.CategoriaId is null ? null : CatalogoCategorias.Obter(t.CategoriaId);
             if (SoMudouDeLugar(t, categoria) || categoria?.ForaDoPlano == true) continue;
-            if (!meses.Contains(InicioDoMes(t.Data))) continue;
+            if (!meses.Contains(Meses.Inicio(t.Data))) continue;
             // A compra no cartão não conta no mês (conta o pagamento da fatura), mas entra nos grupos: a fatura usa
             // o que se repete todo mês para separar os fixos (assinaturas) das compras
             if (t.NoCartao)
@@ -142,7 +149,7 @@ public static class AnaliseDePadroes
                 continue;
             }
             if (categoria?.Extra == true) rendaExtra.Add(new(t.Data, t.DescricaoParaExibir, categoria.Id, t.Valor));
-            else if (t.SoDestaVez) foraDoPadrao.Add(new(InicioDoMes(t.Data), t.Direcao, t.DescricaoParaExibir, t.CategoriaId, t.Valor));
+            else if (t.SoDestaVez) foraDoPadrao.Add(new(Meses.Inicio(t.Data), t.Direcao, t.DescricaoParaExibir, t.CategoriaId, t.Valor));
             else contam.Add(t);
         }
 
@@ -158,7 +165,7 @@ public static class AnaliseDePadroes
         var destinoDosFixos = new List<(ItemFixo Item, Destino Destino)>();
         foreach (var g in contam.GroupBy(t => (t.Direcao, Chave: ChaveDoGrupo(t))))
         {
-            var presentes = meses.Count(m => g.Any(t => InicioDoMes(t.Data) == m));
+            var presentes = meses.Count(m => g.Any(t => Meses.Inicio(t.Data) == m));
             regras.TryGetValue((g.Key.Direcao, g.Key.Chave), out var escolha);
             var fixo = porPadroes && escolha switch
             {
@@ -170,11 +177,11 @@ public static class AnaliseDePadroes
             var naConta = g.Where(t => !t.NoCartao).ToList();
             if (naConta.Count == 0)
             {
-                var doCartao = meses.Select(m => g.Where(t => InicioDoMes(t.Data) == m).Sum(t => t.Valor)).ToArray();
+                var doCartao = meses.Select(m => g.Where(t => Meses.Inicio(t.Data) == m).Sum(t => t.Valor)).ToArray();
                 grupos[g.Key] = new(fixo, fixo ? Mediana(doCartao) * TetoSobreMediana : 0, null);
                 continue;
             }
-            var porMes = meses.Select(m => naConta.Where(t => InicioDoMes(t.Data) == m).Sum(t => t.Valor)).ToArray();
+            var porMes = meses.Select(m => naConta.Where(t => Meses.Inicio(t.Data) == m).Sum(t => t.Valor)).ToArray();
             var recente = naConta.OrderByDescending(t => t.Data).First();
 
             if (!fixo)
@@ -223,7 +230,7 @@ public static class AnaliseDePadroes
                     soma += mediana;
                     var excedente = porMes[i] - mediana;
                     // Um lançamento grande explica o mês: é ele que aparece
-                    var maior = variaveis.Where(t => t.Direcao == direcao && InicioDoMes(t.Data) == meses[i]).MaxBy(t => t.Valor);
+                    var maior = variaveis.Where(t => t.Direcao == direcao && Meses.Inicio(t.Data) == meses[i]).MaxBy(t => t.Valor);
                     var nome = maior is not null && maior.Valor >= excedente / 2 ? maior.DescricaoParaExibir
                         : direcao == Direcao.Entrada ? "Entradas variáveis acima do normal" : "Gastos variáveis acima do normal";
                     foraDoPadrao.Add(new(meses[i], direcao, nome, maior?.CategoriaId, excedente));
@@ -263,15 +270,13 @@ public static class AnaliseDePadroes
     /// <summary>Os últimos <paramref name="quantos"/> meses completos antes de <paramref name="hoje"/>, a partir do primeiro mês com dados.</summary>
     public static IReadOnlyList<DateOnly> MesesCompletos(DateOnly hoje, int quantos, DateOnly? primeiroDado)
     {
-        var fim = InicioDoMes(hoje);
+        var fim = Meses.Inicio(hoje);
         var inicio = fim.AddMonths(-quantos);
-        if (primeiroDado is { } p && InicioDoMes(p) > inicio) inicio = InicioDoMes(p);
+        if (primeiroDado is { } p && Meses.Inicio(p) > inicio) inicio = Meses.Inicio(p);
         var meses = new List<DateOnly>();
         for (var m = inicio; m < fim; m = m.AddMonths(1)) meses.Add(m);
         return meses;
     }
-
-    public static DateOnly InicioDoMes(DateOnly d) => new(d.Year, d.Month, 1);
 
     private static decimal Mediana(decimal[] valores)
     {

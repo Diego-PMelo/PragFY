@@ -1,3 +1,4 @@
+using PragFy.Domain;
 using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
@@ -77,8 +78,7 @@ public static class IAEndpoints
         var novas = await ia.GerarEconomiasAsync(ct);
         if (novas is null) return SemDiagnostico();
         if (novas.Count == 0)
-            return TypedResults.Problem("Conecte um banco e espere fechar um mês: a IA precisa dos seus gastos para sugerir economias.",
-                statusCode: StatusCodes.Status409Conflict, title: "Sem gastos para analisar");
+            return Problemas.Status(StatusCodes.Status409Conflict, "Sem gastos para analisar", "Conecte um banco e espere fechar um mês: a IA precisa dos seus gastos para sugerir economias.");
         return TypedResults.Ok(await ListarEconomiasAsync(db, ct));
     });
 
@@ -97,10 +97,7 @@ public static class IAEndpoints
     private static Task<IResult> PerguntarAsync(PerguntaRequisicao req, ServicoIA ia, CancellationToken ct) => ComIA(async () =>
     {
         if (string.IsNullOrWhiteSpace(req.Pergunta) || req.Pergunta.Length > ServicoIA.TamanhoMaximoPergunta)
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["pergunta"] = [$"Escreva a pergunta com até {ServicoIA.TamanhoMaximoPergunta} caracteres."],
-            });
+            return Problemas.Campo("pergunta", $"Escreva a pergunta com até {ServicoIA.TamanhoMaximoPergunta} caracteres.");
         return TypedResults.Ok(new PerguntaResposta(await ia.ResponderAsync(req.Pergunta, req.Sobre, ct)));
     });
 
@@ -109,8 +106,8 @@ public static class IAEndpoints
 
     private static Task<IResult> GerarAnaliseAsync(GerarAnaliseRequisicao req, ServicoIA ia, CancellationToken ct) => ComIA(async () =>
     {
-        if (req.Mes is not null && !DateOnly.TryParseExact(req.Mes + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["mes"] = ["Use o formato AAAA-MM."] });
+        if (req.Mes is not null && !Meses.TentarLer(req.Mes, out _))
+            return Problemas.Campo("mes", "Use o formato AAAA-MM.");
         return await ia.GerarAnaliseAsync(req.Mes, ct) is { } a ? TypedResults.Ok(Mapear(a)) : SemDiagnostico();
     });
 
@@ -133,15 +130,15 @@ public static class IAEndpoints
         }
         catch (IaIndisponivelException e)
         {
-            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status503ServiceUnavailable, title: "IA indisponível");
+            return Problemas.Status(StatusCodes.Status503ServiceUnavailable, "IA indisponível", e.Message);
         }
         catch (IaRecusouException e)
         {
-            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status422UnprocessableEntity, title: "A IA não respondeu");
+            return Problemas.Status(StatusCodes.Status422UnprocessableEntity, "A IA não respondeu", e.Message);
         }
         catch (IaDesligadaException e)
         {
-            return TypedResults.Problem(e.Message, statusCode: StatusCodes.Status403Forbidden, title: "IA desligada");
+            return Problemas.Status(StatusCodes.Status403Forbidden, "IA desligada", e.Message);
         }
     }
 
@@ -151,7 +148,7 @@ public static class IAEndpoints
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
     private static IResult SemDiagnostico() =>
-        TypedResults.Problem("Responda o diagnóstico primeiro.", statusCode: StatusCodes.Status404NotFound, title: "Sem diagnóstico");
+        Problemas.SemDiagnostico("Responda o diagnóstico primeiro.");
 
     private static LeituraResposta Mapear(LeituraDiagnostico l, DateTimeOffset em) =>
         new(l.Titulo, l.Resumo, l.PontosDeAtencao, l.OQueEstaBom, l.PrimeiroPasso, em);

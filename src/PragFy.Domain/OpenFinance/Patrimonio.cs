@@ -39,7 +39,7 @@ public static class CalculoPatrimonio
         var c = contas.ToList();
         var i = investimentos.ToList();
         var limiteUsado = Math.Max(0, c.Where(x => x.Tipo == TipoConta.Cartao).Sum(x => x.Saldo));
-        var futuras = lancamentosNoCartao.Where(t => t.Data > hoje).Sum(t => t.Direcao == Direcao.Saida ? t.Valor : -t.Valor);
+        var futuras = lancamentosNoCartao.Where(t => t.Data > hoje).Sum(t => t.Direcao.ComoGasto(t.Valor));
         return new Patrimonio(
             c.Where(x => x.Tipo == TipoConta.Corrente).Sum(x => x.Saldo),
             c.Where(x => x.Tipo == TipoConta.Poupanca).Sum(x => x.Saldo) + i.Where(x => EhGuardado(x.Tipo, x.Subtipo)).Sum(x => x.Saldo),

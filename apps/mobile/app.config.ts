@@ -3,10 +3,10 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 /**
  * Configuração do app (substitui o app.json).
  *
- * Variantes (ADR 0008), escolhidas por APP_VARIANT: cada uma tem nome e identificador próprios,
+ * Variantes (docs/decisoes.md #1), escolhidas por APP_VARIANT: cada uma tem nome e identificador próprios,
  * para as duas edições poderem conviver no mesmo celular. A Pessoal é a padrão.
  *
- * Push no Android (ADR 0009):
+ * Push no Android (docs/decisoes.md #2):
  * - PROJETO_EAS: o "projectId" que o `eas init` mostra. Não é segredo. Sem ele, o app roda sem push.
  * - GOOGLE_SERVICES_JSON: caminho do google-services.json do Firebase. No EAS, vem de uma variável do tipo arquivo;
  *   na máquina, o padrão é ./google-services.json (fora do Git).

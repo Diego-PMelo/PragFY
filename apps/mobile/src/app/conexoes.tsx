@@ -11,6 +11,7 @@ import { useCores } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { confirmar } from '@/util/confirmar';
 import { dataHora } from '@/util/datas';
+import { contagem } from '@/util/texto';
 
 /** Edição Pessoal: os bancos são conectados no Meu Pluggy e o app só cadastra o itemId. */
 export default function Conexoes() {
@@ -90,7 +91,7 @@ export default function Conexoes() {
         <Cartao key={c.id} cor={c.corBanco ? `#${c.corBanco.replace('#', '')}` : cores.destaque}>
           <Text style={{ ...fonte(), fontSize: 17, ...fonte('700'), color: cores.texto }}>{c.banco}</Text>
           <Texto fraco>
-            {Number(c.contas)} {Number(c.contas) === 1 ? 'conta' : 'contas'} · sincronizado {dataHora(c.sincronizadoEm)}
+            {contagem(Number(c.contas), 'conta', 'contas')} · sincronizado {dataHora(c.sincronizadoEm)}
           </Texto>
           {c.autorizacaoExpiraEm ? (
             <Text style={{ ...fonte(), color: c.autorizacaoVencendo ? cores.ambar : cores.texto2, fontSize: 14 }}>

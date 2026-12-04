@@ -1,7 +1,7 @@
 namespace PragFy.Domain.Edicoes;
 
 /// <summary>
-/// Edição do PragFy em execução (ADR 0008). O mesmo código serve às duas;
+/// Edição do PragFy em execução (docs/decisoes.md #1). O mesmo código serve às duas;
 /// o que muda é a configuração, as feature flags e as implementações atrás de interfaces.
 /// </summary>
 public enum Edicao

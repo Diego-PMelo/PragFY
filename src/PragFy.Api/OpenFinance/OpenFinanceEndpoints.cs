@@ -1,3 +1,4 @@
+using PragFy.Domain;
 using System.Globalization;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -97,8 +98,6 @@ public sealed record DividaResposta(
 
 public static class OpenFinanceEndpoints
 {
-    private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
-
     public static IEndpointRouteBuilder MapOpenFinance(this IEndpointRouteBuilder app)
     {
         var conexoes = app.MapGroup("/api/conexoes").WithTags("Open Finance").RequireAuthorization();
@@ -157,13 +156,10 @@ public static class OpenFinanceEndpoints
 
         var itemId = req.ItemId?.Trim() ?? "";
         if (!Guid.TryParse(itemId, out _))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["itemId"] = ["Cole o itemId do Dashboard da Pluggy (formato 1a2b3c4d-...)."],
-            });
+            return Problemas.Campo("itemId", "Cole o itemId do Dashboard da Pluggy (formato 1a2b3c4d-...).");
 
         if (!await openFinance.ConfiguradoAsync(ct))
-            return Indisponivel("Esta conta ainda não tem as credenciais do Meu Pluggy. Cadastre o Client ID e o Client Secret antes de conectar um banco.");
+            return Problemas.OpenFinanceIndisponivel("Esta conta ainda não tem as credenciais do Meu Pluggy. Cadastre o Client ID e o Client Secret antes de conectar um banco.");
 
         // O itemId é único no sistema inteiro, não só por usuário: quem cola o itemId de outra pessoa não lê o banco dela
         var dono = await db.Conexoes.IgnoreQueryFilters().Where(c => c.ItemId == itemId).Select(c => c.UsuarioId).FirstOrDefaultAsync(ct);
@@ -177,13 +173,12 @@ public static class OpenFinanceEndpoints
         }
         catch (OpenFinanceIndisponivelException e)
         {
-            return Indisponivel(e.Message);
+            return Problemas.OpenFinanceIndisponivel(e.Message);
         }
 
         if (item is null)
-            return TypedResults.Problem(
-                "A Pluggy não encontrou este itemId com as suas credenciais. Confira se ele aparece em Connected Items, na página Demo do Dashboard.",
-                statusCode: StatusCodes.Status404NotFound, title: "Item não encontrado");
+            return Problemas.Status(StatusCodes.Status404NotFound, "Item não encontrado",
+                "A Pluggy não encontrou este itemId com as suas credenciais. Confira se ele aparece em Connected Items, na página Demo do Dashboard.");
 
         var agora = relogio.GetUtcNow();
         var conexao = Conexao.Criar(usuario.Id!, item, Conexao.OrigemMeuPluggy, agora);
@@ -200,13 +195,12 @@ public static class OpenFinanceEndpoints
 
         try
         {
-            var r = await sincronizador.SincronizarAsync(conexao.Id, ct);
-            await SugerirCategoriasSePossivelAsync(ia, r, ct);
+            var r = await SincronizarESugerirAsync(sincronizador, ia, conexao.Id, ct);
             return TypedResults.Created($"/api/conexoes/{conexao.Id}", await RespostaSincronizacaoAsync(db, conexao.Id, r, agora, ct));
         }
         catch (OpenFinanceIndisponivelException e)
         {
-            return Indisponivel(e.Message);
+            return Problemas.OpenFinanceIndisponivel(e.Message);
         }
     }
 
@@ -217,13 +211,12 @@ public static class OpenFinanceEndpoints
             return TypedResults.NotFound();
         try
         {
-            var r = await sincronizador.SincronizarAsync(id, ct);
-            await SugerirCategoriasSePossivelAsync(ia, r, ct);
+            var r = await SincronizarESugerirAsync(sincronizador, ia, id, ct);
             return TypedResults.Ok(await RespostaSincronizacaoAsync(db, id, r, relogio.GetUtcNow(), ct));
         }
         catch (OpenFinanceIndisponivelException e)
         {
-            return Indisponivel(e.Message);
+            return Problemas.OpenFinanceIndisponivel(e.Message);
         }
     }
 
@@ -241,8 +234,7 @@ public static class OpenFinanceEndpoints
             // Um banco fora do ar não impede os outros; o erro fica na conexão e vira aviso
             try
             {
-                var r = await sincronizador.SincronizarAsync(id, ct);
-                await SugerirCategoriasSePossivelAsync(ia, r, ct);
+                var r = await SincronizarESugerirAsync(sincronizador, ia, id, ct);
                 sincronizadas++;
                 novas += r.TransacoesNovas;
             }
@@ -271,16 +263,10 @@ public static class OpenFinanceEndpoints
     private static async Task<Results<Ok<ExtratoResposta>, ValidationProblem>> ExtratoAsync(
         string? mes, PragFyDbContext db, ServicoPlano plano, TimeProvider relogio, CancellationToken ct)
     {
-        DateOnly inicio;
-        var hoje = Hoje(relogio);
-        if (string.IsNullOrEmpty(mes))
-        {
-            inicio = new DateOnly(hoje.Year, hoje.Month, 1);
-        }
-        else if (!DateOnly.TryParseExact(mes + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out inicio))
-        {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["mes"] = ["Use o formato AAAA-MM, como 2026-11."] });
-        }
+        var hoje = relogio.Hoje();
+        var inicio = Meses.Inicio(hoje);
+        if (!string.IsNullOrEmpty(mes) && !Meses.TentarLer(mes, out inicio))
+            return Problemas.Campo("mes", "Use o formato AAAA-MM, como 2026-11.");
 
         var fim = inicio.AddMonths(1);
         var transacoes = await db.Transacoes.AsNoTracking()
@@ -290,10 +276,10 @@ public static class OpenFinanceEndpoints
         var nomes = await NomesDasContasAsync(db, ct);
         var resumo = CalculoResumoMensal.Calcular(transacoes, hoje);
         var perfil = await plano.PerfilDoMesAsync(ct);
-        var fixos = perfil is { PorPadroes: true } && inicio == AnaliseDePadroes.InicioDoMes(hoje) ? FixosDoMes(perfil, transacoes, hoje) : null;
+        var fixos = perfil is { PorPadroes: true } && inicio == Meses.Inicio(hoje) ? FixosDoMes(perfil, transacoes, hoje) : null;
 
         return TypedResults.Ok(new ExtratoResposta(
-            inicio.ToString("yyyy-MM", CultureInfo.InvariantCulture), resumo.Entradas, resumo.Saidas, resumo.Resultado,
+            Meses.Texto(inicio), resumo.Entradas, resumo.Saidas, resumo.Resultado,
             resumo.Pendentes, resumo.SaidasPorCategoria, transacoes.Select(t => Mapear(t, nomes, hoje, perfil)).ToList(), resumo.SaidasPrevistas,
             resumo.Guardado, fixos, resumo.EntradasPorCategoria, resumo.Destinos, resumo.Aplicado, resumo.Resgatado));
     }
@@ -307,10 +293,10 @@ public static class OpenFinanceEndpoints
     {
         var quantos = meses ?? 12;
         if (quantos is < 1 or > 24)
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["meses"] = ["Use de 1 a 24 meses."] });
+            return Problemas.Campo("meses", "Use de 1 a 24 meses.");
 
-        var hoje = Hoje(relogio);
-        var fim = new DateOnly(hoje.Year, hoje.Month, 1);
+        var hoje = relogio.Hoje();
+        var fim = Meses.Inicio(hoje);
         var inicio = fim.AddMonths(-quantos);
         var transacoes = await db.Transacoes.AsNoTracking().Where(t => t.Data >= inicio && t.Data < fim).ToListAsync(ct);
         return TypedResults.Ok(CalculoEvolucao.Calcular(transacoes, inicio, fim, hoje).ToList());
@@ -343,14 +329,14 @@ public static class OpenFinanceEndpoints
         var escolha = t.SoDestaVez ? EscolhaNatureza.SoDestaVez
             : regra?.Natureza switch { NaturezaDoGrupo.Fixo => EscolhaNatureza.Fixo, NaturezaDoGrupo.Variavel => EscolhaNatureza.Variavel, _ => EscolhaNatureza.Automatico };
         var perfil = await plano.PerfilDoMesAsync(ct);
-        return TypedResults.Ok(new TransacaoDetalheResposta(Mapear(t, await NomesDasContasAsync(db, ct), Hoje(relogio), perfil), iguais, escolha));
+        return TypedResults.Ok(new TransacaoDetalheResposta(Mapear(t, await NomesDasContasAsync(db, ct), relogio.Hoje(), perfil), iguais, escolha));
     }
 
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> DefinirNaturezaAsync(
         Guid id, NaturezaRequisicao req, PragFyDbContext db, IUsuarioAtual usuario, TimeProvider relogio, CancellationToken ct)
     {
         if (!Enum.IsDefined(req.Natureza))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["natureza"] = ["Escolha Automatico, Fixo, Variavel ou SoDestaVez."] });
+            return Problemas.Campo("natureza", "Escolha Automatico, Fixo, Variavel ou SoDestaVez.");
         var t = await db.Transacoes.SingleOrDefaultAsync(x => x.Id == id, ct);
         if (t is null) return TypedResults.NotFound();
 
@@ -378,11 +364,8 @@ public static class OpenFinanceEndpoints
         var pendentes = await db.Transacoes.AsNoTracking().Where(t => t.CategoriaId == null)
             .OrderByDescending(t => t.Data).ToListAsync(ct);
         var nomes = await NomesDasContasAsync(db, ct);
-        return pendentes.Select(t => Mapear(t, nomes, Hoje(relogio))).ToList();
+        return pendentes.Select(t => Mapear(t, nomes, relogio.Hoje())).ToList();
     }
-
-    /// <summary>Hoje no fuso de Brasília.</summary>
-    private static DateOnly Hoje(TimeProvider relogio) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
 
     private static async Task<Results<Ok<ClassificacaoResposta>, NotFound, ValidationProblem>> ClassificarAsync(
         Guid id, ClassificarRequisicao req, PragFyDbContext db, IUsuarioAtual usuario, TimeProvider relogio, CancellationToken ct)
@@ -393,14 +376,9 @@ public static class OpenFinanceEndpoints
 
         if (CatalogoCategorias.Obter(req.CategoriaId) is null
             || (CategoriaDoUsuario.EhDoUsuario(req.CategoriaId) && !await db.CategoriasDoUsuario.AnyAsync(c => c.Id == req.CategoriaId, ct)))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["categoriaId"] = ["Categoria inexistente."] });
+            return Problemas.Campo("categoriaId", "Categoria inexistente.");
         if (!Categorizador.CategoriaCombina(req.CategoriaId, transacao.Direcao))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["categoriaId"] = [transacao.Direcao == Direcao.Entrada
-                    ? "Uma entrada só pode ser receita ou transferência."
-                    : "Uma saída só pode ser despesa ou transferência."],
-            });
+            return Problemas.Campo("categoriaId", transacao.Direcao == Direcao.Entrada ? "Uma entrada só pode ser receita ou transferência." : "Uma saída só pode ser despesa ou transferência.");
 
         transacao.ClassificarPeloUsuario(req.CategoriaId);
 
@@ -435,12 +413,12 @@ public static class OpenFinanceEndpoints
         }
 
         var nomes = await NomesDasContasAsync(db, ct);
-        return TypedResults.Ok(new ClassificacaoResposta(Mapear(transacao, nomes, Hoje(relogio)), outras));
+        return TypedResults.Ok(new ClassificacaoResposta(Mapear(transacao, nomes, relogio.Hoje()), outras));
     }
 
     private static async Task<PatrimonioResposta> PatrimonioAsync(PragFyDbContext db, TimeProvider relogio, CancellationToken ct)
     {
-        var hoje = Hoje(relogio);
+        var hoje = relogio.Hoje();
         var contas = await db.Contas.AsNoTracking().ToListAsync(ct);
         var investimentos = await db.Investimentos.AsNoTracking().ToListAsync(ct);
         var cartoes = contas.Where(c => c.Tipo == TipoConta.Cartao).Select(c => c.Id).ToList();
@@ -466,7 +444,7 @@ public static class OpenFinanceEndpoints
             return TypedResults.NotFound();
         var banco = await db.Conexoes.Where(c => c.Id == divida.ConexaoId).Select(c => c.Banco).FirstAsync(ct);
         var parcelas = await db.Transacoes.AsNoTracking().Where(t => t.CategoriaId == "parcelas" && t.Direcao == Direcao.Saida).ToListAsync(ct);
-        var d = CalculoEmprestimo.Detalhar(divida, dividas, parcelas, Hoje(relogio));
+        var d = CalculoEmprestimo.Detalhar(divida, dividas, parcelas, relogio.Hoje());
         return TypedResults.Ok(new DividaDetalheResposta(
             divida.Id, banco, divida.Tipo, divida.Nome, divida.Saldo, divida.TaxaMensal, divida.ParcelaMensal,
             divida.ParcelasRestantes, divida.ParcelasTotal, divida.ParcelasPagas, divida.DataContratacao, divida.ValorContratado,
@@ -476,14 +454,14 @@ public static class OpenFinanceEndpoints
 
     private static async Task<List<FaturaDetalhada>> FaturaAsync(PragFyDbContext db, ServicoPlano plano, TimeProvider relogio, CancellationToken ct)
     {
-        var hoje = Hoje(relogio);
+        var hoje = relogio.Hoje();
         var cartoes = await db.Contas.AsNoTracking().Where(c => c.Tipo == TipoConta.Cartao).OrderBy(c => c.Nome).ToListAsync(ct);
         var ids = cartoes.Select(c => c.Id).ToList();
         var lancamentos = await db.Transacoes.AsNoTracking().Where(t => ids.Contains(t.ContaId)).ToListAsync(ct);
         var perfil = await plano.PerfilDoMesAsync(ct);
         return cartoes.Select(c => CalculoFatura.Montar(
                 c, lancamentos.Where(t => t.ContaId == c.Id).ToList(),
-                t => perfil is { PorPadroes: true } ? perfil.Natureza(t) : null, hoje))
+                t => perfil.NaturezaPorPadroes(t), hoje))
             .ToList();
     }
 
@@ -504,7 +482,7 @@ public static class OpenFinanceEndpoints
         // Com mais de um cartão, o pagamento é do que tem a fatura mais perto do valor pago
         var fatura = cartoes
             .Select(c => CalculoFatura.MontarPaga(c, lancamentos.Where(t => t.ContaId == c.Id).ToList(), pagamento,
-                t => perfil is { PorPadroes: true } ? perfil.Natureza(t) : null))
+                t => perfil.NaturezaPorPadroes(t)))
             .MinBy(f => Math.Abs(f.Outros));
         return TypedResults.Ok(fatura!);
     }
@@ -516,12 +494,20 @@ public static class OpenFinanceEndpoints
                select new DividaResposta(d.Id, x.Banco, d.Tipo, d.Nome, d.Saldo, d.TaxaMensal, d.ParcelasRestantes, d.AtualizadaEm))
               .ToListAsync(ct);
 
-    /// <summary>Com a IA ligada (chave no servidor e preferência do usuário), as pendentes novas já ganham uma sugestão. Se a IA falhar, a sincronização vale mesmo assim.</summary>
-    private static async Task SugerirCategoriasSePossivelAsync(ServicoIA ia, ResultadoSincronizacao r, CancellationToken ct)
+    /// <summary>
+    /// Sincroniza a conexão. Com a IA ligada (chave no servidor e preferência do usuário), as pendentes já ganham uma sugestão;
+    /// se a IA falhar, a sincronização vale mesmo assim.
+    /// </summary>
+    private static async Task<ResultadoSincronizacao> SincronizarESugerirAsync(
+        SincronizadorOpenFinance sincronizador, ServicoIA ia, Guid conexaoId, CancellationToken ct)
     {
-        if (r.Pendentes == 0 || !await ia.LigadaAsync(ct)) return;
-        try { await ia.SugerirCategoriasAsync(ct); }
-        catch (Exception e) when (e is IaIndisponivelException or IaRecusouException or HttpRequestException) { }
+        var r = await sincronizador.SincronizarAsync(conexaoId, ct);
+        if (r.Pendentes > 0 && await ia.LigadaAsync(ct))
+        {
+            try { await ia.SugerirCategoriasAsync(ct); }
+            catch (Exception e) when (e is IaIndisponivelException or IaRecusouException or HttpRequestException) { }
+        }
+        return r;
     }
 
     private static Conflict<ProblemDetails> JaConectado(bool doProprioUsuario) =>
@@ -532,9 +518,6 @@ public static class OpenFinanceEndpoints
                 ? "Este itemId já está cadastrado."
                 : "Este itemId já está ligado a outra conta do PragFy. Cada banco conectado pertence a uma conta só.",
         });
-
-    private static ProblemHttpResult Indisponivel(string detalhe) =>
-        TypedResults.Problem(detalhe, statusCode: StatusCodes.Status503ServiceUnavailable, title: "Open Finance indisponível");
 
     private static async Task<SincronizacaoResposta> RespostaSincronizacaoAsync(
         PragFyDbContext db, Guid conexaoId, ResultadoSincronizacao r, DateTimeOffset agora, CancellationToken ct)
@@ -554,7 +537,7 @@ public static class OpenFinanceEndpoints
     private static TransacaoResposta Mapear(Transacao t, IReadOnlyDictionary<Guid, string> contas, DateOnly hoje, PerfilDoMes? perfil = null) => new(
         t.Id, t.ContaId, contas.GetValueOrDefault(t.ContaId, ""), t.Data, t.DescricaoParaExibir, t.Valor, t.Direcao,
         t.CategoriaId, t.OrigemCategoria, t.CategoriaAgregador, t.Confirmada, t.SugestaoCategoriaId, t.SugestaoPorque, t.ChaveDescricao, t.Prevista(hoje),
-        perfil is { PorPadroes: true } ? perfil.Natureza(t) : null,
+        perfil.NaturezaPorPadroes(t),
         Destinos.DaTransacao(t),
         t.Meio, t.ContraparteParaExibir, t.ChaveContraparte, t.Servico, t.NoCartao);
 }

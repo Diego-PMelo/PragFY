@@ -93,7 +93,7 @@ dotnet user-secrets set Anthropic:ApiKey "SUA_CHAVE" --project src/PragFy.Api
 
 ## Usar no dia a dia (edição Pessoal)
 
-A edição Pessoal roda de graça no seu PC, em Docker Compose, e o celular chega nela pelo [Tailscale](https://tailscale.com), uma rede privada. Nada fica exposto na internet. O motivo de cada escolha está na [ADR 0009](docs/decisoes/0009-pessoal-no-pc-com-tailscale.md).
+A edição Pessoal roda de graça no seu PC, em Docker Compose, e o celular chega nela pelo [Tailscale](https://tailscale.com), uma rede privada. Nada fica exposto na internet. O motivo de cada escolha está na [decisão 2](docs/decisoes.md#2-edição-pessoal-no-pc-do-dono).
 
 ### 1. Subir a API no PC
 

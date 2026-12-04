@@ -11,7 +11,8 @@ import { Aviso, Botao, Carregando, Cartao, Chips, Pergunta, Tela, Texto } from '
 import { useCores } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { diaMes, diaPorExtenso } from '@/util/datas';
-import { formatarReais } from '@/util/dinheiro';
+import { formatarReais, somarValores } from '@/util/dinheiro';
+import { contagem } from '@/util/texto';
 
 /** Pendentes com a mesma descrição e o mesmo sentido: o usuário decide uma vez pelo grupo todo. */
 type Grupo = { chave: string; transacoes: Transacao[] };
@@ -25,7 +26,7 @@ function agrupar(pendentes: Transacao[]): Grupo[] {
     grupo.transacoes.push(t);
     grupos.set(chave, grupo);
   }
-  const soma = (g: Grupo) => g.transacoes.reduce((total, t) => total + Number(t.valor), 0);
+  const soma = (g: Grupo) => somarValores(g.transacoes);
   return [...grupos.values()].sort((a, b) => b.transacoes.length - a.transacoes.length || soma(b) - soma(a));
 }
 
@@ -55,8 +56,8 @@ export default function Classificar() {
   const sub =
     total === 0
       ? 'Nada pendente'
-      : `${total} ${total === 1 ? 'transação' : 'transações'} sem categoria` +
-        (grupos.length < total ? ` · ${grupos.length} ${grupos.length === 1 ? 'descrição' : 'descrições'}` : '');
+      : `${contagem(total, 'transação', 'transações')} sem categoria` +
+        (grupos.length < total ? ` · ${contagem(grupos.length, 'descrição', 'descrições')}` : '');
 
   return (
     <Tela>
@@ -102,7 +103,7 @@ function ItemPendente({
 }) {
   const t = grupo.transacoes[0];
   const quantas = grupo.transacoes.length;
-  const total = grupo.transacoes.reduce((soma, x) => soma + Number(x.valor), 0);
+  const total = somarValores(grupo.transacoes);
   const cores = useCores();
   const [aberto, setAberto] = useState(false);
   const [lembrar, setLembrar] = useState(true);

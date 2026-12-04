@@ -3,10 +3,8 @@ using PragFy.Domain.Usuarios;
 namespace PragFy.Domain.Plano;
 
 /// <summary>Escolhas do usuário no plano de dívidas. Uma por usuário.</summary>
-public sealed class PreferenciasPlano : IDadoDoUsuario
+public sealed class PreferenciasPlano : DadoDoUsuario
 {
-    public Guid Id { get; private set; }
-    public string UsuarioId { get; private set; } = null!;
     public EstrategiaQuitacao Estrategia { get; private set; } = EstrategiaQuitacao.MaiorJuros;
 
     /// <summary>Usar um extra (como a 1ª parcela do 13º) no primeiro mês do plano.</summary>
@@ -18,7 +16,9 @@ public sealed class PreferenciasPlano : IDadoDoUsuario
 
     private PreferenciasPlano() { }
 
-    public static PreferenciasPlano Padrao(string usuarioId) => new() { Id = Guid.CreateVersion7(), UsuarioId = usuarioId };
+    private PreferenciasPlano(string usuarioId) : base(usuarioId) { }
+
+    public static PreferenciasPlano Padrao(string usuarioId) => new(usuarioId);
 
     public void Atualizar(EstrategiaQuitacao estrategia, bool usarExtra, decimal? valorExtra, decimal? pagamentoMensal)
     {

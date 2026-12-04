@@ -1,3 +1,4 @@
+using PragFy.Domain;
 using PragFy.Domain.Categorias;
 
 namespace PragFy.Domain.OpenFinance;
@@ -24,7 +25,7 @@ public static class CalculoEvolucao
     {
         var porMes = transacoes
             .Where(t => t.Data >= inicio && t.Data < fim)
-            .GroupBy(t => new DateOnly(t.Data.Year, t.Data.Month, 1))
+            .GroupBy(t => Meses.Inicio(t.Data))
             .ToDictionary(g => g.Key, g => g.ToList());
         if (porMes.Count == 0) return [];
 
@@ -48,7 +49,7 @@ public static class CalculoEvolucao
         var dividas = Total(Destino.Dividas);
         var despesas = Destinos.DeGasto.Where(d => d != Destino.Dividas).Sum(Total);
         return new MesDaEvolucao(
-            mes.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture),
+            Meses.Texto(mes),
             r.Entradas, despesas, dividas, r.Guardado, r.EntradasPorCategoria, gastos);
     }
 }

@@ -1,3 +1,4 @@
+using PragFy.Domain;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,6 @@ namespace PragFy.Infrastructure.IA;
 public sealed class ServicoIA(
     PragFyDbContext db, IAssistenteIA ia, ServicoPlano plano, ProtecaoDeTexto protecao, IUsuarioAtual usuario, TimeProvider relogio)
 {
-    private static readonly TimeZoneInfo Brasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
     public const int MaximoPendentesPorVez = 40;
     public const int TamanhoMaximoPergunta = 500;
 
@@ -69,9 +69,7 @@ public sealed class ServicoIA(
 
         var agora = relogio.GetUtcNow();
         var protegido = protecao.ProtegerLeitura(JsonSerializer.Serialize(leitura, AssistenteClaude.Json));
-        var existente = await db.LeiturasIA.SingleOrDefaultAsync(ct);
-        if (existente is null) db.LeiturasIA.Add(LeituraIA.Criar(usuario.Id!, protegido, agora));
-        else existente.Trocar(protegido, agora);
+        await db.LeiturasIA.CriarOuAtualizarAsync(() => LeituraIA.Criar(usuario.Id!, protegido, agora), l => l.Trocar(protegido, agora), ct);
         Registrar("leitura", r.Uso, agora);
         await db.SaveChangesAsync(ct);
         return (leitura, agora);
@@ -142,7 +140,7 @@ public sealed class ServicoIA(
             .ToListAsync(ct);
         if (pendentes.Count == 0) return 0;
 
-        var pedidas = pendentes.Select(t => new TransacaoParaIA(t.Id, ValidacaoIA.Mascarar(t.DescricaoOriginal ?? t.Descricao), t.Valor, t.Direcao,
+        var pedidas = pendentes.Select(t => new TransacaoParaIA(t.Id, ValidacaoIA.Mascarar(t.DescricaoDoBanco), t.Valor, t.Direcao,
             t.CategoriaAgregador, t.Data.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))).ToList();
         var r = await ia.SugerirCategoriasAsync(pedidas, ct);
         var validas = ValidacaoIA.Categorias(r.Valor, pedidas);
@@ -211,7 +209,7 @@ public sealed class ServicoIA(
             var r = CalculoResumoMensal.Calcular(transacoes);
             return new
             {
-                mes = de.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                mes = Meses.Texto(de),
                 entradas = r.Entradas, saidas = r.Saidas, resultado = r.Resultado, pendentes = r.Pendentes,
                 saidasPorCategoria = r.SaidasPorCategoria.Select(c => new
                 {
@@ -236,8 +234,7 @@ public sealed class ServicoIA(
 
     public string MesAnterior()
     {
-        var hoje = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
-        return new DateOnly(hoje.Year, hoje.Month, 1).AddMonths(-1).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        return Meses.Texto(Meses.Inicio(relogio.Hoje()).AddMonths(-1));
     }
 
     // ── Contexto comum ───────────────────────────────────────────────────
@@ -296,8 +293,7 @@ public sealed class ServicoIA(
 
     private (DateOnly Inicio, DateOnly Fim) JanelaDeMeses()
     {
-        var hoje = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(relogio.GetUtcNow(), Brasilia).DateTime);
-        var fim = new DateOnly(hoje.Year, hoje.Month, 1);
+        var fim = Meses.Inicio(relogio.Hoje());
         return (fim.AddMonths(-MesesParaGastosPorCategoria), fim);
     }
 

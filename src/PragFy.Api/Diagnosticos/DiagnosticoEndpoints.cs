@@ -79,13 +79,8 @@ public static class DiagnosticoEndpoints
 
         var textoProtegido = protecao.ProtegerTextoLivre(respostas.TextoLivre);
         var agora = relogio.GetUtcNow();
-        var existente = await db.Diagnosticos.SingleOrDefaultAsync(ct);
-
-        if (existente is null)
-            db.Diagnosticos.Add(Diagnostico.Criar(usuario.Id!, respostas, textoProtegido, agora));
-        else
-            existente.Atualizar(respostas, textoProtegido, agora);
-
+        await db.Diagnosticos.CriarOuAtualizarAsync(
+            () => Diagnostico.Criar(usuario.Id!, respostas, textoProtegido, agora), d => d.Atualizar(respostas, textoProtegido, agora), ct);
         await db.SaveChangesAsync(ct);
 
         var salvo = await db.Diagnosticos.AsNoTracking().SingleAsync(ct);

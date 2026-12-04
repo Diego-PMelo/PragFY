@@ -60,7 +60,7 @@ public static class ContaEndpoints
         if (u is null)
             return TypedResults.Unauthorized();
         if (string.IsNullOrEmpty(req.Senha) || !await usuarios.CheckPasswordAsync(u, req.Senha))
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["senha"] = ["Senha incorreta."] });
+            return Problemas.Campo("senha", "Senha incorreta.");
 
         // Todas as tabelas do usuário apagam em cascata; os tokens antigos caem na ValidacaoDoToken
         var r = await usuarios.DeleteAsync(u);
@@ -81,7 +81,7 @@ public static class ContaEndpoints
     {
         var nome = req.Nome?.Trim();
         if (nome is { Length: > 120 })
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["nome"] = ["Use no máximo 120 caracteres."] });
+            return Problemas.Campo("nome", "Use no máximo 120 caracteres.");
 
         var u = await usuarios.GetUserAsync(principal);
         if (u is null)

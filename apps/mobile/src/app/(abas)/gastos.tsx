@@ -11,7 +11,8 @@ import { Aviso, Carregando, Cartao, Chips, Grupo, Segmentos, Tela, Texto } from 
 import { DESTINOS, useCores, type IdDestino, type Paleta } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 import { diaMes, mesAtual, nomeDoMes, somarMeses } from '@/util/datas';
-import { formatarReais } from '@/util/dinheiro';
+import { formatarReais, somarValores } from '@/util/dinheiro';
+import { contagem } from '@/util/texto';
 
 type Direcao = 'Entrada' | 'Saida';
 
@@ -66,7 +67,7 @@ function secoesPorCategoria(transacoes: Transacao[], transferencias: Set<string>
     mapa.set(chave, secao);
   }
   const ordem: Secao['tipo'][] = ['entrada', 'meio', 'debito', 'servico', 'saida', 'pendente', 'cartao', 'transferencia'];
-  const soma = (x: Secao) => x.lista.reduce((v, t) => v + Number(t.valor), 0);
+  const soma = (x: Secao) => somarValores(x.lista);
   return [...mapa.values()].sort((a, b) => ordem.indexOf(a.tipo) - ordem.indexOf(b.tipo) || (a.chave === 'pix' ? -1 : b.chave === 'pix' ? 1 : 0) || soma(b) - soma(a));
 }
 
@@ -118,10 +119,8 @@ export default function Extrato() {
   const filtrando = direcao !== null || categorias.length > 0;
   // O total do que aparece: só o que conta no mês (sem o que só mudou de lugar, o cartão e as parcelas futuras)
   const contadas = transacoes.filter((t) => !t.prevista && !t.noCartao);
-  const entrouFiltrado = contadas
-    .filter((t) => t.direcao === 'Entrada' && !transferencias.has(t.categoriaId ?? ''))
-    .reduce((v, t) => v + Number(t.valor), 0);
-  const saiuFiltrado = contadas.filter((t) => t.direcao === 'Saida' && !!t.destino).reduce((v, t) => v + Number(t.valor), 0);
+  const entrouFiltrado = somarValores(contadas.filter((t) => t.direcao === 'Entrada' && !transferencias.has(t.categoriaId ?? '')));
+  const saiuFiltrado = somarValores(contadas.filter((t) => t.direcao === 'Saida' && !!t.destino));
   const resumoDoFiltro =
     [
       direcao !== 'Saida' && entrouFiltrado > 0 ? `Entrou ${formatarReais(entrouFiltrado)}` : null,
@@ -165,7 +164,7 @@ export default function Extrato() {
           {Number(e.pendentes) > 0 ? (
             <AvisoPendente
               icone="pricetag-outline"
-              titulo={`${e.pendentes} ${Number(e.pendentes) === 1 ? 'transação' : 'transações'} para classificar`}
+              titulo={`${contagem(e.pendentes, 'transação', 'transações')} para classificar`}
               texto="O PragFy não reconheceu. Toque para dizer o que é."
               onPress={() => router.push('/classificar')}
             />
@@ -244,8 +243,8 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
         : secao.tipo === 'debito'
           ? `Débito · ${cat?.nome ?? 'Outros'}`
           : (cat?.nome ?? 'Outros');
-  const entrou = secao.lista.filter((t) => t.direcao === 'Entrada').reduce((v, t) => v + Number(t.valor), 0);
-  const saiu = secao.lista.filter((t) => t.direcao === 'Saida').reduce((v, t) => v + Number(t.valor), 0);
+  const entrou = somarValores(secao.lista.filter((t) => t.direcao === 'Entrada'));
+  const saiu = somarValores(secao.lista.filter((t) => t.direcao === 'Saida'));
   const totais = [entrou > 0 ? `+ ${formatarReais(entrou)}` : null, saiu > 0 ? `− ${formatarReais(saiu)}` : null].filter(Boolean).join('  ');
 
   // Pix e TED: junta por quem está do outro lado e pelo sentido (o que mandou e o que recebeu, separados).
@@ -260,13 +259,12 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
     }
   // Entre contas, caixinha e compra no cartão: sem sinal e em cinza, como na linha sozinha
   const neutra = secao.tipo === 'transferencia' || secao.tipo === 'cartao';
-  const somar = (l: Transacao[]) => l.reduce((v, t) => v + Number(t.valor), 0);
   const quantos = (n: number) => {
     if (secao.tipo === 'meio') return `${n} ${secao.chave === 'pix' ? 'Pix' : 'TED'}`;
     const [um, varios] =
       UNIDADE_DO_SERVICO[primeira.categoriaId ?? ''] ??
       (secao.tipo === 'entrada' ? ['entrada', 'entradas'] : secao.tipo === 'saida' || secao.tipo === 'transferencia' ? ['lançamento', 'lançamentos'] : ['compra', 'compras']);
-    return `${n} ${n === 1 ? um : varios}`;
+    return contagem(n, um, varios);
   };
 
   return (
@@ -286,7 +284,7 @@ function SecaoDoExtrato({ secao }: { secao: Secao }) {
       }>
       {agrupa
         ? [...grupos.entries()]
-            .sort((a, b) => somar(b[1]) - somar(a[1]))
+            .sort((a, b) => somarValores(b[1]) - somarValores(a[1]))
             .map(([chave, lista]) =>
               secao.tipo === 'meio' ? (
                 <GrupoDaSecao
@@ -343,7 +341,7 @@ function GrupoDaSecao({
   const [aberto, setAberto] = useState(false);
   const s = estilosDaLinha(c);
   const entrada = lista[0].direcao === 'Entrada';
-  const soma = lista.reduce((v, t) => v + Number(t.valor), 0);
+  const soma = somarValores(lista);
   const cor = entrada && !neutra ? c.verde : (corDoServico ?? DESTINOS.Transacoes.cor);
   const corDoValor = neutra ? c.apagado : entrada ? c.verde : c.texto;
   const sinal = neutra ? '' : entrada ? '+ ' : '− ';

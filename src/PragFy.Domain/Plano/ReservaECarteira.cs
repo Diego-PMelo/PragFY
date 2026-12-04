@@ -35,7 +35,7 @@ public enum PerfilInvestidor
     Arrojado = 3,
 }
 
-/// <summary>Classe de investimento. O PragFy mostra só proporções por classe, nunca produtos (ADR 0005, CVM).</summary>
+/// <summary>Classe de investimento. O PragFy mostra só proporções por classe, nunca produtos (docs/decisoes.md #11, CVM).</summary>
 public sealed record ClasseInvestimento(string Id, string Nome, string Cor, int Risco);
 
 public sealed record FatiaCarteira(ClasseInvestimento Classe, int Percentual, decimal ValorDoMes);
