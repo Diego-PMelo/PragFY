@@ -56,6 +56,7 @@ public static partial class Servicos
         new("Canva", CatalogoCategorias.AppsEJogos, ["canva"]),
         new("Duolingo", CatalogoCategorias.AppsEJogos, ["duolingo"]),
         new("Steam", CatalogoCategorias.AppsEJogos, ["steam", "steampowered", "steamgames"]),
+        new("Nuuvem", CatalogoCategorias.AppsEJogos, ["nuuvem"]),
         new("PlayStation", CatalogoCategorias.AppsEJogos, ["playstation", "sony playstation"]),
         new("Xbox", CatalogoCategorias.AppsEJogos, ["xbox"]),
         new("Nintendo", CatalogoCategorias.AppsEJogos, ["nintendo"]),
@@ -97,9 +98,13 @@ public static partial class Servicos
                 : new("99", CatalogoCategorias.TransporteApp);
 
         var texto = BuscaDeTermos.Preparar(descricao);
+        // Bancos dos serviços: o Pix para o iFood Pago é para um restaurante da cidade que recebe por ele, não para o app
+        if (NaoSaoOServico.Any(t => BuscaDeTermos.Contem(texto, t))) return null;
         var s = Conhecidos.FirstOrDefault(c => c.Termos.Any(t => BuscaDeTermos.Contem(texto, t)));
         return s is null ? null : new(s.Nome, s.CategoriaId);
     }
+
+    private static readonly string[] NaoSaoOServico = ["ifood pago"];
 
     [GeneratedRegex(@"(?<![\d,.])\b99\s*\*?\s*(food|app|pop|taxi|taxis|tecnologia|moto)\b", RegexOptions.IgnoreCase)]
     private static partial Regex NoventaENove();

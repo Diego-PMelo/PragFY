@@ -235,9 +235,10 @@ public static class Categorizador
                          ?? (doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Transferencia ? doAgregador : null)
                          // Entrada que o banco diz ser salário, benefício ou rendimento é renda, mesmo vindo por Pix
                          ?? (t.Direcao == Direcao.Entrada && doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Receita ? doAgregador : null)
-                         ?? Combina(TransferenciaEntrePessoas.Categoria(t.Meio, t.Direcao))
-                         // O nome do serviço vale mais que a categoria do agregador: "Amazon Music" vem como "Digital services"
+                         // O nome do serviço vale mais que o meio e que a categoria do agregador: um Pix para a Uber é corrida,
+                         // e "Amazon Music" vem como "Digital services"
                          ?? (t.Direcao == Direcao.Saida ? Servicos.Reconhecer(t.DescricaoOriginal ?? t.Descricao)?.CategoriaId : null)
+                         ?? Combina(TransferenciaEntrePessoas.Categoria(t.Meio, t.Direcao))
                          ?? doAgregador
                          ?? Combina(RegrasDescricao.Estabelecimento(t.ChaveDescricao, t.Direcao))
                          ?? Combina(MapeamentoCategoriaAgregador.MapearGenerica(t.CategoriaAgregador, t.Direcao));
