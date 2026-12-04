@@ -151,8 +151,7 @@ public static partial class RegrasDescricao
     /// <summary>Operações do próprio banco. Valem antes da categoria do agregador, que costuma errar nelas.</summary>
     private static readonly RegraDeTermos[] Operacoes =
     [
-        new(["pagamento de fatura", "pagamento fatura", "pagto fatura", "pag fatura", "pagamento efetuado cartoes",
-             "pagamento cartao de credito", "pagamento do cartao"], CatalogoCategorias.FaturaCartao, CatalogoCategorias.FaturaCartao),
+        new(TermosDaFatura(), CatalogoCategorias.FaturaCartao, CatalogoCategorias.FaturaCartao),
         new(["aplicacao", "resgate", "rdb", "cdb", "lci", "lca", "tesouro direto", "poupanca", "caixinha", "caixinhas",
              "dinheiro guardado", "dinheiro resgatado"], CatalogoCategorias.Investimentos, CatalogoCategorias.Investimentos),
         // Pix no crédito: o cartão põe o valor na conta para o Pix sair
@@ -196,8 +195,43 @@ public static partial class RegrasDescricao
         new(["catarse"], null, "outros"),
     ];
 
+    /// <summary>
+    /// Como os bancos escrevem o pagamento da fatura na conta corrente (e o crédito dele no cartão), já normalizado:
+    /// "Pagamento de fatura" (Nubank, Inter, C6), "PAGTO CARTAO CREDITO" (Bradesco, Santander), "PAG FAT CARTAO" (Caixa),
+    /// "PGTO CARTAO DE CREDITO" (BB), "DEB AUTOM FATURA" (débito automático)... O "cartão" sozinho não basta:
+    /// "pagamento cartão débito" é compra.
+    /// </summary>
+    private static string[] TermosDaFatura()
+    {
+        string[] pagar = ["pagamento", "pagto", "pgto", "pagt", "pag", "pg"];
+        string[] debitoAutomatico = ["deb aut", "deb autom", "deb automatico", "debito aut", "debito autom", "debito automatico"];
+        string[] ligacoes = ["", "de ", "da ", "do "];
+        string[] faturaOuCredito = ["fatura", "fat", "cartao de credito", "cartao credito", "cartao de cred", "cartao cred"];
+
+        var termos = pagar.Concat(debitoAutomatico)
+            .SelectMany(p => ligacoes.SelectMany(l => faturaOuCredito.Select(f => $"{p} {l}{f}")))
+            .Concat(debitoAutomatico.SelectMany(d => ligacoes.Select(l => $"{d} {l}cartao")))
+            .Concat(["fatura cartao", "fatura de cartao", "fatura do cartao", "fat cartao",
+                     "pagamento efetuado cartoes", "pagamento do cartao"]);
+        return termos.Distinct().ToArray();
+    }
+
+    /// <summary>
+    /// No cartão, crédito com "pagamento" é o pagamento da fatura ("Pagamento recebido", "PAGAMENTO EFETUADO", "PGTO DEBITO CONTA").
+    /// Estorno e reembolso já foram reconhecidos antes, nas operações.
+    /// </summary>
+    private static readonly string[] PagamentoNoCartao = ["pagamento", "pagamentos", "pagto", "pgto"];
+
     public static string? Operacao(string chaveDescricao, Direcao direcao) =>
         BuscaDeTermos.Primeira(Operacoes, BuscaDeTermos.Preparar(chaveDescricao), direcao, BuscaDeTermos.Contem);
+
+    /// <summary>O pagamento da fatura visto do cartão: um crédito dele com "pagamento" na descrição.</summary>
+    public static string? PagamentoRecebidoNoCartao(string chaveDescricao, Direcao direcao, bool noCartao)
+    {
+        if (!noCartao || direcao != Direcao.Entrada) return null;
+        var texto = BuscaDeTermos.Preparar(chaveDescricao);
+        return PagamentoNoCartao.Any(p => BuscaDeTermos.Contem(texto, p)) ? CatalogoCategorias.FaturaCartao : null;
+    }
 
     /// <summary>"13º salário", "13o sal", "13 salario": a chave perde os números, então olha a descrição original.</summary>
     public static string? DecimoTerceiro(string descricao, Direcao direcao) =>
@@ -230,6 +264,7 @@ public static class Categorizador
         var doAgregador = Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao));
         var automatica = Combina(RegrasDescricao.DecimoTerceiro(t.DescricaoOriginal ?? t.Descricao, t.Direcao))
                          ?? Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
+                         ?? RegrasDescricao.PagamentoRecebidoNoCartao(t.ChaveDescricao, t.Direcao, t.NoCartao)
                          ?? (emprestimos?.Any(e => e.Reconhece(t)) == true ? CatalogoCategorias.EmprestimoRecebido : null)
                          // Para a própria conta em outro banco, pagamento da fatura, aplicação: o dinheiro só mudou de lugar
                          ?? (doAgregador is not null && CatalogoCategorias.Obter(doAgregador)?.Tipo == TipoMovimento.Transferencia ? doAgregador : null)

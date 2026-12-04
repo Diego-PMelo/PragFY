@@ -92,6 +92,52 @@ public class CategorizacaoTests
         Assert.Equal((esperado, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
     }
 
+    // O pagamento da fatura como cada banco escreve, mesmo sem a categoria do agregador
+    [Theory]
+    [InlineData("PAGTO CARTAO CREDITO")]                    // Bradesco, Santander
+    [InlineData("PAGTO. CARTÃO DE CRÉDITO 1234")]
+    [InlineData("PAGAMENTO CARTAO CREDITO VISA")]
+    [InlineData("PGTO CARTAO DE CREDITO OUROCARD")]         // BB
+    [InlineData("PAG FAT CARTAO 0123")]                     // Caixa
+    [InlineData("PG FATURA CARTAO")]
+    [InlineData("Pagamento fatura Inter")]
+    [InlineData("PAGAMENTO FATURA C6")]
+    [InlineData("Pagamento da fatura")]
+    [InlineData("DEB AUTOM FATURA CARTAO")]                 // débito automático
+    [InlineData("DEB AUT CARTAO CREDITO")]
+    [InlineData("Débito automático - Fatura do cartão")]
+    [InlineData("Pagamento de boleto - FATURA CARTAO BANCO EXEMPLO")]
+    public void Reconhece_o_pagamento_da_fatura_de_outros_bancos(string descricao)
+    {
+        var t = Transacao(descricao, Direcao.Saida, null);
+        Assert.Equal((CatalogoCategorias.FaturaCartao, OrigemCategoria.Agregador), Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()));
+    }
+
+    // "Cartão" sozinho não é a fatura: compra no débito, anuidade e loja com "fat" no nome ficam onde estavam
+    [Theory]
+    [InlineData("PAGTO CARTAO DEBITO LOJA EXEMPLO", "Shopping", "outros")]
+    [InlineData("COMPRA CARTAO DEB SUPERMERCADO EXEMPLO", "Shopping", "mercado")]
+    [InlineData("ANUIDADE CARTAO CREDITO", "Bank fees", "tarifas")]
+    [InlineData("PG *FATIMA LANCHES", "Shopping", "delivery")]
+    public void Cartao_sem_fatura_nao_vira_pagamento_da_fatura(string descricao, string categoriaAgregador, string esperado)
+    {
+        var t = Transacao(descricao, Direcao.Saida, categoriaAgregador);
+        Assert.Equal(esperado, Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()).CategoriaId);
+    }
+
+    // No cartão, o crédito do pagamento entra como "Pagamento recebido" e afins: não é estorno, não diminui a fatura
+    [Theory]
+    [InlineData("Pagamento recebido", true, CatalogoCategorias.FaturaCartao)]
+    [InlineData("PAGAMENTO EFETUADO", true, CatalogoCategorias.FaturaCartao)]
+    [InlineData("PGTO DEBITO CONTA", true, CatalogoCategorias.FaturaCartao)]
+    [InlineData("Estorno de compra", true, "outrasrec")]
+    [InlineData("Pagamento recebido", false, null)]          // na conta corrente, "pagamento recebido" pode ser de qualquer um
+    public void Credito_de_pagamento_no_cartao_e_a_fatura(string descricao, bool noCartao, string? esperado)
+    {
+        var t = Transacao(descricao, Direcao.Entrada, null, noCartao: noCartao);
+        Assert.Equal(esperado, Categorizador.Categorizar(t, new Dictionary<(string, Direcao), string>()).CategoriaId);
+    }
+
     // Todo Pix e toda TED vão para Transações, de pessoa ou de empresa, nos dois sentidos; só o Pix para um serviço online conhecido vai para Serviços
     [Theory]
     [InlineData("Transferência enviada pelo Pix|Clara Ribeiro Nunes", Direcao.Saida, "Transfers", CatalogoCategorias.PixSaida)]
