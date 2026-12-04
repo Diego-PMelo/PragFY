@@ -54,9 +54,12 @@ export default function Evolucao() {
   const mesSelecionado = meses[sel];
   const antesDoSelecionado = todos[todos.indexOf(mesSelecionado) - 1];
 
+  // Na comparação o tempo anda da esquerda para a direita: à esquerda o mês de antes (b), à direita o de depois (a)
   const listaDeMeses = todos.map((m) => m.mes);
   const a = todos.find((m) => m.mes === mesA) ?? todos[todos.length - 1];
-  const b = todos.find((m) => m.mes === mesB) ?? todos[Math.max(0, todos.length - 2)];
+  const b = todos.find((m) => m.mes === mesB && m.mes < a.mes) ?? todos[Math.max(0, todos.indexOf(a) - 1)];
+  const iA = listaDeMeses.indexOf(a.mes);
+  const iB = listaDeMeses.indexOf(b.mes);
 
   const alternarSerie = (id: string) => {
     const s = id as Serie;
@@ -103,9 +106,10 @@ export default function Evolucao() {
 
       <Grupo titulo="Comparar meses">
         <View style={{ padding: 14, gap: 12 }}>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <SeletorDaLista rotulo="Mês" meses={listaDeMeses} valor={a.mes} onChange={setMesA} />
-            <SeletorDaLista rotulo="Comparado com" meses={listaDeMeses} valor={b.mes} onChange={setMesB} />
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+            <SeletorDaLista rotulo="De" meses={listaDeMeses} valor={b.mes} ate={iA - 1} onChange={setMesB} />
+            <Icone nome="arrow-forward" cor={c.apagado} tamanho={16} />
+            <SeletorDaLista rotulo="Para" meses={listaDeMeses} valor={a.mes} desde={iB + 1} onChange={setMesA} />
           </View>
           <View style={{ gap: 2 }}>
             {SERIES.map((s) => {
@@ -131,7 +135,7 @@ export default function Evolucao() {
         nota={
           a.mes === b.mes
             ? 'Escolha dois meses diferentes para comparar.'
-            : `${nomeDoMes(a.mes)} comparado com ${nomeDoMes(b.mes).toLowerCase()}, das maiores mudanças para as menores.`
+            : `De ${nomeDoMes(b.mes).toLowerCase()} para ${nomeDoMes(a.mes).toLowerCase()}, das maiores mudanças para as menores.`
         }>
         <View style={{ padding: 10 }}>
           <Segmentos
@@ -196,13 +200,27 @@ function porCategoria(a: MesDaEvolucao, b: MesDaEvolucao, lado: 'gastos' | 'rece
     .sort((x, y) => Math.abs(y.a - y.b) - Math.abs(x.a - x.b) || y.a - x.a);
 }
 
-/** Escolhe um mês entre os que já fecharam, com setas. */
-function SeletorDaLista({ rotulo, meses, valor, onChange }: { rotulo: string; meses: string[]; valor: string; onChange: (m: string) => void }) {
+/** Escolhe um mês entre os que já fecharam, com setas, sem passar de `desde` e `ate` (posições na lista). */
+function SeletorDaLista({
+  rotulo,
+  meses,
+  valor,
+  desde = 0,
+  ate = meses.length - 1,
+  onChange,
+}: {
+  rotulo: string;
+  meses: string[];
+  valor: string;
+  desde?: number;
+  ate?: number;
+  onChange: (m: string) => void;
+}) {
   const c = useCores();
   const i = meses.indexOf(valor);
   const [nome, ano] = nomeDoMes(valor).split(' de ');
   const seta = (icone: NomeIcone, descricao: string, destino: number) => {
-    const pode = destino >= 0 && destino < meses.length;
+    const pode = destino >= Math.max(0, desde) && destino <= Math.min(meses.length - 1, ate);
     return (
       <Pressable
         accessibilityRole="button"

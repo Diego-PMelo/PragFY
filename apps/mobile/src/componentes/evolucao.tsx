@@ -3,8 +3,8 @@
  * no Início e a curva da tela Evolução da conta. Gráficos feitos só com View, sem biblioteca nativa (chegam pelo EAS Update).
  */
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, ScrollView, Text, View, type LayoutChangeEvent, type ScrollViewInstance } from 'react-native';
 
 import type { MesDaEvolucao } from '@/api/client';
 import { useEvolucao } from '@/api/consultas';
@@ -153,9 +153,30 @@ export function CartaoMesFechado() {
   );
 }
 
+/** Largura de cada mês na curva: com mais meses do que cabe na tela, a curva rola para o lado. */
+const LARGURA_POR_MES = 40;
+
 /**
- * A curva de cada série, mês a mês. Toca num mês para ver os valores dele embaixo.
- * As linhas são Views giradas entre um ponto e outro.
+ * O eixo de valores: começa no zero (ou abaixo, se algum valor for negativo) e vai até um número redondo
+ * com uma folga em cima, em passos de 1, 2, 2,5 ou 5 (x 10^n). Assim a linha mais alta não cola no topo,
+ * subidas e quedas ficam na proporção real, e as marcas do eixo são fáceis de ler (R$ 2 mil, R$ 4 mil...).
+ */
+export function escalaDoEixo(minimo: number, maximo: number, faixas = 4): number[] {
+  const topo = Math.max(0, maximo) * 1.1;
+  const base = Math.min(0, minimo) * 1.1;
+  const bruto = Math.max(1, topo - base) / faixas;
+  const potencia = 10 ** Math.floor(Math.log10(bruto));
+  const passo = [1, 2, 2.5, 5, 10].map((m) => m * potencia).find((p) => p >= bruto) ?? 10 * potencia;
+  const de = Math.floor(base / passo) * passo;
+  const ate = Math.max(passo, Math.ceil(topo / passo) * passo);
+  const marcas: number[] = [];
+  for (let v = de; v <= ate + passo / 2; v += passo) marcas.push(Math.round(v * 100) / 100);
+  return marcas;
+}
+
+/**
+ * A curva de cada série, mês a mês, com o eixo de valores fixo à esquerda. Com muitos meses, a curva rola para o lado
+ * e abre no mês mais recente. Toca num mês para ver os valores dele embaixo. As linhas são Views giradas entre um ponto e outro.
  */
 export function GraficoDeLinhas({
   meses,
@@ -171,114 +192,126 @@ export function GraficoDeLinhas({
   altura?: number;
 }) {
   const c = useCores();
-  const [largura, setLargura] = useState(0);
+  const rolagem = useRef<ScrollViewInstance>(null);
+  const [visivel, setVisivel] = useState(0);
   const visiveis = SERIES.filter((s) => series.includes(s.id));
   const valores = meses.flatMap((m) => visiveis.map((s) => valorDa(m, s.id)));
-  const maximo = Math.max(1, ...valores);
-  const minimo = Math.min(0, ...valores);
+  const marcas = escalaDoEixo(Math.min(0, ...valores), Math.max(0, ...valores));
+  const de = marcas[0];
+  const ate = marcas[marcas.length - 1];
   const n = meses.length;
-  // Um pouco de margem dos lados, para o primeiro e o último ponto não colarem na borda
-  const margem = 10;
+  const largura = Math.max(visivel, n * LARGURA_POR_MES);
+  const rola = visivel > 0 && largura > visivel;
+  // Margem dos lados, para o primeiro e o último ponto (e o nome do mês) não colarem na borda
+  const margem = 20;
   const x = (i: number) => (n === 1 ? largura / 2 : margem + (i * (largura - 2 * margem)) / (n - 1));
-  const y = (v: number) => altura - ((v - minimo) / (maximo - minimo)) * altura;
-  const passoRotulo = Math.max(1, Math.ceil(n / 6));
-  const linhasDeGrade = [maximo, (maximo + minimo) / 2, minimo];
+  const y = (v: number) => altura - ((v - de) / (ate - de)) * altura;
 
   return (
-    <View style={{ gap: 6 }}>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <View style={{ height: altura, justifyContent: 'space-between', width: 58 }}>
-          {linhasDeGrade.map((v, i) => (
-            <Text key={i} style={[fonte(), { color: c.apagado, fontSize: 10.5, textAlign: 'right', marginTop: i === 0 ? -6 : 0, marginBottom: i === 2 ? -6 : 0 }]}>
+    <View style={{ gap: 6, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View style={{ width: 56, height: altura }}>
+          {marcas.map((v) => (
+            <Text key={v} style={[fonte(), { position: 'absolute', right: 0, top: y(v) - 7, color: c.apagado, fontSize: 10.5 }]}>
               {reaisCurto(v)}
             </Text>
           ))}
         </View>
-        <View style={{ flex: 1, height: altura }} onLayout={(e: LayoutChangeEvent) => setLargura(e.nativeEvent.layout.width)}>
-          {linhasDeGrade.map((v, i) => (
-            <View key={i} style={{ position: 'absolute', left: 0, right: 0, top: y(v), height: 1, backgroundColor: c.borda }} />
-          ))}
-          {largura > 0 ? (
-            <>
-              <View style={{ position: 'absolute', top: 0, bottom: 0, left: x(selecionado) - 0.5, width: 1, backgroundColor: c.texto2, opacity: 0.35 }} />
-              {visiveis.map((s) =>
-                meses.slice(1).map((m, j) => {
-                  const x1 = x(j);
-                  const y1 = y(valorDa(meses[j], s.id));
-                  const x2 = x(j + 1);
-                  const y2 = y(valorDa(m, s.id));
-                  const comprimento = Math.hypot(x2 - x1, y2 - y1);
-                  const angulo = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
-                  return (
-                    <View
-                      key={`${s.id}-${j}`}
-                      style={{
-                        position: 'absolute',
-                        left: (x1 + x2) / 2 - comprimento / 2,
-                        top: (y1 + y2) / 2 - 1.25,
-                        width: comprimento,
-                        height: 2.5,
-                        borderRadius: 1.25,
-                        backgroundColor: s.cor,
-                        transform: [{ rotate: `${angulo}deg` }],
-                      }}
+        <View style={{ flex: 1 }} onLayout={(e: LayoutChangeEvent) => setVisivel(e.nativeEvent.layout.width)}>
+          {visivel > 0 ? (
+            <ScrollView
+              ref={rolagem}
+              horizontal
+              scrollEnabled={rola}
+              showsHorizontalScrollIndicator={false}
+              onContentSizeChange={() => rolagem.current?.scrollToEnd({ animated: false })}>
+              <View style={{ width: largura }}>
+                <View style={{ height: altura }}>
+                  {marcas.map((v) => (
+                    <View key={v} style={{ position: 'absolute', left: 0, right: 0, top: y(v), height: 1, backgroundColor: c.borda, opacity: v === 0 ? 1 : 0.6 }} />
+                  ))}
+                  <View style={{ position: 'absolute', top: 0, bottom: 0, left: x(selecionado) - 0.5, width: 1, backgroundColor: c.texto2, opacity: 0.35 }} />
+                  {visiveis.map((s) =>
+                    meses.slice(1).map((m, j) => {
+                      const x1 = x(j);
+                      const y1 = y(valorDa(meses[j], s.id));
+                      const x2 = x(j + 1);
+                      const y2 = y(valorDa(m, s.id));
+                      const comprimento = Math.hypot(x2 - x1, y2 - y1);
+                      const angulo = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
+                      return (
+                        <View
+                          key={`${s.id}-${j}`}
+                          style={{
+                            position: 'absolute',
+                            left: (x1 + x2) / 2 - comprimento / 2,
+                            top: (y1 + y2) / 2 - 1.25,
+                            width: comprimento,
+                            height: 2.5,
+                            borderRadius: 1.25,
+                            backgroundColor: s.cor,
+                            transform: [{ rotate: `${angulo}deg` }],
+                          }}
+                        />
+                      );
+                    }),
+                  )}
+                  {visiveis.map((s) =>
+                    meses.map((m, i) => {
+                      const grande = i === selecionado;
+                      const r = grande ? 5 : 3;
+                      return (
+                        <View
+                          key={`${s.id}-p${i}`}
+                          style={{
+                            position: 'absolute',
+                            left: x(i) - r,
+                            top: y(valorDa(m, s.id)) - r,
+                            width: r * 2,
+                            height: r * 2,
+                            borderRadius: r,
+                            backgroundColor: grande ? s.cor : c.cartao,
+                            borderWidth: grande ? 0 : 2,
+                            borderColor: s.cor,
+                          }}
+                        />
+                      );
+                    }),
+                  )}
+                  {/* Áreas de toque, uma por mês, centradas no ponto */}
+                  {meses.map((m, i) => (
+                    <Pressable
+                      key={m.mes}
+                      accessibilityRole="button"
+                      accessibilityLabel={nomeDoMes(m.mes)}
+                      onPress={() => onSelecionar(i)}
+                      style={{ position: 'absolute', top: 0, bottom: 0, left: x(i) - LARGURA_POR_MES / 2, width: LARGURA_POR_MES }}
                     />
-                  );
-                }),
-              )}
-              {visiveis.map((s) =>
-                meses.map((m, i) => {
-                  const grande = i === selecionado;
-                  const r = grande ? 5 : 3;
-                  return (
-                    <View
-                      key={`${s.id}-p${i}`}
-                      style={{
-                        position: 'absolute',
-                        left: x(i) - r,
-                        top: y(valorDa(m, s.id)) - r,
-                        width: r * 2,
-                        height: r * 2,
-                        borderRadius: r,
-                        backgroundColor: grande ? s.cor : c.cartao,
-                        borderWidth: grande ? 0 : 2,
-                        borderColor: s.cor,
-                      }}
-                    />
-                  );
-                }),
-              )}
-              {/* Áreas de toque, uma por mês */}
-              <View style={{ ...{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, flexDirection: 'row' }}>
-                {meses.map((m, i) => (
-                  <Pressable key={m.mes} accessibilityRole="button" accessibilityLabel={nomeDoMes(m.mes)} onPress={() => onSelecionar(i)} style={{ flex: 1 }} />
-                ))}
+                  ))}
+                </View>
+                <View style={{ height: 18, marginTop: 6 }}>
+                  {meses.map((m, i) => (
+                    <Text
+                      key={m.mes}
+                      style={[
+                        fonte(i === selecionado ? '700' : '400'),
+                        { position: 'absolute', left: x(i) - 22, width: 44, textAlign: 'center', fontSize: 11, color: i === selecionado ? c.texto : c.apagado },
+                      ]}>
+                      {rotuloDoMes(m.mes, i === 0 || m.mes.endsWith('-01'))}
+                    </Text>
+                  ))}
+                </View>
               </View>
-            </>
+            </ScrollView>
           ) : null}
         </View>
       </View>
-      <View style={{ flexDirection: 'row', marginLeft: 66, height: 16 }}>
-        {largura > 0
-          ? meses.map((m, i) =>
-              i % passoRotulo === 0 || i === n - 1 ? (
-                <Text
-                  key={m.mes}
-                  style={[
-                    fonte(i === selecionado ? '700' : '400'),
-                    { position: 'absolute', left: x(i) - 20, width: 40, textAlign: 'center', fontSize: 11, color: i === selecionado ? c.texto : c.apagado },
-                  ]}>
-                  {rotuloDoMes(m.mes, n > 12)}
-                </Text>
-              ) : null,
-            )
-          : null}
-      </View>
+      {rola ? <Text style={[fonte(), { color: c.apagado, fontSize: 11.5, textAlign: 'right' }]}>Arraste para o lado para ver os meses anteriores</Text> : null}
     </View>
   );
 }
 
-/** "nov" ou, com muitos meses, "nov/25". */
+/** "nov" ou, no primeiro mês e em janeiro (quando o ano vira), "jan/26". */
 export function rotuloDoMes(mes: string, comAno = false): string {
   const [nome, ano] = nomeDoMes(mes).split(' de ');
   return `${nome.slice(0, 3).toLowerCase()}${comAno ? `/${ano.slice(2)}` : ''}`;
