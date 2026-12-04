@@ -232,12 +232,12 @@ public sealed class Transacao : IDadoDoUsuario
     }
 
     /// <summary>
-    /// Descrição para a tela: "Transferência para Fulano" no Pix entre pessoas e
-    /// "Compra no débito · LOJA" no lugar do "|" que o banco usa para separar.
+    /// Descrição para a tela: só o nome, sem o prefixo da operação ("Compra no débito|VIELA BAR" → "VIELA BAR",
+    /// e no Pix o nome de quem está do outro lado). Ver <see cref="NomeDaTransacao"/>.
     /// </summary>
     public string DescricaoParaExibir =>
-        TransferenciaEntrePessoas.Descrever(DescricaoOriginal ?? Descricao, Direcao)
-        ?? Descricao.Replace("|", " · ", StringComparison.Ordinal);
+        TransferenciaEntrePessoas.NomeDaPessoa(DescricaoOriginal ?? Descricao, Direcao)
+        ?? NomeDaTransacao.Exibir(Descricao, Direcao);
 
     /// <summary>Descrição normalizada, usada nas regras "lembrar para as próximas".</summary>
     public string ChaveDescricao { get; private set; } = null!;

@@ -132,11 +132,7 @@ public static partial class TransferenciaEntrePessoas
         _ => null,
     };
 
-    /// <summary>"Transferência para Fulano de Tal" / "Transferência de Fulano de Tal", ou nulo se não for entre pessoas.</summary>
-    public static string? Descrever(string descricao, Direcao direcao) =>
-        NomeDaPessoa(descricao, direcao) is { } nome
-            ? (direcao == Direcao.Saida ? "Transferência para " : "Transferência de ") + nome
-            : null;
+
 
     private static string? Limpar(string bruto)
     {

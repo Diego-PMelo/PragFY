@@ -440,7 +440,7 @@ public static class OpenFinanceEndpoints
         return TypedResults.Ok(new DividaDetalheResposta(
             divida.Id, banco, divida.Tipo, divida.Nome, divida.Saldo, divida.TaxaMensal, divida.ParcelaMensal,
             divida.ParcelasRestantes, divida.ParcelasTotal, divida.ParcelasPagas, divida.DataContratacao, divida.ValorContratado,
-            d.FaltaPagar, d.TerminaEm, d.ParcelasPagasNoExtrato.Select(t => new ParcelaPagaResposta(t.Id, t.Data, t.Descricao, t.Valor)).ToList(),
+            d.FaltaPagar, d.TerminaEm, d.ParcelasPagasNoExtrato.Select(t => new ParcelaPagaResposta(t.Id, t.Data, t.DescricaoParaExibir, t.Valor)).ToList(),
             d.PodeMisturar));
     }
 
