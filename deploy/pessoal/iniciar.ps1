@@ -4,15 +4,18 @@
 #   3. Banco, API e painel (docker compose up -d --build)
 #   4. Espera a API responder em /health
 #   5. Publica a API no Tailscale (tailscale serve), se o Tailscale estiver instalado
+#   6. Abre o app no Expo Go (npm run celular) numa janela separada, para testar no celular
 #
 # Pode rodar quantas vezes quiser: o que ja esta no ar continua no ar.
 # O jeito mais facil e dar dois cliques no iniciar.cmd, nesta mesma pasta.
 #
 #   .\iniciar.ps1             sobe tudo, recompilando a API se o codigo mudou
 #   .\iniciar.ps1 -SemBuild   sobe sem recompilar (mais rapido)
+#   .\iniciar.ps1 -SemCelular nao abre o Expo Go
 
 param(
-    [switch]$SemBuild
+    [switch]$SemBuild,
+    [switch]$SemCelular
 )
 
 $pasta = $PSScriptRoot
@@ -33,7 +36,7 @@ function Test-Docker {
 }
 
 # ---------------------------------------------------------------- 1. Docker
-Write-Passo "1/5 Docker Desktop"
+Write-Passo "1/6 Docker Desktop"
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Stop-ComErro "O Docker nao esta instalado. Instale o Docker Desktop: https://www.docker.com/products/docker-desktop/"
 }
@@ -62,7 +65,7 @@ if (Test-Docker) {
 }
 
 # ---------------------------------------------------------------- 2. .env
-Write-Passo "2/5 Configuracao (.env)"
+Write-Passo "2/6 Configuracao (.env)"
 $env_ = Join-Path $pasta '.env'
 if (-not (Test-Path $env_)) {
     & (Join-Path $pasta 'configurar.ps1')
@@ -98,7 +101,7 @@ if (-not $valores['ANTHROPIC_API_KEY']) {
 }
 
 # ---------------------------------------------------------------- 3. Compose
-Write-Passo "3/5 Banco, API e painel (Docker Compose)"
+Write-Passo "3/6 Banco, API e painel (Docker Compose)"
 Push-Location $pasta
 try {
     if ($SemBuild) {
@@ -115,7 +118,7 @@ if ($codigo -ne 0) { Stop-ComErro "O docker compose falhou (codigo $codigo). Vej
 Write-Ok "containers no ar."
 
 # ---------------------------------------------------------------- 4. Health
-Write-Passo "4/5 Esperando a API responder"
+Write-Passo "4/6 Esperando a API responder"
 $url = "http://localhost:$porta/health"
 $limite = (Get-Date).AddMinutes(3)
 $saudavel = $false
@@ -132,7 +135,7 @@ if (-not $saudavel) {
 Write-Ok "a API esta no ar em http://localhost:$porta"
 
 # ---------------------------------------------------------------- 5. Tailscale
-Write-Passo "5/5 Acesso pelo celular (Tailscale)"
+Write-Passo "5/6 Acesso pelo celular (Tailscale)"
 $tailscale = (Get-Command tailscale -ErrorAction SilentlyContinue).Source
 if (-not $tailscale) {
     $candidato = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
@@ -163,6 +166,28 @@ if (-not $tailscale) {
     }
 }
 
+# ---------------------------------------------------------------- 6. Expo Go
+Write-Passo "6/6 App no Expo Go (npm run celular)"
+$app = Join-Path $pasta '..\..\apps\mobile' | Resolve-Path -ErrorAction SilentlyContinue
+$expoAberto = $false
+if ($SemCelular) {
+    Write-Ok "pulado (-SemCelular)."
+} elseif (-not $enderecoCelular) {
+    Write-Aviso "sem o Tailscale conectado, o celular nao chega no PC. Conecte o Tailscale e rode de novo."
+} elseif (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+    Write-Aviso "o Node.js nao esta instalado, entao o Expo Go nao foi aberto: https://nodejs.org"
+} elseif (-not $app -or -not (Test-Path (Join-Path $app 'node_modules'))) {
+    Write-Aviso "as dependencias do app nao estao instaladas. Rode 'npm install' em apps\mobile e rode de novo."
+} elseif (Get-NetTCPConnection -LocalPort 8081 -State Listen -ErrorAction SilentlyContinue) {
+    $expoAberto = $true
+    Write-Ok "o Expo ja esta rodando (porta 8081)."
+} else {
+    # Janela propria: o Expo fica rodando enquanto voce testa; fechar a janela encerra o Expo
+    Start-Process powershell -WorkingDirectory $app -ArgumentList '-NoExit', '-NoProfile', '-Command', "`$Host.UI.RawUI.WindowTitle = 'PragFy - Expo Go'; npm run celular"
+    $expoAberto = $true
+    Write-Ok "o Expo abriu numa janela separada. Leia o QR code de la com o Expo Go."
+}
+
 # ---------------------------------------------------------------- Resumo
 Write-Host ""
 Write-Host "================ PragFy no ar ================" -ForegroundColor Green
@@ -170,6 +195,9 @@ Write-Host "  API (neste PC):        http://localhost:$porta"
 if ($enderecoCelular) {
     Write-Host "  API (celular):         $enderecoCelular"
     Write-Host "                         (teste no celular: $enderecoCelular/health)"
+}
+if ($expoAberto) {
+    Write-Host "  Expo Go:               QR code na janela 'PragFy - Expo Go' (feche a janela para parar)"
 }
 Write-Host "  Painel de logs:        http://localhost:18888"
 Write-Host "                         (token de login: docker compose -f `"$pasta\compose.yaml`" logs painel)"
