@@ -101,9 +101,10 @@ A edição Pessoal roda de graça no seu PC, em Docker Compose, e o celular cheg
 > 1. abrem o Docker Desktop;
 > 2. criam o `.env`, se ele ainda não existir;
 > 3. sobem o Compose e esperam a API responder;
-> 4. publicam a API no Tailscale (passo 2), se ele estiver instalado.
+> 4. publicam a API no Tailscale (passo 2), se ele estiver instalado;
+> 5. abrem o app no Expo Go (`npm run celular`) numa janela separada, com o QR code. Para não abrir, use `iniciar.cmd -SemCelular`.
 >
-> No fim, o script mostra os endereços. Pode rodar sempre que quiser, inclusive depois de um `git pull`.
+> No fim, o script mostra os endereços. Pode rodar sempre que quiser, inclusive depois de um `git pull`: se o Expo já estiver aberto, ele não abre outro.
 
 No Docker Desktop, ligue **Settings → General → Start Docker Desktop when you sign in**. Depois:
 
@@ -190,7 +191,7 @@ Com o Tailscale ligado no celular, abra o PragFy e crie a sua conta. O app pede 
 
 ### Mudanças no app sem esperar a fila do EAS
 
-**Testar na hora, sem build (Expo Go).** Instale o **Expo Go** no celular, ligue o Tailscale e, em `apps/mobile`, rode o comando abaixo. Depois leia o QR code com o Expo Go:
+**Testar na hora, sem build (Expo Go).** Instale o **Expo Go** no celular e ligue o Tailscale. O `iniciar.cmd` já abre o Expo numa janela chamada "PragFy - Expo Go"; para abrir sozinho, rode o comando abaixo em `apps/mobile`. Depois leia o QR code com o Expo Go:
 
 ```powershell
 npm run celular
