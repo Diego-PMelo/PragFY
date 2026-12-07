@@ -649,7 +649,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove a conexão e os dados que vieram dela */
+        /** Remove a conexão e os dados que vieram dela (na Comercial, também revoga o consentimento na Belvo) */
         delete: operations["RemoverConexao"];
         options?: never;
         head?: never;
@@ -888,6 +888,40 @@ export interface paths {
         /** Confere o Client ID e o Client Secret na Pluggy e guarda, com o secret criptografado */
         put: operations["SalvarCredenciaisMeuPluggy"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conexoes/widget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** URL do widget da Belvo para conectar um banco (edição Comercial). Pede o CPF do titular, que não fica guardado. */
+        post: operations["AbrirWidget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/conexoes/belvo/concluir": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Depois do widget: cadastra os bancos aprovados e pede a primeira sincronização */
+        post: operations["ConcluirConexaoBelvo"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1256,6 +1290,9 @@ export interface components {
             total: number | string;
             itens: components["schemas"]["LancamentoDaFatura"][];
         };
+        ConcluirConexaoResposta: {
+            novas: components["schemas"]["ConexaoResposta"][];
+        };
         ConexaoResposta: {
             /** Format: uuid */
             id: string;
@@ -1279,6 +1316,7 @@ export interface components {
             openFinanceConfigurado: boolean;
             iaConfigurada: boolean;
             funcionalidades: components["schemas"]["FuncionalidadesResposta"];
+            urlPortalConsentimentos?: null | string;
         };
         ContaResposta: {
             /** Format: uuid */
@@ -2063,6 +2101,14 @@ export interface components {
             tokensCacheLidos: number | string;
             /** Format: double */
             custoEstimadoEmDolares: number | string;
+        };
+        WidgetRequisicao: {
+            cpf: string;
+            nome: null | string;
+            retorno: string;
+        };
+        WidgetResposta: {
+            url: string;
         };
     };
     responses: never;
@@ -2983,6 +3029,77 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AbrirWidget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WidgetRequisicao"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WidgetResposta"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ConcluirConexaoBelvo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConcluirConexaoResposta"];
                 };
             };
             /** @description Conflict */

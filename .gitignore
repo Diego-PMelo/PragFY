@@ -21,6 +21,7 @@ expo-env.d.ts
 # Segredos: nunca no Git (use dotnet user-secrets no desenvolvimento e o .env na edição Pessoal)
 appsettings.*.local.json
 deploy/pessoal/.env
+deploy/comercial/.env
 apps/mobile/google-services.json
 *.pfx
 *.p12

@@ -50,9 +50,13 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
         var item = await openFinance.ObterItemAsync(conexao.ItemId, ct);
         if (item is null)
         {
-            conexao.MarcarErro("O item não foi encontrado na Pluggy. Se você refez a autorização no Meu Pluggy, o itemId pode ter mudado.");
+            var belvo = conexao.Origem == Conexao.OrigemBelvo;
+            conexao.MarcarErro(belvo
+                ? "A conexão não existe mais na Belvo (o consentimento foi revogado ou apagado)."
+                : "O item não foi encontrado na Pluggy. Se você refez a autorização no Meu Pluggy, o itemId pode ter mudado.");
             Notificar(conexao.UsuarioId, Notificacao.TipoErroConexao, $"{conexao.Banco}: conexão não encontrada",
-                "Refaça a autorização no Dashboard da Pluggy e cadastre o novo itemId.", "/conexoes", agora);
+                belvo ? "Remova a conexão e conecte o banco de novo no app." : "Refaça a autorização no Dashboard da Pluggy e cadastre o novo itemId.",
+                "/conexoes", agora);
             await db.SaveChangesAsync(ct);
             return new(0, 0, 0, 0);
         }
@@ -153,13 +157,18 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
         if (conexao.AutorizacaoVencendo(agora)
             && !await JaNotificadoAsync(Notificacao.TipoAutorizacaoVencendo, conexao.Banco, agora.AddDays(-7), ct))
             Notificar(conexao.UsuarioId, Notificacao.TipoAutorizacaoVencendo, $"{conexao.Banco}: autorização vencendo",
-                $"A autorização do Meu Pluggy vence em {conexao.AutorizacaoExpiraEm:dd/MM/yyyy}. Refaça no Dashboard da Pluggy para continuar recebendo os dados.",
+                conexao.Origem == Conexao.OrigemBelvo
+                    ? $"O consentimento vence em {conexao.AutorizacaoExpiraEm:dd/MM/yyyy}. Conecte o banco de novo no app para continuar recebendo os dados."
+                    : $"A autorização do Meu Pluggy vence em {conexao.AutorizacaoExpiraEm:dd/MM/yyyy}. Refaça no Dashboard da Pluggy para continuar recebendo os dados.",
                 "/conexoes", agora);
 
         if (item.Status is "LOGIN_ERROR" or "OUTDATED"
             && !await JaNotificadoAsync(Notificacao.TipoErroConexao, conexao.Banco, agora.AddDays(-1), ct))
             Notificar(conexao.UsuarioId, Notificacao.TipoErroConexao, $"{conexao.Banco}: conexão com problema",
-                "O banco parou de enviar os dados. Confira a conexão no Meu Pluggy.", "/conexoes", agora);
+                conexao.Origem == Conexao.OrigemBelvo
+                    ? "O banco parou de enviar os dados. Remova a conexão e conecte o banco de novo no app."
+                    : "O banco parou de enviar os dados. Confira a conexão no Meu Pluggy.",
+                "/conexoes", agora);
 
         conexao.MarcarSincronizada(agora);
         conexao.AtualizarVersaoDosDados(VersaoDosDados);

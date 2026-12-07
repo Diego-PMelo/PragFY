@@ -1,0 +1,94 @@
+# Publica a API da edição Comercial no Azure Container Apps (docs/decisoes.md #3).
+# Testa, constrói a mesma imagem do src/PragFy.Api/Dockerfile, envia para o ghcr.io e troca a imagem do app.
+# Login no Azure por OIDC (sem senha guardada): rode deploy/comercial/criar-infra.ps1 -ConfigurarGitHub e
+# cadastre as variáveis que ele mostra. Sem elas, o deploy é pulado.
+# A edição Pessoal não passa por aqui (deploy/pessoal, no PC).
+
+name: Deploy Comercial
+
+on:
+  push:
+    branches: [project/comercial/belvo]
+    paths:
+      - src/**
+      - Directory.Build.props
+      - nuget.config
+      - .github/workflows/deploy-comercial.yml
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-comercial
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes da API
+    if: vars.AZURE_CLIENT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test -c Release
+
+  deploy:
+    name: Imagem e Container Apps
+    needs: testes
+    runs-on: ubuntu-latest
+    environment: comercial
+    permissions:
+      contents: read
+      packages: write   # enviar a imagem para o ghcr.io
+      id-token: write   # login no Azure por OIDC
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Nome da imagem
+        run: echo "IMAGEM=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/pragfy-api" >> "$GITHUB_ENV"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/PragFy.Api/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGEM }}:${{ github.sha }}
+            ${{ env.IMAGEM }}:comercial
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Trocar a imagem do app
+        run: |
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update \
+            -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "${{ vars.AZURE_CONTAINER_APP }}" \
+            --image "$IMAGEM:${{ github.sha }}" -o none
+          fqdn=$(az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          echo "API publicada: https://$fqdn" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Conferir se a API subiu
+        run: |
+          fqdn=$(az containerapp show -g "${{ vars.AZURE_RESOURCE_GROUP }}" -n "${{ vars.AZURE_CONTAINER_APP }}" \
+            --query properties.configuration.ingress.fqdn -o tsv)
+          for i in $(seq 1 12); do
+            curl -fsS --max-time 30 "https://$fqdn/health" && exit 0
+            sleep 10
+          done
+          echo "A API não respondeu em /health" >&2
+          exit 1

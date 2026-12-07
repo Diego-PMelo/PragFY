@@ -52,6 +52,7 @@
     "web": "expo start --web",
     "celular": "node scripts/celular.mjs",
     "publicar": "npx --yes eas-cli@latest update --channel pessoal --environment production --auto",
+    "publicar:comercial": "node scripts/publicar-comercial.mjs",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "gerar:api": "npx --yes openapi-typescript@7.13.0 http://localhost:5080/openapi/v1.json -o src/api/schema.d.ts"

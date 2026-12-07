@@ -46,7 +46,7 @@ public static class MeuPluggyEndpoints
     }
 
     private static async Task<Results<Ok<CredenciaisMeuPluggyResposta>, ValidationProblem, ProblemHttpResult, Conflict<ProblemDetails>>> SalvarAsync(
-        SalvarCredenciaisMeuPluggyRequisicao req, PragFyDbContext db, IOpenFinanceProvider openFinance, CofreDeSegredos cofre,
+        SalvarCredenciaisMeuPluggyRequisicao req, PragFyDbContext db, ClientePluggy pluggy, CofreDeSegredos cofre,
         IUsuarioAtual usuario, IFeatureManager features, TimeProvider relogio, CancellationToken ct)
     {
         if (await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget))
@@ -68,7 +68,7 @@ public static class MeuPluggyEndpoints
 
         try
         {
-            if (!await openFinance.CredenciaisValidasAsync(clientId, clientSecret, ct))
+            if (!await pluggy.CredenciaisValidasAsync(new(clientId, clientSecret), ct))
                 return Problemas.Campo("clientSecret", "A Pluggy recusou estas credenciais. Confira o Client ID e o Client Secret (o secret vale 180 dias).");
         }
         catch (Exception e) when (e is OpenFinanceIndisponivelException or HttpRequestException)
