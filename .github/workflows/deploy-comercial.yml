@@ -8,7 +8,7 @@ name: Deploy Comercial
 
 on:
   push:
-    branches: [project/comercial/belvo]
+    branches: [main]
     paths:
       - src/**
       - Directory.Build.props

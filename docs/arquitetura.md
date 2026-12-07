@@ -12,7 +12,7 @@ Este documento descreve como o app real é construído. As decisões em vigor e 
 
 O PragFy terá duas edições, na **mesma base de código**:
 
-| | **Pessoal** (em uso) | **Comercial** (primeira versão, branch `project/comercial/belvo`) |
+| | **Pessoal** (em uso) | **Comercial** (primeira versão) |
 |---|---|---|
 | Para quem | O dono e quem ele deixar entrar no servidor (pelo Tailscale), cada um com o próprio Meu Pluggy | Qualquer pessoa |
 | Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais de cada conta e os `itemId` cadastrados [Belvo](decisoes.md#10a-belvo-na-edição-comercial), com o widget dentro do app e webhooks em tempo real |

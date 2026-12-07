@@ -29,7 +29,7 @@ A edição Pessoal (`deploy/pessoal`, no PC, porta 5090) não muda e pode rodar 
    - A senha do banco, a chave dos segredos e o token do webhook ficam em `deploy\comercial\.env`, fora do Git.
    - Se o Azure recusar a região (algumas assinaturas de estudante limitam as regiões), rode de novo com `-Local eastus2`.
 4. **Primeiro deploy**, de um destes jeitos:
-   - Faça push na branch `project/comercial/belvo`, ou rode o workflow *Deploy Comercial* na aba Actions.
+   - Mescle um PR na `main` que mexa na API, ou rode o workflow *Deploy Comercial* na aba Actions.
    - Ou rode `.\publicar.ps1` nesta pasta. Antes, faça `docker login ghcr.io` com um token do GitHub (classic) com `write:packages`.
 5. **Imagem pública:** depois do primeiro envio, no GitHub, abra *Packages > pragfy-api > Package settings* e mude a visibilidade para **Public**. Faça isso só se o pacote ainda estiver privado. Assim, o Container Apps baixa a imagem sem senha. A imagem não tem segredos: eles entram pelo Container Apps.
 6. **Webhook na Belvo:** no Dashboard, em *Webhooks*, cadastre:
@@ -42,7 +42,7 @@ A edição Pessoal (`deploy/pessoal`, no PC, porta 5090) não muda e pode rodar 
 
 ## Dia a dia
 
-- **Publicar a API:** é automático no push da branch. Também dá para rodar `.\publicar.ps1`.
+- **Publicar a API:** é automático quando um PR que mexe na API entra na `main`. Também dá para rodar `.\publicar.ps1`.
 - **Logs ao vivo:** `az containerapp logs show -g pragfy-comercial -n pragfy-api --follow`.
 - **Trocar as chaves da Belvo** (por exemplo, do sandbox para produção):
   ```powershell
