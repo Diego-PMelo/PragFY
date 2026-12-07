@@ -31,11 +31,14 @@ public sealed class CredencialPluggy : DadoDoUsuario
     }
 }
 
-/// <summary>Um banco conectado. Na edição Pessoal, um item do Meu Pluggy cadastrado pelo usuário.</summary>
+/// <summary>
+/// Um banco conectado. Na edição Pessoal, um item do Meu Pluggy cadastrado pelo usuário;
+/// na Comercial, um link da Belvo criado pelo widget dentro do app.
+/// </summary>
 public sealed class Conexao : DadoDoUsuario
 {
     public const string OrigemMeuPluggy = "meu-pluggy";
-    public const string OrigemPluggyConnect = "pluggy-connect";
+    public const string OrigemBelvo = "belvo";
 
     public string ItemId { get; private set; } = null!;
     public string Origem { get; private set; } = null!;

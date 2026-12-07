@@ -85,19 +85,23 @@ public sealed record InvestimentoExterno(
     bool Ativo);
 
 /// <summary>
-/// Porta de entrada do Open Finance (docs/decisoes.md #1, #9 e #10). Na edição Pessoal é o Meu Pluggy;
-/// na Comercial será o plano pago da Pluggy. O resto do sistema não sabe qual está em uso.
+/// Porta de entrada do Open Finance (docs/decisoes.md #1, #9, #10 e #10a). Na edição Pessoal é o Meu Pluggy;
+/// na Comercial, a Belvo. O resto do sistema não sabe qual está em uso.
+/// O "item" é a conexão com um banco no agregador (o item da Pluggy, o link da Belvo).
 /// </summary>
 public interface IOpenFinanceProvider
 {
     /// <summary>A conta logada (ou a da tarefa) tem credenciais para ler os bancos dela.</summary>
     Task<bool> ConfiguradoAsync(CancellationToken ct);
 
-    /// <summary>O agregador aceita estas credenciais? Falso quando ele recusa.</summary>
-    Task<bool> CredenciaisValidasAsync(string clientId, string clientSecret, CancellationToken ct);
-
     /// <summary>Dados do item, ou nulo se não existir ou não pertencer a estas credenciais.</summary>
     Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct);
+
+    /// <summary>
+    /// Desfaz a conexão no agregador quando o usuário a remove do PragFy (na Belvo, apaga o link e revoga o consentimento).
+    /// Por padrão não faz nada: no Meu Pluggy, a conexão é do usuário e fica no meu.pluggy.ai.
+    /// </summary>
+    Task RemoverItemAsync(string itemId, CancellationToken ct) => Task.CompletedTask;
 
     Task<IReadOnlyList<ContaExterna>> ListarContasAsync(string itemId, CancellationToken ct);
 

@@ -3,7 +3,7 @@ import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { api, type Notificacao } from '@/api/client';
-import { chaves, useConexoes, useDiagnostico, useEu, useExtrato, useIA, useLeitura, useNotificacoes, usePlano } from '@/api/consultas';
+import { chaves, useConexoes, useConfig, useDiagnostico, useEu, useExtrato, useIA, useLeitura, useNotificacoes, usePlano } from '@/api/consultas';
 import { AvisoPendente, IndicadorFase, ItemAcao, LinhaDeLista, Saudacao } from '@/componentes/blocos';
 import { Dividas, ResumoDoMes, SaldoNaConta, SeletorDeMes } from '@/componentes/dinheiro';
 import { CartaoMesFechado } from '@/componentes/evolucao';
@@ -18,6 +18,7 @@ export default function Inicio() {
   const ia = useIA();
   const diagnostico = useDiagnostico();
   const conexoes = useConexoes();
+  const porWidget = !!useConfig().data?.funcionalidades.conexaoPorWidget;
   const [mes, setMes] = useState(mesAtual());
   const extrato = useExtrato(mes);
   const notificacoes = useNotificacoes();
@@ -68,7 +69,7 @@ export default function Inicio() {
           icone="business-outline"
           tom="azul"
           titulo="Conecte seus bancos"
-          texto="Pelo Meu Pluggy, seus gastos e receitas entram sozinhos, já categorizados."
+          texto={`${porWidget ? 'Pelo Open Finance' : 'Pelo Meu Pluggy'}, seus gastos e receitas entram sozinhos, já categorizados.`}
           onPress={() => router.push('/conexoes')}
         />
       )}

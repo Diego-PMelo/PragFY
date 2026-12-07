@@ -102,6 +102,15 @@ if (-not $valores['ANTHROPIC_API_KEY']) {
 
 # ---------------------------------------------------------------- 3. Compose
 Write-Passo "3/6 Banco, API e painel (Docker Compose)"
+# A imagem e compilada a partir desta pasta: fora da main, a Pessoal receberia codigo ainda em desenvolvimento
+if (-not $SemBuild -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $branch = (git -C $pasta rev-parse --abbrev-ref HEAD 2>$null)
+    if ($LASTEXITCODE -eq 0 -and $branch -and $branch -ne 'main') {
+        Write-Aviso "A pasta esta na branch '$branch', nao na main. A API da Pessoal seria compilada com esse codigo."
+        $resposta = Read-Host "    Continuar mesmo assim? (s/N)"
+        if ($resposta -notmatch '^[sS]') { Stop-ComErro "Cancelado. Rode 'git checkout main' e depois o iniciar.cmd de novo." }
+    }
+}
 Push-Location $pasta
 try {
     if ($SemBuild) {

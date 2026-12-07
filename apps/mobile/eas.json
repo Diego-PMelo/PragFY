@@ -15,6 +15,18 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "comercial": {
+      "channel": "comercial",
+      "distribution": "internal",
+      "environment": "preview",
+      "autoIncrement": true,
+      "env": {
+        "APP_VARIANT": "comercial"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }

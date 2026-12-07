@@ -25,9 +25,6 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IFonteDeCredenciaisP
         }
     }
 
-    public Task<bool> CredenciaisValidasAsync(string clientId, string clientSecret, CancellationToken ct) =>
-        pluggy.CredenciaisValidasAsync(new(clientId, clientSecret), ct);
-
     /// <summary>As credenciais da conta da requisição (ou da tarefa), lidas uma vez por escopo.</summary>
     private async Task<CredenciaisPluggy> CredenciaisAsync(CancellationToken ct)
     {

@@ -4,8 +4,8 @@ Este arquivo guarda **só o que vale hoje**: cada decisão, com o motivo em pouc
 
 **Sumário**
 
-- **Produto e edições:** [1. Duas edições](#1-duas-edições-uma-base-de-código) · [2. Pessoal no PC](#2-edição-pessoal-no-pc-do-dono) · [3. Comercial no Azure](#3-edição-comercial-no-azure-brazil-south) · [4. Credenciais por conta](#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)
-- **Tecnologia:** [5. Back-end](#5-back-end-monolito-modular-em-net-10) · [6. Banco](#6-postgresql) · [7. App](#7-app-em-expo-atualizado-pelo-eas-update) · [8. Desenvolvimento](#8-ambiente-de-desenvolvimento-pelo-aspire) · [9. Open Finance](#9-open-finance-por-agregador-atrás-de-uma-interface) · [10. Meu Pluggy](#10-meu-pluggy-na-edição-pessoal) · [11. IA](#11-ia-pela-claude-api-contas-pelo-código)
+- **Produto e edições:** [1. Duas edições](#1-duas-edições-uma-base-de-código) · [2. Pessoal no PC](#2-edição-pessoal-no-pc-do-dono) · [3. Comercial no Azure](#3-edição-comercial-no-azure-brazil-south-sem-custo) · [4. Credenciais por conta](#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)
+- **Tecnologia:** [5. Back-end](#5-back-end-monolito-modular-em-net-10) · [6. Banco](#6-postgresql) · [7. App](#7-app-em-expo-atualizado-pelo-eas-update) · [8. Desenvolvimento](#8-ambiente-de-desenvolvimento-pelo-aspire) · [9. Open Finance](#9-open-finance-por-agregador-atrás-de-uma-interface) · [10. Meu Pluggy](#10-meu-pluggy-na-edição-pessoal) · [10a. Belvo](#10a-belvo-na-edição-comercial) · [11. IA](#11-ia-pela-claude-api-contas-pelo-código)
 - **Como o dinheiro é contado:** [12. Regime de caixa](#12-regime-de-caixa) · [13. Destinos](#13-o-mês-pelos-destinos-do-dinheiro) · [14. Destino de cada transação](#14-o-destino-de-cada-transação) · [15. Empréstimo](#15-o-dinheiro-do-empréstimo-é-entrada) · [16. Fatura](#16-fatura-do-cartão) · [17. Categorias do usuário](#17-categorias-do-usuário) · [18. Extrato](#18-extrato-por-categoria) · [19. Mês típico](#19-plano-pelo-mês-típico) · [20. Evolução](#20-evolução-da-conta)
 
 ---
@@ -15,7 +15,7 @@ Este arquivo guarda **só o que vale hoje**: cada decisão, com o motivo em pouc
 ### 1. Duas edições, uma base de código
 
 - **Pessoal:** a que existe hoje, para o dono e pessoas próximas, com o Meu Pluggy gratuito.
-- **Comercial:** a ideia original, vendável e publicada nas lojas, com o plano pago da Pluggy. Ainda não foi construída, mas o código não pode fechar o caminho para ela.
+- **Comercial:** a ideia original, vendável, com o Open Finance pela Belvo (#10a). Começou a ser construída numa versão pequena e funcional (conectar banco pelo app e dados em tempo real), publicada de graça no Azure (#3).
 
 **O que isso exige do código:**
 
@@ -25,7 +25,7 @@ Este arquivo guarda **só o que vale hoje**: cada decisão, com o motivo em pouc
 4. **Login completo** com ASP.NET Core Identity.
 5. **Privacidade técnica:** exportar e apagar os dados de um usuário, logs sem dados pessoais e campos sensíveis criptografados. A parte formal da LGPD fica para a Comercial.
 6. **O custo da IA é medido por usuário,** como base para precificar a Comercial.
-7. **Nada da Comercial é construído antes da hora:** cobrança, painel administrativo, widget de conexão e publicação nas lojas ficam para ela.
+7. **A Comercial cresce aos poucos:** primeiro o widget de conexão, os webhooks e a publicação gratuita; cobrança, painel administrativo e lojas ficam para depois.
 8. **O que existe × o que o usuário usa.** A edição e o servidor dizem o que existe (flags e serviços configurados, em `GET /api/config`). O usuário escolhe o que usa: a IA e as notificações são preferências da conta (`ia_ativada` e `notificacoes_ativadas`, ligadas por padrão, em `PUT /api/eu/preferencias`). A API respeita as duas camadas: com a IA desligada, nenhum dado do usuário vai para ela, nem pelos jobs. Uma função que alguém pode não querer vira preferência; uma que depende do plano ou da edição vira flag.
 
 **Por quê:** a Comercial deve nascer somando uma implementação de `IOpenFinanceProvider`, telas e flags, sem reescrever o domínio, o banco ou a IA. Cada edição roda numa instância separada, e os dados nunca se misturam.
@@ -46,11 +46,19 @@ Este arquivo guarda **só o que vale hoje**: cada decisão, com o motivo em pouc
 
 **Por quê:** custo zero e dados financeiros reais fora da internet. O Azure cobra todo mês, a VM gratuita da Oracle tem capacidade incerta, e os PaaS gratuitos dormem sem acesso, o que interrompe os jobs. O preço aceito: a API só responde com o PC ligado, e o backup fica no mesmo disco, a não ser que `-Pasta` aponte para outro.
 
-### 3. Edição Comercial no Azure, Brazil South
+### 3. Edição Comercial no Azure, Brazil South, sem custo
 
-Quando a Comercial for construída: API no Azure Container Apps (a mesma imagem da Pessoal), PostgreSQL Flexible Server, segredos no Key Vault, logs no Application Insights, webhooks da Pluggy e deploy automático. Tudo na região **Brazil South**.
+Primeira versão, **sem gastar nada**, pela conta Azure for Students (sem cartão):
 
-**Por quê:** os dados de brasileiros ficam no Brasil (LGPD), a integração com .NET é direta, e há crédito do Azure for Students.
+1. **API no Azure Container Apps,** a mesma imagem da Pessoal, com `PragFy__Edicao=Comercial`. Escala até zero: só roda quando chega uma requisição (o app aberto ou um webhook da Belvo), dentro da cota grátis mensal. A primeira resposta depois de um tempo parada demora alguns segundos, e o job das 7h roda quando a API acordar.
+2. **PostgreSQL Flexible Server B1MS,** grátis por 12 meses.
+3. **Imagem no GitHub Container Registry,** porque o Azure Container Registry é pago. Deploy pelo GitHub Actions com login OIDC.
+4. **Segredos como secrets do Container Apps.** Key Vault e Application Insights ficam para quando houver receita.
+5. **Alerta de orçamento de US$ 1.** Sem cartão, nada é cobrado em dinheiro: o que passar da cota sai do crédito, e quando ele acaba os serviços param.
+
+Tudo na região **Brazil South**.
+
+**Por quê:** os dados de brasileiros ficam no Brasil (LGPD), a integração com .NET é direta, e o Azure for Students não pede cartão. A Comercial precisa de endereço público para os webhooks da Belvo, o que a Pessoal no PC (só Tailscale) não tem.
 
 ### 4. Cada conta com o próprio Meu Pluggy, e cadastro aberto
 
@@ -99,7 +107,7 @@ PostgreSQL com EF Core + Npgsql e migrations versionadas. Dinheiro em `numeric(1
 ### 9. Open Finance por agregador, atrás de uma interface
 
 - **Agregador regulado:** só instituições autorizadas pelo Banco Central recebem dados das APIs dos bancos. Uma licença própria só faz sentido com escala (capital, compliance, certificação).
-- **Isolamento:** todo acesso passa por `IOpenFinanceProvider`. Trocar de agregador, ou de Meu Pluggy para o plano pago da Pluggy, não mexe no resto.
+- **Isolamento:** todo acesso passa por `IOpenFinanceProvider`. Na Pessoal é o `MeuPluggyProvider`, na Comercial o `BelvoProvider`, escolhido pela `Edicao`. Trocar de agregador não mexe no resto.
 - **Dados abertos do Banco Central** (juros por instituição, SGS) são consumidos direto, porque não exigem autorização.
 
 ### 10. Meu Pluggy na edição Pessoal
@@ -111,7 +119,19 @@ PostgreSQL com EF Core + Npgsql e migrations versionadas. Dinheiro em `numeric(1
 - **Testes:** respostas da Pluggy gravadas ou simuladas, nunca dados reais.
 - **Limites aceitos:** até 5 bancos; atraso de até um dia; a autorização vence em 1 ano e o Client Secret em 180 dias, e o app avisa antes.
 
-O Meu Pluggy não serve para vender a terceiros. A Comercial usa o plano pago da Pluggy, com o widget de conexão no app.
+O Meu Pluggy não serve para vender a terceiros: a Comercial usa a Belvo (#10a).
+
+### 10a. Belvo na edição Comercial
+
+- **Por que a Belvo:** a Pluggy paga custa a partir de R$ 2.500/mês. A Belvo tem sandbox gratuito, programa de créditos para startups e cobre o que o PragFy usa (contas, transações, faturas, investimentos e os dados de empréstimo nas contas).
+- **Conexão dentro do app:** o usuário informa o CPF, escolhe o banco no widget da Belvo, aprova no app do banco e volta ao PragFy. Ninguém cria conta em outra ferramenta.
+  - O CPF vai só para a Belvo, no pedido do token do widget, e **não fica guardado** no PragFy.
+  - Cada conta do PragFy tem um `external_id` na Belvo (o id da conta). Depois do widget, a API busca na Belvo os links desse `external_id` e cadastra os novos: o app nunca informa qual link é dele.
+  - O retorno do widget passa por `GET /api/conexoes/belvo/retorno`, que só redireciona para esquemas do próprio app (`pragfy-comercial:`, `exp:`), nunca para sites.
+- **Tempo real por webhooks** (`POST /api/webhooks/belvo`, com um token só nosso): a cada aviso de dados novos, a API sincroniza aquela conexão na hora; nos avisos de consentimento vencido, marca a conexão e avisa por push. A Belvo só tem dados novos quando atualiza o banco, então "tempo real" é "assim que a Belvo souber". O job das 7h continua como rede de segurança.
+- **Só leituras (GET):** a sincronização lê o que a Belvo já guardou, sem pedir atualização ao banco, para não gastar o limite mensal de consultas do Open Finance.
+- **Vocabulário do domínio:** o `BelvoProvider` traduz para os nomes que o domínio já usa (categorias, tipos de empréstimo e de investimento, status), então nenhuma regra de dinheiro conhece a Belvo.
+- **Apagar a conexão** apaga o link na Belvo, o que revoga o consentimento. O app mostra o link do portal da Belvo, onde o usuário vê e revoga os consentimentos, como a regulação exige.
 
 ### 11. IA pela Claude API, contas pelo código
 
