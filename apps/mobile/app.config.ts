@@ -9,7 +9,8 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  * Push no Android (docs/decisoes.md #2):
  * - PROJETO_EAS: o "projectId" que o `eas init` mostra. Não é segredo. Sem ele, o app roda sem push.
  * - GOOGLE_SERVICES_JSON: caminho do google-services.json do Firebase. No EAS, vem de uma variável do tipo arquivo;
- *   na máquina, o padrão é ./google-services.json (fora do Git).
+ *   na máquina, o padrão da Pessoal é ./google-services.json (fora do Git). A Comercial só usa o arquivo da variável
+ *   (ambiente preview do EAS): sem ela, o APK sai sem push no Android até o pacote br.com.pragfy entrar no Firebase.
  *
  * Atualizações sem APK novo (EAS Update): o app instalado busca, ao abrir, a última atualização do canal do
  * build ("pessoal", no eas.json) e a aplica na próxima vez que for aberto.
@@ -26,6 +27,7 @@ const VARIANTES = {
 
 const variante = VARIANTES[(process.env.APP_VARIANT as keyof typeof VARIANTES) ?? 'pessoal'] ?? VARIANTES.pessoal;
 const projetoEas = process.env.EAS_PROJECT_ID ?? PROJETO_EAS;
+const googleServices = process.env.GOOGLE_SERVICES_JSON ?? (variante === VARIANTES.pessoal ? './google-services.json' : undefined);
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -41,7 +43,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(projetoEas ? { updates: { url: `https://u.expo.dev/${projetoEas}` } } : {}),
   android: {
     package: variante.pacote,
-    googleServicesFile: process.env.GOOGLE_SERVICES_JSON ?? './google-services.json',
+    ...(googleServices ? { googleServicesFile: googleServices } : {}),
     adaptiveIcon: {
       backgroundColor: '#120e48',
       foregroundImage: './assets/images/android-icon-foreground.png',
