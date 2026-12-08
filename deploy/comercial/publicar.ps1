@@ -28,8 +28,11 @@ function Stop-ComErro([string]$Mensagem) {
 foreach ($ferramenta in 'az', 'docker', 'git') {
     if (-not (Get-Command $ferramenta -ErrorAction SilentlyContinue)) { Stop-ComErro "Falta o $ferramenta no PATH." }
 }
-& az account show -o none 2>$null
-if ($LASTEXITCODE -ne 0) { Stop-ComErro 'Entre na conta do Azure antes: az login' }
+$ErrorActionPreference = 'Continue'   # no PowerShell 5.1, o erro do az redirecionado pararia o script aqui
+& az account show -o none 2>&1 | Out-Null
+$logado = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+if (-not $logado) { Stop-ComErro 'Entre na conta do Azure antes: az login' }
 
 $raiz = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 Push-Location $raiz
