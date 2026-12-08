@@ -72,6 +72,7 @@ public class BelvoEndpointsTests(PragFyApiFactoryComercial factory) : IClassFixt
         var url = (await r.Content.ReadFromJsonAsync<WidgetResposta>())!.Url;
         Assert.StartsWith("https://widget.belvo.io/?access_token=token-do-widget", url);
         Assert.Contains($"external_id={usuarioId}", url);
+        Assert.Contains("country_codes=BR", url);
 
         var pedido = factory.Belvo.PedidosDeToken.Last();
         Assert.Equal("52998224725", pedido["widget"]!["consent"]!["identification_info"]![0]!["number"]!.GetValue<string>());

@@ -195,6 +195,7 @@ function ConexoesPorWidget({ portal }: { portal: string | null }) {
           Informe o CPF do titular das contas, escolha o banco e aprove no app dele. O CPF vai só para a Belvo, a empresa
           autorizada que faz a conexão; o PragFy não guarda.
         </Texto>
+        <Texto fraco>Se a lista de bancos vier vazia, digite o nome do seu banco na busca.</Texto>
         <Campo
           rotulo="CPF do titular"
           placeholder="000.000.000-00"
