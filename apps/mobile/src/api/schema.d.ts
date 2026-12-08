@@ -894,6 +894,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/eu/meu-pluggy/token-conexao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Token do widget da Pluggy, com as credenciais da conta, para ligar o Meu Pluggy sem copiar o itemId */
+        post: operations["CriarTokenDeConexaoMeuPluggy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notificacoes": {
         parameters: {
             query?: never;
@@ -1980,6 +1997,9 @@ export interface components {
             /** Format: int32 */
             sugeridas: number | string;
         };
+        TokenDeConexaoResposta: {
+            accessToken: string;
+        };
         TaxaInstituicao: {
             instituicao: string;
             /** Format: double */
@@ -2992,6 +3012,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    CriarTokenDeConexaoMeuPluggy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenDeConexaoResposta"];
                 };
             };
         };

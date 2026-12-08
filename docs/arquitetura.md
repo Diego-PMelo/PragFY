@@ -15,7 +15,7 @@ O PragFy terá duas edições, na **mesma base de código**:
 | | **Pessoal** (em uso) | **Comercial** (primeira versão) |
 |---|---|---|
 | Para quem | O dono e quem ele deixar entrar no servidor (pelo Tailscale), cada um com o próprio Meu Pluggy | Qualquer pessoa |
-| Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais de cada conta e os `itemId` cadastrados | Agregador ainda a escolher ([decisão 1](decisoes.md#1-duas-edições-uma-base-de-código)); por enquanto, o Meu Pluggy, como na Pessoal |
+| Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais de cada conta e os `itemId` cadastrados | Também o Meu Pluggy, de cada pessoa, até haver um agregador comercial ([decisão 10](decisoes.md#10-meu-pluggy-o-agregador-das-duas-edições)) |
 | Cadastro | Aberto para quem alcança o servidor ([decisão 4](decisoes.md#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)); com `CADASTRO_ABERTO=false`, só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
 | Distribuição | APK de Android pelo build interno do EAS | App Store e Google Play |
 | Privacidade | Proteção técnica dos dados | A técnica e mais a parte formal da LGPD: termos, política, consentimentos, encarregado de dados |
@@ -30,7 +30,7 @@ O PragFy terá duas edições, na **mesma base de código**:
 2. **Dados sempre por usuário.** Toda tabela com dados de usuário tem `usuario_id`, e toda consulta filtra pelo usuário logado (`IUsuarioAtual` e filtros globais do EF Core), mesmo com um usuário só. Nada de "o usuário" fixo no código ou numa configuração global: os `itemId`, por exemplo, ficam em `conexoes`, ligados ao usuário.
 3. **O que muda entre as edições fica atrás de interfaces.**
    - `IOpenFinanceProvider`: Meu Pluggy na Pessoal; na Comercial, o agregador que for escolhido.
-   - Fluxo de nova conexão: cadastrar o `itemId` na Pessoal, abrir o widget na Comercial.
+   - Fluxo de nova conexão: o widget da Pluggy no conector MeuPluggy devolve o `itemId`, e o app o cadastra.
    
    O domínio e as telas de dados (gastos, plano, IA) não sabem qual edição está rodando.
 4. **Login completo desde o início.** ASP.NET Core Identity, com o cadastro aberto desligado por configuração na Pessoal. Na Comercial, basta ligá-lo.
@@ -95,7 +95,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 | **Zustand** | Estado local pequeno: sessão e preferências. |
 | **NativeWind** | Estilos com classes no estilo Tailwind. As cores vêm do protótipo. |
 | **react-native-gifted-charts** | Gráficos: simulação das dívidas e gastos por categoria. |
-| **Tela de conexões** | Status de cada banco conectado, data da última sincronização e validade da autorização. Na Pessoal, os bancos são conectados no meu.pluggy.ai e o app só cadastra o `itemId`. Na Comercial, quando houver agregador próprio, o botão "Conectar banco" abrirá o widget dele. |
+| **Tela de conexões** | Status de cada banco conectado, data da última sincronização e validade da autorização. Os bancos são conectados no meu.pluggy.ai; "Conectar meus bancos" abre o widget da Pluggy, a pessoa autoriza o PragFy no Meu Pluggy e o app cadastra o item sozinho. Sem a chave de acesso, o botão leva ao assistente de 3 passos. |
 | **expo-notifications** | Push do "A classificar" e dos avisos de autorização vencendo. |
 | **expo-secure-store + expo-local-authentication** | Tokens guardados com segurança e desbloqueio por biometria. |
 | **EAS Build + `app.config.ts`** | Gera o app por variante: `pessoal` para instalar no celular do dono e, mais tarde, `loja` para publicar (EAS Submit). |
@@ -168,15 +168,16 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 **Por que não falar direto com os bancos ou com o Bacen:** no Open Finance Brasil, os bancos expõem as APIs com os dados dos clientes. Só que só pode recebê-los uma **instituição autorizada pelo Banco Central**, cadastrada no Diretório de Participantes e com os certificados e o padrão de segurança (FAPI) do Open Finance. O Banco Central regula o sistema, mas não entrega dados de clientes.
 
-**Edição Comercial (depois):** um agregador comercial, ainda a escolher. A API pede um token de conexão, o app abre o widget do agregador, o usuário autoriza no próprio banco e o agregador devolve o id da conexão. A sincronização, as dívidas e a categorização abaixo são as mesmas; muda só como a conexão nasce.
+**As duas edições usam o Meu Pluggy** ([decisão 10](decisoes.md#10-meu-pluggy-o-agregador-das-duas-edições)). Quando a Comercial tiver um agregador comercial, só muda como a conexão nasce; a sincronização, as dívidas e a categorização abaixo continuam as mesmas.
 
-**Edição Pessoal (agora): a [Pluggy](https://pluggy.ai), pelo [Meu Pluggy](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use).** A Pluggy é um agregador regulado. O Meu Pluggy é o app gratuito dela para pessoas físicas conectarem os próprios bancos. Um desenvolvedor pode ler esses dados pela mesma API da Pluggy, de graça e sem due diligence, desde que sejam os **próprios dados e para uso pessoal**.
+**A [Pluggy](https://pluggy.ai), pelo [Meu Pluggy](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use).** A Pluggy é um agregador regulado. O Meu Pluggy é o app gratuito dela para pessoas físicas conectarem os próprios bancos. Um desenvolvedor pode ler esses dados pela mesma API da Pluggy, de graça e sem due diligence, desde que sejam os **próprios dados e para uso pessoal**.
 
-**Configuração (feita uma vez, por cada pessoa, nos sites da Pluggy):**
-1. No [meu.pluggy.ai](https://meu.pluggy.ai), conectar cada banco pelo Open Finance. Cada banco é autorizado no próprio app do banco.
-2. No [Dashboard da Pluggy](https://dashboard.pluggy.ai), com a mesma conta, criar uma aplicação e ativar o conector **MeuPluggy** (Customization → Connectors → grupo "Personal").
-3. Na página **Demo** da aplicação, clicar em "Connect Account", escolher **MeuPluggy** e entrar com a conta do Meu Pluggy. Cada banco conectado vira um **item**, com um `itemId`.
-4. Copiar o **Client ID**, o **Client Secret** (mostrado uma vez só) e os `itemId` de cada item.
+**Configuração (feita uma vez, por cada pessoa, guiada pelo assistente do app):**
+1. No [meu.pluggy.ai](https://meu.pluggy.ai), entrar com o e-mail (código por e-mail, sem senha) e conectar cada banco pelo Open Finance. Cada banco é autorizado no próprio app do banco.
+2. No [Dashboard da Pluggy](https://dashboard.pluggy.ai), criar a conta com o mesmo e-mail (a Pluggy exige um app autenticador) e copiar o **Client ID** e o **Client Secret** da aplicação **Demo** para o app.
+3. No app, "Conectar meus bancos": a API cria um connect token (`POST /connect_token` com `clientUserId` = id da conta), e o app abre `/conectar-meu-pluggy` no navegador do celular. A página roda o Pluggy Connect só com o conector MeuPluggy (200); a pessoa entra no Meu Pluggy e autoriza. A página volta ao app por deep link (`pragfy://`, `pragfy-comercial://` ou `exp://` no Expo Go) com o `itemId`, e o app o cadastra em `POST /api/conexoes`.
+   - O token e o endereço de volta vão no fragmento da URL (não chegam ao servidor nem ficam no histórico), e a página só aceita os esquemas do app.
+   - Se o item novo tiver as mesmas contas de uma conexão que já existe (reautorização), a conexão troca de item em vez de duplicar os dados.
 
 **Como a API do PragFy usa:**
 - **Credenciais de cada conta** ([decisão 4](decisoes.md#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)):
@@ -186,7 +187,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - `Pluggy:ClientId` e `Pluggy:ClientSecret` do servidor (`dotnet user-secrets` no desenvolvimento, `.env` em produção, nunca no Git) valem só para a conta do dono, enquanto ela não cadastra as próprias;
   - o Client Secret vale 180 dias. Quando vence, a conta cola o novo em Bancos conectados.
 - **Autenticação:** `POST /auth` troca as credenciais por uma API key que vale 2 horas. O cliente renova essa chave sozinho.
-- **Conexões:** a API da Pluggy **não lista** os items de uma conta Meu Pluggy. Por isso, cada `itemId` é cadastrado no PragFy, na tabela `conexoes`, por um endpoint de administração. A partir daí, a API consulta o status, o banco e a validade da autorização com `GET /items/{id}`. **Cada `itemId` pertence a uma conta só, no sistema inteiro** (índice único em `conexoes.item_id`). Quem tenta cadastrar o `itemId` de outra conta recebe 409, e o banco continua só com a conta dona.
+- **Conexões:** a API da Pluggy **não lista** os items de uma conta Meu Pluggy. Por isso, cada `itemId` é cadastrado no PragFy, na tabela `conexoes`: o app faz isso sozinho com o `itemId` que o widget devolve, ou a pessoa cola um Item ID. A partir daí, a API consulta o status, o banco e a validade da autorização com `GET /items/{id}`. **Cada `itemId` pertence a uma conta só, no sistema inteiro** (índice único em `conexoes.item_id`). Quem tenta cadastrar o `itemId` de outra conta recebe 409, e o banco continua só com a conta dona.
 - **Sincronização:** um job diário lê `/accounts`, `/transactions`, `/bills` (faturas do cartão), `/loans` (empréstimos) e `/investments` (caixinhas e investimentos) de cada item.
   - Investimentos ativos viram registros em `investimentos`, com o valor líquido de hoje. Os resgatados por inteiro somem. Se o banco não liberar `/investments`, a sincronização segue sem eles.
   - Empréstimos e o saldo rotativo do cartão viram registros em `dividas`, com saldo e juros.
@@ -201,7 +202,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - Para não somar mais atraso, o app chama `POST /api/conexoes/sincronizar` ao abrir e ao voltar para a frente. A API busca no Meu Pluggy as conexões que não foram sincronizadas nos últimos 5 minutos.
   - O job das 7h continua, para quem não abre o app.
 - **Conexões:** até **5 bancos**.
-- **Autorização:** dura **1 ano**. Depois, o item passa para `LOGIN_ERROR` (`USER_AUTHORIZATION_EXPIRED`), e é preciso refazer o passo 3. O `itemId` pode mudar, e o PragFy avisa antes de vencer e pede o novo `itemId`.
+- **Autorização:** dura **1 ano**. Depois, o item passa para `LOGIN_ERROR` (`USER_AUTHORIZATION_EXPIRED`), e é preciso refazer o passo 3. O PragFy avisa antes de vencer; "Conectar meus bancos" traz o item novo, que substitui o antigo na mesma conexão.
 - **Dados:** sempre reais. Para testes e desenvolvimento sem dados reais, existe o conector **Sandbox** da Pluggy. Os testes automatizados não chamam a Pluggy: simulam as respostas.
 - **Produtos:** contas, transações, cartões e empréstimos aparecem no Meu Pluggy. Faturas e investimentos ainda precisam ser confirmados com dados reais no Marco 3.
 

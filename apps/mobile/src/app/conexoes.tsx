@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { api, detalheDoProblema, errosDeValidacao, type Conexao } from '@/api/client';
+import { useConectarMeuPluggy } from '@/api/conectarMeuPluggy';
 import { recarregarDadosBancarios, useConexoes, useCredenciaisMeuPluggy } from '@/api/consultas';
 import { Cabecalho } from '@/componentes/blocos';
 import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto } from '@/componentes/ui';
@@ -13,13 +14,18 @@ import { confirmar } from '@/util/confirmar';
 import { dataHora } from '@/util/datas';
 import { contagem } from '@/util/texto';
 
-/** Edição Pessoal: os bancos são conectados no Meu Pluggy e o app só cadastra o itemId. */
+/**
+ * Os bancos entram pelo Meu Pluggy da própria conta. "Conectar meus bancos" abre o widget da Pluggy e cadastra o item
+ * sozinho; sem a chave de acesso, leva ao assistente. O Item ID colado à mão fica como alternativa.
+ */
 export default function Conexoes() {
   const cores = useCores();
   const credenciais = useCredenciaisMeuPluggy();
   const conexoes = useConexoes();
   const qc = useQueryClient();
   const [itemId, setItemId] = useState('');
+  const [manual, setManual] = useState(false);
+  const { conectar: conectarPeloWidget, conectando } = useConectarMeuPluggy();
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -41,6 +47,18 @@ export default function Conexoes() {
     setItemId('');
     setAviso(`${data.conexao.banco} conectado: ${data.transacoesNovas} transações, ${data.pendentes} para classificar.`);
     await recarregarDadosBancarios(qc);
+  };
+
+  const conectarMeuPluggy = async () => {
+    if (!comCredenciais) {
+      router.push('/meu-pluggy');
+      return;
+    }
+    setErro(null);
+    setAviso(null);
+    const r = await conectarPeloWidget();
+    if (r.tipo === 'conectado') setAviso(r.mensagem);
+    else if (r.tipo === 'erro') setErro(r.mensagem);
   };
 
   const sincronizar = async (c: Conexao) => {
@@ -77,12 +95,12 @@ export default function Conexoes() {
               : `Client ID …${credenciais.data?.clientIdFinal}. O secret fica criptografado no servidor.`}
           </Texto>
         ) : (
-          <Aviso>Cadastre o Client ID e o Client Secret do seu Meu Pluggy para conectar os seus bancos.</Aviso>
+          <Aviso>Falta a sua chave de acesso da Pluggy. O assistente mostra o caminho, passo a passo.</Aviso>
         )}
         <Botao
-          titulo={comCredenciais ? 'Trocar credenciais' : 'Cadastrar credenciais'}
+          titulo={comCredenciais ? 'Trocar a chave de acesso' : 'Começar o passo a passo'}
           tipo={comCredenciais ? 'secundario' : 'principal'}
-          onPress={() => router.push('/meu-pluggy')}
+          onPress={() => router.push(comCredenciais ? '/meu-pluggy?passo=2' : '/meu-pluggy')}
         />
       </Cartao>
 
@@ -96,7 +114,7 @@ export default function Conexoes() {
           {c.autorizacaoExpiraEm ? (
             <Text style={{ ...fonte(), color: c.autorizacaoVencendo ? cores.ambar : cores.texto2, fontSize: 14 }}>
               Autorização até {new Date(c.autorizacaoExpiraEm).toLocaleDateString('pt-BR')}
-              {c.autorizacaoVencendo ? ' · renove no Dashboard da Pluggy' : ''}
+              {c.autorizacaoVencendo ? ' · toque em "Conectar meus bancos" para renovar' : ''}
             </Text>
           ) : null}
           {c.erro ? <Text style={{ ...fonte(), color: cores.vermelho, fontSize: 14 }}>{c.erro}</Text> : null}
@@ -115,27 +133,41 @@ export default function Conexoes() {
       {erro ? <Aviso>{erro}</Aviso> : null}
 
       <Cartao>
-        <Text style={{ ...fonte(), fontSize: 16, ...fonte('700'), color: cores.texto }}>Conectar um banco</Text>
+        <Text style={{ ...fonte(), fontSize: 16, ...fonte('700'), color: cores.texto }}>Conectar bancos</Text>
         <Texto fraco>
-          1. No meu.pluggy.ai, conecte o banco pelo Open Finance.{'\n'}
-          2. No Dashboard da Pluggy, na página Demo da sua aplicação, clique em &quot;Connect Account&quot; → MeuPluggy.{'\n'}
-          3. Em &quot;Connected Items&quot;, copie o Item ID do banco e cole aqui.
+          Conecte o banco no seu Meu Pluggy e toque abaixo: você entra no Meu Pluggy, autoriza o PragFy e o app volta sozinho com os
+          bancos e os últimos 12 meses de transações.
         </Texto>
-        <Campo
-          rotulo="Item ID"
-          placeholder="1a2b3c4d-..."
-          autoCapitalize="none"
-          autoCorrect={false}
-          value={itemId}
-          onChangeText={setItemId}
-        />
-        <Botao
-          titulo="Conectar"
-          onPress={conectar}
-          carregando={ocupado === 'novo'}
-          desativado={!itemId.trim() || !comCredenciais}
-        />
-        <Texto fraco>A primeira sincronização traz até 12 meses de transações. Depois, o PragFy busca o que há de novo toda vez que você abre o app (e todo dia às 7h). O Meu Pluggy atualiza cada banco a cada 24 horas: o que acabou de acontecer pode levar até um dia para aparecer.</Texto>
+        <Botao titulo="Conectar meus bancos" onPress={conectarMeuPluggy} carregando={conectando} />
+        <Botao titulo="Abrir o passo a passo" tipo="secundario" onPress={() => router.push('/meu-pluggy?passo=1')} />
+        <Texto fraco>
+          O Meu Pluggy atualiza cada banco a cada 24 horas: o que acabou de acontecer pode levar até um dia para aparecer. O PragFy busca o
+          que há de novo toda vez que você abre o app (e todo dia às 7h).
+        </Texto>
+      </Cartao>
+
+      <Cartao>
+        <Botao titulo={manual ? 'Esconder o Item ID manual' : 'Tenho um Item ID'} tipo="suave" onPress={() => setManual(!manual)} />
+        {manual ? (
+          <>
+            <Texto fraco>Para quem já copiou o Item ID na página Demo do dashboard da Pluggy (Connect Account → MeuPluggy).</Texto>
+            <Campo
+              rotulo="Item ID"
+              placeholder="1a2b3c4d-..."
+              autoCapitalize="none"
+              autoCorrect={false}
+              value={itemId}
+              onChangeText={setItemId}
+            />
+            <Botao
+              titulo="Conectar"
+              tipo="secundario"
+              onPress={conectar}
+              carregando={ocupado === 'novo'}
+              desativado={!itemId.trim() || !comCredenciais}
+            />
+          </>
+        ) : null}
       </Cartao>
     </Tela>
   );

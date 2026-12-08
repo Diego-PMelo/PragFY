@@ -52,7 +52,7 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
         {
             conexao.MarcarErro("O item não foi encontrado na Pluggy. Se você refez a autorização no Meu Pluggy, o itemId pode ter mudado.");
             Notificar(conexao.UsuarioId, Notificacao.TipoErroConexao, $"{conexao.Banco}: conexão não encontrada",
-                "Refaça a autorização no Dashboard da Pluggy e cadastre o novo itemId.", "/conexoes", agora);
+                "No app, em Bancos conectados, toque em \"Conectar meus bancos\" e autorize de novo no Meu Pluggy.", "/conexoes", agora);
             await db.SaveChangesAsync(ct);
             return new(0, 0, 0, 0);
         }
@@ -153,7 +153,7 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
         if (conexao.AutorizacaoVencendo(agora)
             && !await JaNotificadoAsync(Notificacao.TipoAutorizacaoVencendo, conexao.Banco, agora.AddDays(-7), ct))
             Notificar(conexao.UsuarioId, Notificacao.TipoAutorizacaoVencendo, $"{conexao.Banco}: autorização vencendo",
-                $"A autorização do Meu Pluggy vence em {conexao.AutorizacaoExpiraEm:dd/MM/yyyy}. Refaça no Dashboard da Pluggy para continuar recebendo os dados.",
+                $"A autorização do Meu Pluggy vence em {conexao.AutorizacaoExpiraEm:dd/MM/yyyy}. Em Bancos conectados, toque em \"Conectar meus bancos\" para renovar.",
                 "/conexoes", agora);
 
         if (item.Status is "LOGIN_ERROR" or "OUTDATED"

@@ -26,6 +26,9 @@ internal sealed class OpenFinanceFalso : IOpenFinanceProvider
     public Task<bool> CredenciaisValidasAsync(string clientId, string clientSecret, CancellationToken ct) =>
         Task.FromResult(clientSecret != "recusado");
 
+    public Task<string> CriarTokenDeConexaoAsync(string usuarioId, CancellationToken ct) =>
+        Configurado ? Task.FromResult($"token-de:{usuarioId}") : throw new OpenFinanceIndisponivelException("Sem credenciais.");
+
     public Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct) =>
         Task.FromResult(Itens.TryGetValue(itemId, out var c) ? c.Item : null);
 

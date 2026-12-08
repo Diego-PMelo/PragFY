@@ -5,7 +5,7 @@ Este arquivo guarda **só o que vale hoje**: cada decisão, com o motivo em pouc
 **Sumário**
 
 - **Produto e edições:** [1. Duas edições](#1-duas-edições-uma-base-de-código) · [2. Pessoal no PC](#2-edição-pessoal-no-pc-do-dono) · [3. Comercial no Azure](#3-edição-comercial-no-azure-brazil-south-sem-custo) · [4. Credenciais por conta](#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)
-- **Tecnologia:** [5. Back-end](#5-back-end-monolito-modular-em-net-10) · [6. Banco](#6-postgresql) · [7. App](#7-app-em-expo-atualizado-pelo-eas-update) · [8. Desenvolvimento](#8-ambiente-de-desenvolvimento-pelo-aspire) · [9. Open Finance](#9-open-finance-por-agregador-atrás-de-uma-interface) · [10. Meu Pluggy](#10-meu-pluggy-na-edição-pessoal) · [11. IA](#11-ia-pela-claude-api-contas-pelo-código)
+- **Tecnologia:** [5. Back-end](#5-back-end-monolito-modular-em-net-10) · [6. Banco](#6-postgresql) · [7. App](#7-app-em-expo-atualizado-pelo-eas-update) · [8. Desenvolvimento](#8-ambiente-de-desenvolvimento-pelo-aspire) · [9. Open Finance](#9-open-finance-por-agregador-atrás-de-uma-interface) · [10. Meu Pluggy](#10-meu-pluggy-o-agregador-das-duas-edições) · [11. IA](#11-ia-pela-claude-api-contas-pelo-código)
 - **Como o dinheiro é contado:** [12. Regime de caixa](#12-regime-de-caixa) · [13. Destinos](#13-o-mês-pelos-destinos-do-dinheiro) · [14. Destino de cada transação](#14-o-destino-de-cada-transação) · [15. Empréstimo](#15-o-dinheiro-do-empréstimo-é-entrada) · [16. Fatura](#16-fatura-do-cartão) · [17. Categorias do usuário](#17-categorias-do-usuário) · [18. Extrato](#18-extrato-por-categoria) · [19. Mês típico](#19-plano-pelo-mês-típico) · [20. Evolução](#20-evolução-da-conta)
 
 ---
@@ -15,7 +15,7 @@ Este arquivo guarda **só o que vale hoje**: cada decisão, com o motivo em pouc
 ### 1. Duas edições, uma base de código
 
 - **Pessoal:** a que existe hoje, para o dono e pessoas próximas, com o Meu Pluggy gratuito.
-- **Comercial:** a ideia original, vendável. Já roda de graça no Azure (#3), mas ainda **sem agregador próprio**: a Pluggy paga custa a partir de R$ 2.500/mês, e a Belvo foi descartada porque sair do sandbox exige inscrição com pitch e contrato. Até a escolha, a Comercial usa o Meu Pluggy, como a Pessoal.
+- **Comercial:** a ideia original, vendável. Já roda de graça no Azure (#3), mas ainda **sem agregador próprio**: a Pluggy paga custa a partir de R$ 2.500/mês, e a Belvo foi descartada porque sair do sandbox exige inscrição com pitch e contrato. Por isso o **Meu Pluggy é o agregador oficial das duas edições** (#10): cada pessoa usa o próprio, de graça, e um assistente no app leva do cadastro à conexão.
 
 **O que isso exige do código:**
 
@@ -69,7 +69,7 @@ Tudo na região **Brazil South**.
 3. **Toda chamada à Pluggy usa a credencial da conta dona da conexão,** na requisição e no job diário. A API key da Pluggy é guardada por credencial.
 4. **As credenciais do `.env` valem só para a conta do dono** (a primeira criada), e só enquanto ela não cadastra as próprias no app.
 5. **O cadastro fica aberto** (`CADASTRO_ABERTO`, ligado por padrão), sem convite: o servidor só é alcançável pelo Tailscale e cada conta lê só o próprio Meu Pluggy. Com `CADASTRO_ABERTO=false`, só a conta do dono pode ser criada.
-6. **No app, o cadastro tem dois passos:** a conta, e depois "Seu Meu Pluggy" (com "Fazer depois"). Em Bancos conectados dá para trocar as credenciais, por exemplo quando o secret vence. "Conectar" fica desativado até a conta ter credenciais.
+6. **No app, o cadastro tem dois passos:** a conta, e depois o assistente "Conecte seus bancos" (com "Fazer depois"), em 3 passos: criar o Meu Pluggy e conectar os bancos lá; criar a chave de acesso no dashboard da Pluggy (aplicação "Demo") e colar o Client ID e o Client Secret; e ligar o Meu Pluggy ao PragFy pelo widget (#10). Em Bancos conectados dá para trocar a chave, por exemplo quando o secret vence.
 
 **Por quê:** a Pluggy só mostra um item para a credencial que o criou, então a família só usa o mesmo servidor com credenciais próprias. Guardá-las só no celular perderia a sincronização das 7h; o servidor já guarda as transações que essa credencial lê. A `CHAVE_SEGREDOS` precisa ir junto com os backups; sem ela, cada conta cola as credenciais de novo, sem perder dados. A IA usa a chave do servidor para todas as contas, com o uso registrado por conta.
 
@@ -110,16 +110,18 @@ PostgreSQL com EF Core + Npgsql e migrations versionadas. Dinheiro em `numeric(1
 - **Isolamento:** todo acesso passa por `IOpenFinanceProvider`. Trocar de agregador, ou do Meu Pluggy para um agregador pago, não mexe no resto.
 - **Dados abertos do Banco Central** (juros por instituição, SGS) são consumidos direto, porque não exigem autorização.
 
-### 10. Meu Pluggy na edição Pessoal
+### 10. Meu Pluggy, o agregador das duas edições
 
 - **Integração:** a API da Pluggy lê os items criados pelo conector **MeuPluggy**, com credenciais de uma aplicação no Dashboard da Pluggy (gratuito, para os próprios dados e uso não comercial; [guia oficial](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use)).
 - **Cliente HTTP próprio** (`ClientePluggy`), escrito a partir do OpenAPI da Pluggy. O `Pluggy.SDK` não documenta a renovação da API key nem as transações v2 com cursor.
-- **Conexões:** os bancos são conectados no meu.pluggy.ai; os `itemId` são cadastrados no PragFy, porque a API não lista os items de uma conta Meu Pluggy. Um `itemId` pertence a uma conta só.
+- **Conexões pelo widget:** os bancos são conectados no meu.pluggy.ai. Para ligá-los ao PragFy, a API pede à Pluggy um connect token com a credencial da conta (`POST /api/eu/meu-pluggy/token-conexao`), e o app abre a página `/conectar-meu-pluggy` da API, que roda o Pluggy Connect já no conector MeuPluggy. A pessoa entra no Meu Pluggy, autoriza, e a página devolve o `itemId` ao app por deep link; o app o cadastra sozinho. O Item ID colado à mão fica como alternativa. Um `itemId` pertence a uma conta só.
+- **Reautorizar não duplica:** um item novo com as mesmas contas (mesmos ids externos) troca o item da conexão que já existe, em vez de criar outra.
+- **O que não dá para automatizar:** o cadastro no dashboard da Pluggy exige um app autenticador (TOTP). Criar essa conta pela pessoa anularia a verificação em duas etapas, então o assistente só guia; o login e a chave ficam com ela.
 - **Sincronização:** um job diário, mais o botão "Sincronizar agora".
 - **Testes:** respostas da Pluggy gravadas ou simuladas, nunca dados reais.
 - **Limites aceitos:** até 5 bancos; atraso de até um dia; a autorização vence em 1 ano e o Client Secret em 180 dias, e o app avisa antes.
 
-O Meu Pluggy não serve para vender a terceiros: a Comercial precisa de um agregador comercial, ainda não escolhido.
+**Limite de uso:** o Meu Pluggy é para os próprios dados e uso não comercial, e cada pessoa usa o próprio (até 5 conexões, do mesmo titular). Serve para o dono, a família e os amigos testarem por alguns meses. Para vender o app ou publicá-lo nas lojas, a Comercial vai precisar de um agregador comercial.
 
 ### 11. IA pela Claude API, contas pelo código
 
