@@ -9,6 +9,6 @@ public enum Edicao
     /// <summary>Uso próprio: um usuário, Meu Pluggy, sem cadastro aberto.</summary>
     Pessoal = 1,
 
-    /// <summary>Vendável: cadastro aberto, Open Finance pela Belvo (widget no app e webhooks), publicada no Azure.</summary>
+    /// <summary>Vendável: cadastro aberto, publicada no Azure. O agregador de Open Finance ainda não foi escolhido.</summary>
     Comercial = 2,
 }

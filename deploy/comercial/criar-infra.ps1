@@ -10,10 +10,12 @@ Antes: instale o Azure CLI (winget install Microsoft.AzureCLI) e entre com "az l
 
   .\criar-infra.ps1                      # cria (ou confere) tudo
   .\criar-infra.ps1 -ConfigurarGitHub    # tambem cria o login do GitHub Actions
-  .\criar-infra.ps1 -TrocarChavesBelvo   # pede de novo as chaves da Belvo (sandbox -> producao, por exemplo)
 
-Pode rodar de novo: o que ja existe e reaproveitado. Os valores gerados (senha do banco, chave dos segredos, token
-do webhook) ficam em deploy\comercial\.env, fora do Git. As chaves da Belvo ficam so nos secrets do Container Apps.
+Pode rodar de novo: o que ja existe e reaproveitado. Os valores gerados (senha do banco e chave dos segredos) ficam em
+deploy\comercial\.env, fora do Git.
+
+Enquanto o agregador da Comercial nao e escolhido, ela usa o Meu Pluggy como a Pessoal: cada conta cadastra as proprias
+credenciais no app.
 #>
 param(
     [string]$Local = 'brazilsouth',
@@ -21,11 +23,9 @@ param(
     [string]$App = 'pragfy-api',
     [string]$Ambiente = 'pragfy-comercial',
     [string]$VersaoPostgres = '17',
-    [string]$UrlBelvo = 'https://sandbox.belvo.com',
     [string]$Repositorio = 'Diego-PMelo/PragFY',
     [string]$Email,
-    [switch]$ConfigurarGitHub,
-    [switch]$TrocarChavesBelvo
+    [switch]$ConfigurarGitHub
 )
 
 $ErrorActionPreference = 'Stop'
@@ -107,12 +107,6 @@ function New-ArquivoTemporario([string]$Nome, [string]$Conteudo) {
     return $caminho
 }
 
-function ConvertFrom-Seguro([Security.SecureString]$Valor) {
-    $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Valor)
-    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) }
-    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
-}
-
 # ---------------------------------------------------------------------------------------------------------------------
 Write-Passo 'Conferindo o Azure CLI'
 if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
@@ -164,20 +158,7 @@ $fqdn = Invoke-Az containerapp show -g $Grupo -n $App --query properties.configu
 
 Write-Passo 'Segredos do app'
 $chaveSegredos = Get-Valor 'CHAVE_SEGREDOS' { New-ChaveDeSegredos }
-$tokenWebhook = Get-Valor 'BELVO_TOKEN_WEBHOOK' { New-Aleatorio 40 }
-$segredos = [ordered]@{ 'banco' = $conexaoBanco; 'segredos-chave' = $chaveSegredos; 'belvo-webhook' = $tokenWebhook }
-
-$existentes = @(Invoke-Az containerapp secret list -g $Grupo -n $App --query '[].name' -o tsv)
-$temBelvo = $existentes -contains 'belvo-id'
-if ($TrocarChavesBelvo -or -not $temBelvo) {
-    Write-Host 'Chaves da Belvo (Dashboard da Belvo > Developers > API keys). Enter vazio pula: a API sobe sem Open Finance.'
-    $idBelvo = Read-Host 'Secret ID'
-    if ($idBelvo) {
-        $segredos['belvo-id'] = $idBelvo.Trim()
-        $segredos['belvo-senha'] = (ConvertFrom-Seguro (Read-Host 'Secret password' -AsSecureString)).Trim()
-        $temBelvo = $true
-    }
-}
+$segredos = [ordered]@{ 'banco' = $conexaoBanco; 'segredos-chave' = $chaveSegredos }
 $arquivos = @()
 foreach ($nome in $segredos.Keys) { $arquivos += '@' + (New-ArquivoTemporario "$nome.txt" "$nome=$($segredos[$nome])") }
 Invoke-Az containerapp secret set -g $Grupo -n $App --secrets @arquivos -o none
@@ -189,16 +170,11 @@ $variaveis = @(
     'TZ=America/Sao_Paulo',
     'PragFy__Edicao=Comercial',
     'FeatureManagement__CadastroAberto=true',
-    'FeatureManagement__ConexaoPorWidget=true',
     'Banco__AplicarMigrations=true',
     'ConnectionStrings__pragfydb=secretref:banco',
     'Segredos__Chave=secretref:segredos-chave',
-    'Belvo__TokenWebhook=secretref:belvo-webhook',
-    "Belvo__UrlBase=$UrlBelvo",
-    "Belvo__UrlPublica=https://$fqdn",
     'OTEL_SERVICE_NAME=pragfy-api'
 )
-if ($temBelvo) { $variaveis += 'Belvo__SecretId=secretref:belvo-id', 'Belvo__SecretPassword=secretref:belvo-senha' }
 Invoke-Az containerapp update -g $Grupo -n $App --min-replicas 0 --max-replicas 1 --set-env-vars @variaveis -o none
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -262,11 +238,6 @@ if ($ConfigurarGitHub) {
 Write-Host ''
 Write-Host 'Pronto.' -ForegroundColor Green
 Write-Host "API:      https://$fqdn  (a primeira chamada depois de um tempo parada leva alguns segundos)"
-Write-Host "Webhook:  https://$fqdn/api/webhooks/belvo"
-Write-Host "          No Dashboard da Belvo, cadastre essa URL com o header Authorization = BELVO_TOKEN_WEBHOOK do $arquivoEnv"
 Write-Host 'App:      no apps\mobile, aponte o ambiente preview do EAS para a API:'
 Write-Host "          npx eas-cli env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://$fqdn --visibility plaintext"
-if (-not $temBelvo) {
-    Write-Host 'Sem as chaves da Belvo: rode de novo com -TrocarChavesBelvo quando tiver.' -ForegroundColor Yellow
-}
 Write-Host 'Proximo passo: o primeiro deploy da API (workflow deploy-comercial ou .\publicar.ps1). Veja o LEIA-ME.md.'

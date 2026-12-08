@@ -36,7 +36,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
-  // Esquema próprio por variante: o retorno do widget da Belvo abre o app certo quando os dois estão no celular
+  // Esquema próprio por variante: um link de retorno (de um widget de conexão, por exemplo) abre o app certo quando os dois estão no celular
   scheme: variante.esquema,
   userInterfaceStyle: 'automatic',
   runtimeVersion: { policy: 'appVersion' },

@@ -3,10 +3,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
 using PragFy.Api.Edicoes;
 using PragFy.Domain.Usuarios;
-using Microsoft.EntityFrameworkCore;
-using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.Identidade;
-using PragFy.Infrastructure.Persistencia;
 
 namespace PragFy.Api.Identidade;
 
@@ -57,24 +54,13 @@ public static class ContaEndpoints
     }
 
     private static async Task<Results<NoContent, ValidationProblem, UnauthorizedHttpResult>> ApagarAsync(
-        ApagarContaRequisicao req, ClaimsPrincipal principal, UserManager<Usuario> usuarios, PragFyDbContext db,
-        IOpenFinanceProvider openFinance, ILogger<ApagarContaRequisicao> log, CancellationToken ct)
+        ApagarContaRequisicao req, ClaimsPrincipal principal, UserManager<Usuario> usuarios, ILogger<ApagarContaRequisicao> log)
     {
         var u = await usuarios.GetUserAsync(principal);
         if (u is null)
             return TypedResults.Unauthorized();
         if (string.IsNullOrEmpty(req.Senha) || !await usuarios.CheckPasswordAsync(u, req.Senha))
             return Problemas.Campo("senha", "Senha incorreta.");
-
-        // Na Comercial, apagar os links na Belvo revoga os consentimentos. Se a Belvo falhar, a conta sai do PragFy mesmo assim
-        foreach (var itemId in await db.Conexoes.Select(c => c.ItemId).ToListAsync(ct))
-        {
-            try { await openFinance.RemoverItemAsync(itemId, ct); }
-            catch (Exception e) when (e is OpenFinanceIndisponivelException or HttpRequestException)
-            {
-                log.LogWarning(e, "Não foi possível apagar o item {ItemId} no agregador", itemId);
-            }
-        }
 
         // Todas as tabelas do usuário apagam em cascata; os tokens antigos caem na ValidacaoDoToken
         var r = await usuarios.DeleteAsync(u);

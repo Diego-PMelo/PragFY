@@ -16,7 +16,7 @@ namespace PragFy.Api.Tests;
 /// As migrations são aplicadas na inicialização, como no desenvolvimento.
 /// O Open Finance é substituído por <see cref="OpenFinanceFalso"/> e os jobs do Hangfire ficam desligados.
 /// </summary>
-public class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public sealed class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
@@ -33,11 +33,8 @@ public class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.UseSetting("Jobs:Habilitados", "false");
         builder.ConfigureTestServices(s =>
         {
-            if (UsarOpenFinanceFalso)
-            {
-                s.RemoveAll<IOpenFinanceProvider>();
-                s.AddSingleton<IOpenFinanceProvider>(OpenFinance);
-            }
+            s.RemoveAll<IOpenFinanceProvider>();
+            s.AddSingleton<IOpenFinanceProvider>(OpenFinance);
             // Nenhum teste consulta o Banco Central de verdade
             s.RemoveAll<IJurosDeMercado>();
             s.AddSingleton<IJurosDeMercado>(new JurosFalsos());
@@ -49,18 +46,8 @@ public class PragFyApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             // Nem o Expo Push
             s.RemoveAll<IEnvioPush>();
             s.AddSingleton<IEnvioPush>(Push);
-            ConfigurarServicos(s);
         });
-        Configurar(builder);
     }
-
-    /// <summary>Falso: o <see cref="OpenFinanceFalso"/> no lugar do agregador da edição (a Comercial testa o da Belvo).</summary>
-    protected virtual bool UsarOpenFinanceFalso => true;
-
-    /// <summary>Configuração própria de outra edição.</summary>
-    protected virtual void Configurar(IWebHostBuilder builder) { }
-
-    protected virtual void ConfigurarServicos(IServiceCollection s) { }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
