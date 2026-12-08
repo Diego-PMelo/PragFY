@@ -119,9 +119,13 @@ public sealed class ClienteBelvo(HttpClient http, Microsoft.Extensions.Options.I
         return token?.Access ?? throw new OpenFinanceIndisponivelException("A Belvo não devolveu o token do widget.");
     }
 
-    /// <summary>URL do widget hospedado para o token, no modo recorrente (a Belvo atualiza os dados sozinha).</summary>
+    /// <summary>
+    /// URL do widget hospedado para o token, no modo recorrente (a Belvo atualiza os dados sozinha). Só lista instituições
+    /// do Brasil, de pessoa física e jurídica: sem o <c>country_codes</c>, a busca mistura bancos de outros países.
+    /// </summary>
     public string UrlDoWidget(string token, string externalId) =>
-        $"{Opcoes.UrlWidget.TrimEnd('/')}/?access_token={Uri.EscapeDataString(token)}&locale=pt&access_mode=recurrent&external_id={Uri.EscapeDataString(externalId)}";
+        $"{Opcoes.UrlWidget.TrimEnd('/')}/?access_token={Uri.EscapeDataString(token)}&locale=pt&access_mode=recurrent" +
+        $"&country_codes=BR&institution_types=retail,business&external_id={Uri.EscapeDataString(externalId)}";
 
     /// <summary>Apaga o link na Belvo, o que revoga o consentimento. Link que já não existe conta como apagado.</summary>
     public async Task ApagarLinkAsync(string linkId, CancellationToken ct)
