@@ -51,10 +51,20 @@ function Invoke-Az {
     return $saida
 }
 
-# So confere se o comando funciona (para saber se um recurso ja existe)
+# So confere se o comando funciona (para saber se um recurso ja existe). No PowerShell 5.1, o erro do az redirecionado
+# vira uma excecao com ErrorActionPreference = Stop; aqui ele so e descartado.
 function Test-Az {
-    & az @args 2>$null | Out-Null
+    $ErrorActionPreference = 'Continue'
+    & az @args 2>&1 | Out-Null
     return $LASTEXITCODE -eq 0
+}
+
+# Saida do az (vazia se ele falhar), sem parar o script
+function Get-AzOuVazio {
+    $ErrorActionPreference = 'Continue'
+    $saida = & az @args 2>$null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return $saida
 }
 
 function New-Aleatorio([int]$Tamanho) {
@@ -111,7 +121,7 @@ if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
 if (-not (Test-Az account show)) { Stop-ComErro 'Entre na conta do Azure for Students antes: az login' }
 $assinatura = Invoke-Az account show --query '{nome:name, id:id, tenant:tenantId, usuario:user.name}' -o json | ConvertFrom-Json
 Write-Host "Assinatura: $($assinatura.nome) ($($assinatura.id))"
-$resposta = Read-Host "Criar a edicao Comercial nesta assinatura, em $Local? (s/N)"
+$resposta = Read-Host "Criar a edicao Comercial nesta assinatura, em $($Local)? (s/N)"
 if ($resposta -notmatch '^[sS]') { Stop-ComErro 'Nada foi criado.' }
 
 Invoke-Az extension add --name containerapp --upgrade --only-show-errors -o none
@@ -130,11 +140,11 @@ if (-not (Test-Az postgres flexible-server show -g $Grupo -n $servidor)) {
     # --public-access 0.0.0.0: so servicos do Azure alcancam o banco (rede privada custaria). Senha forte e TLS obrigatorio.
     Invoke-Az postgres flexible-server create -g $Grupo -n $servidor -l $Local `
         --tier Burstable --sku-name Standard_B1ms --storage-size 32 --storage-auto-grow Disabled `
-        --version $VersaoPostgres --high-availability Disabled --backup-retention 7 `
+        --version $VersaoPostgres --backup-retention 7 `
         --admin-user pragfy --admin-password $senhaBanco --public-access 0.0.0.0 --yes -o none
 }
-if (-not (Test-Az postgres flexible-server db show -g $Grupo -s $servidor -d pragfy)) {
-    Invoke-Az postgres flexible-server db create -g $Grupo -s $servidor -d pragfy -o none
+if (-not (Test-Az postgres flexible-server db show -g $Grupo -s $servidor -n pragfy)) {
+    Invoke-Az postgres flexible-server db create -g $Grupo -s $servidor -n pragfy -o none
 }
 $conexaoBanco = "Host=$servidor.postgres.database.azure.com;Database=pragfy;Username=pragfy;Password=$senhaBanco;SSL Mode=Require"
 
@@ -217,7 +227,7 @@ Remove-Item $temporaria -Recurse -Force
 if ($ConfigurarGitHub) {
     Write-Passo 'Login do GitHub Actions no Azure (OIDC)'
     $nomeApp = 'pragfy-comercial-deploy'
-    $clientId = az ad app list --display-name $nomeApp --query '[0].appId' -o tsv
+    $clientId = Get-AzOuVazio ad app list --display-name $nomeApp --query '[0].appId' -o tsv
     if (-not $clientId) { $clientId = Invoke-Az ad app create --display-name $nomeApp --query appId -o tsv }
     if (-not (Test-Az ad sp show --id $clientId)) { Invoke-Az ad sp create --id $clientId -o none }
 
@@ -234,7 +244,7 @@ if ($ConfigurarGitHub) {
 
     # Pode publicar so neste grupo de recursos
     $escopo = "/subscriptions/$($assinatura.id)/resourceGroups/$Grupo"
-    $atribuida = az role assignment list --assignee $clientId --scope $escopo --query '[0].id' -o tsv 2>$null
+    $atribuida = Get-AzOuVazio role assignment list --assignee $clientId --scope $escopo --query '[0].id' -o tsv
     if (-not $atribuida) {
         Invoke-Az role assignment create --assignee $clientId --role Contributor --scope $escopo -o none
     }
