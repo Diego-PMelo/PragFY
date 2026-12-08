@@ -45,6 +45,9 @@ public sealed class MeuPluggyProvider(ClientePluggy pluggy, IFonteDeCredenciaisP
         return _credenciais;
     }
 
+    public async Task<string> CriarTokenDeConexaoAsync(string usuarioId, CancellationToken ct) =>
+        await pluggy.CriarConnectTokenAsync(await CredenciaisAsync(ct), usuarioId, ct);
+
     public async Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct)
     {
         var item = await pluggy.GetAsync<PluggyItem>(await CredenciaisAsync(ct), $"/items/{Uri.EscapeDataString(itemId)}", ct, nuloSe404: true);

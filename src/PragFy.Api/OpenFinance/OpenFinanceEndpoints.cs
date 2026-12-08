@@ -103,7 +103,7 @@ public static class OpenFinanceEndpoints
         var conexoes = app.MapGroup("/api/conexoes").WithTags("Open Finance").RequireAuthorization();
         conexoes.MapGet("/", ListarConexoesAsync).WithName("ListarConexoes").WithSummary("Bancos conectados");
         conexoes.MapPost("/", CadastrarConexaoAsync).WithName("CadastrarConexao")
-            .WithSummary("Cadastra um item do Meu Pluggy pelo itemId e já sincroniza (edição Pessoal)");
+            .WithSummary("Cadastra um item do Meu Pluggy pelo itemId e já sincroniza. Item novo com contas já conhecidas troca o item da conexão existente (200)");
         conexoes.MapPost("/sincronizar", SincronizarTodasAsync).WithName("SincronizarTodas")
             .WithSummary("Sincroniza todas as conexões (o app chama ao abrir); pula as sincronizadas há menos de 5 minutos");
         conexoes.MapPost("/{id:guid}/sincronizar", SincronizarAsync).WithName("SincronizarConexao").WithSummary("Sincroniza agora");
@@ -143,7 +143,7 @@ public static class OpenFinanceEndpoints
         return conexoes.Select(c => Mapear(c, contas.GetValueOrDefault(c.Id), agora)).ToList();
     }
 
-    private static async Task<Results<Created<SincronizacaoResposta>, ValidationProblem, ProblemHttpResult, Conflict<ProblemDetails>>> CadastrarConexaoAsync(
+    private static async Task<Results<Created<SincronizacaoResposta>, Ok<SincronizacaoResposta>, ValidationProblem, ProblemHttpResult, Conflict<ProblemDetails>>> CadastrarConexaoAsync(
         CadastrarConexaoRequisicao req, PragFyDbContext db, IOpenFinanceProvider openFinance, SincronizadorOpenFinance sincronizador,
         IUsuarioAtual usuario, IFeatureManager features, ServicoIA ia, TimeProvider relogio, CancellationToken ct)
     {
@@ -181,8 +181,33 @@ public static class OpenFinanceEndpoints
                 "A Pluggy não encontrou este itemId com as suas credenciais. Confira se ele aparece em Connected Items, na página Demo do Dashboard.");
 
         var agora = relogio.GetUtcNow();
-        var conexao = Conexao.Criar(usuario.Id!, item, Conexao.OrigemMeuPluggy, agora);
-        db.Conexoes.Add(conexao);
+
+        // Item novo com contas que a conta já tem: é a mesma conexão autorizada de novo (o Meu Pluggy cria um item a cada
+        // autorização). Troca o item da conexão existente em vez de duplicar contas e transações.
+        Guid? mesmaConexao;
+        try
+        {
+            var idsDasContas = (await openFinance.ListarContasAsync(itemId, ct)).Select(c => c.Id).ToList();
+            mesmaConexao = idsDasContas.Count == 0
+                ? null
+                : await db.Contas.Where(c => idsDasContas.Contains(c.IdExterno)).Select(c => (Guid?)c.ConexaoId).FirstOrDefaultAsync(ct);
+        }
+        catch (OpenFinanceIndisponivelException e)
+        {
+            return Problemas.OpenFinanceIndisponivel(e.Message);
+        }
+
+        Conexao conexao;
+        if (mesmaConexao is { } id)
+        {
+            conexao = await db.Conexoes.SingleAsync(c => c.Id == id, ct);
+            conexao.TrocarItem(item);
+        }
+        else
+        {
+            conexao = Conexao.Criar(usuario.Id!, item, Conexao.OrigemMeuPluggy, agora);
+            db.Conexoes.Add(conexao);
+        }
         try
         {
             await db.SaveChangesAsync(ct);
@@ -196,7 +221,8 @@ public static class OpenFinanceEndpoints
         try
         {
             var r = await SincronizarESugerirAsync(sincronizador, ia, conexao.Id, ct);
-            return TypedResults.Created($"/api/conexoes/{conexao.Id}", await RespostaSincronizacaoAsync(db, conexao.Id, r, agora, ct));
+            var resposta = await RespostaSincronizacaoAsync(db, conexao.Id, r, agora, ct);
+            return mesmaConexao is null ? TypedResults.Created($"/api/conexoes/{conexao.Id}", resposta) : TypedResults.Ok(resposta);
         }
         catch (OpenFinanceIndisponivelException e)
         {

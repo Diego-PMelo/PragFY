@@ -60,6 +60,17 @@ public sealed class Conexao : DadoDoUsuario
         return c;
     }
 
+    /// <summary>
+    /// A mesma conexão passa a ser lida por outro item, com as mesmas contas (o Meu Pluggy cria um item novo a cada
+    /// autorização, inclusive na renovação anual). Contas, transações e categorias continuam onde estão.
+    /// </summary>
+    public void TrocarItem(ItemExterno item)
+    {
+        ItemId = item.Id;
+        ErroSincronizacao = null;
+        AtualizarItem(item);
+    }
+
     public void AtualizarItem(ItemExterno item)
     {
         Banco = item.Banco;

@@ -31,6 +31,33 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
         (await client.GetFromJsonAsync<ExtratoResposta>($"/api/transacoes?mes={Mes}", JsonTeste.Opcoes))!;
 
     [Fact]
+    public async Task Item_novo_com_as_mesmas_contas_troca_o_item_sem_duplicar()
+    {
+        // O Meu Pluggy cria um item novo a cada autorização (no widget ou na renovação anual), com as mesmas contas
+        var (client, _, itemAntigo) = await MariaConectadaAsync("reautorizou@pragfy.test");
+        var antigo = factory.OpenFinance.Itens[itemAntigo];
+        var itemNovo = Guid.NewGuid().ToString();
+        var novo = new CenarioItem { Item = antigo.Item with { Id = itemNovo } };
+        novo.Contas.AddRange(antigo.Contas);
+        novo.Emprestimos.AddRange(antigo.Emprestimos);
+        novo.Investimentos.AddRange(antigo.Investimentos);
+        factory.OpenFinance.Itens[itemNovo] = novo;
+        var conexaoAntes = Assert.Single((await client.GetFromJsonAsync<List<ConexaoResposta>>("/api/conexoes", JsonTeste.Opcoes))!);
+        var transacoesAntes = (await ExtratoAsync(client)).Transacoes.Count;
+
+        var r = await client.PostAsJsonAsync("/api/conexoes", new { itemId = itemNovo });
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        var conexao = Assert.Single((await client.GetFromJsonAsync<List<ConexaoResposta>>("/api/conexoes", JsonTeste.Opcoes))!);
+        Assert.Equal((conexaoAntes.Id, itemNovo, conexaoAntes.Contas), (conexao.Id, conexao.ItemId, conexao.Contas));
+        Assert.Equal(transacoesAntes, (await ExtratoAsync(client)).Transacoes.Count);
+
+        // O item antigo não é mais desta conta no PragFy: cadastrá-lo de novo volta para ele, ainda sem duplicar
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync("/api/conexoes", new { itemId = itemAntigo })).StatusCode);
+        Assert.Equal(itemAntigo, Assert.Single((await client.GetFromJsonAsync<List<ConexaoResposta>>("/api/conexoes", JsonTeste.Opcoes))!).ItemId);
+    }
+
+    [Fact]
     public async Task Evolucao_traz_so_os_meses_fechados()
     {
         var client = await ApiCliente.CriarUsuarioLogadoAsync(factory, "evolucao@pragfy.test");

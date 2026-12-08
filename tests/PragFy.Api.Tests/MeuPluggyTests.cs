@@ -55,6 +55,12 @@ public class MeuPluggyTests(PragFyApiFactory factory) : IClassFixture<PragFyApiF
 
             var clientId = req.Headers.GetValues("X-API-KEY").Single()["chave:".Length..];
             Chamadas.Enqueue((clientId, caminho));
+            if (caminho == "/connect_token")
+            {
+                var usuario = JsonDocument.Parse(await req.Content!.ReadAsStringAsync(ct)).RootElement
+                    .GetProperty("options").GetProperty("clientUserId").GetString();
+                return Json($$"""{"accessToken":"token:{{clientId}}:{{usuario}}"}""");
+            }
             if (caminho.StartsWith("/items/", StringComparison.Ordinal))
             {
                 var itemId = caminho["/items/".Length..];
@@ -182,6 +188,38 @@ public class MeuPluggyTests(PragFyApiFactory factory) : IClassFixture<PragFyApiF
             Assert.All(doItem, c => Assert.Equal(clientId, c.ClientId));
         }
         Assert.DoesNotContain(chamadas, c => c.Caminho.Contains(outroItemDaAna, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Token_do_widget_sai_com_a_credencial_da_propria_conta()
+    {
+        await using var api = Api();
+        var (dono, donoId) = await ContaAsync(api, "dono@pragfy.test", CriacaoDoDono);
+        var (davi, daviId) = await ContaAsync(api, "davi@pragfy.test", DateTimeOffset.UtcNow);
+
+        // Sem credencial, não há widget: a conta precisa cadastrar o Client ID e o Client Secret antes
+        var semCredencial = await davi.PostAsync("/api/eu/meu-pluggy/token-conexao", null);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, semCredencial.StatusCode);
+        Assert.Contains("credenciais do Meu Pluggy", await semCredencial.Content.ReadAsStringAsync());
+
+        // Com a própria credencial, o token é da aplicação dela e leva o id da conta
+        Assert.Equal(HttpStatusCode.OK, (await davi.PutAsJsonAsync("/api/eu/meu-pluggy", new { clientId = "id-do-bruno", clientSecret = "secret-do-bruno" })).StatusCode);
+        var doDavi = await davi.PostAsync("/api/eu/meu-pluggy/token-conexao", null);
+        Assert.Equal(HttpStatusCode.OK, doDavi.StatusCode);
+        Assert.Equal($"token:id-do-bruno:{daviId}", (await doDavi.Content.ReadFromJsonAsync<TokenDeConexaoResposta>(JsonTeste.Opcoes))!.AccessToken);
+
+        // O dono, sem credencial própria, usa a do servidor
+        var doDono = await dono.PostAsync("/api/eu/meu-pluggy/token-conexao", null);
+        Assert.Equal($"token:id-do-servidor:{donoId}", (await doDono.Content.ReadFromJsonAsync<TokenDeConexaoResposta>(JsonTeste.Opcoes))!.AccessToken);
+
+        // A página do widget é pública (o token vai no fragmento da URL), sem cache, e só abre o conector Meu Pluggy
+        var pagina = await api.CreateClient().GetAsync("/conectar-meu-pluggy");
+        Assert.Equal(HttpStatusCode.OK, pagina.StatusCode);
+        Assert.Equal("text/html", pagina.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("no-store", pagina.Headers.CacheControl?.ToString());
+        var html = await pagina.Content.ReadAsStringAsync();
+        Assert.Contains("connectorIds: [200]", html);
+        Assert.Contains("pragfy|pragfy-comercial|exp|exps", html);
     }
 
     [Fact]

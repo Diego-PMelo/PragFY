@@ -102,6 +102,37 @@ public sealed class ClientePluggy(HttpClient http, ChavesApiPluggy chaves, TimeP
         }
     }
 
+    private sealed record ConnectTokenResposta(string AccessToken);
+
+    /// <summary>
+    /// Token de 30 minutos para abrir o widget Pluggy Connect com esta credencial (POST /connect_token).
+    /// <paramref name="clientUserId"/> identifica a conta do PragFy nos items que o widget criar.
+    /// </summary>
+    public async Task<string> CriarConnectTokenAsync(CredenciaisPluggy c, string clientUserId, CancellationToken ct)
+    {
+        for (var tentativa = 0; ; tentativa++)
+        {
+            var apiKey = await ObterApiKeyAsync(c, ct, forcarNova: tentativa > 0);
+            using var req = new HttpRequestMessage(HttpMethod.Post, "/connect_token")
+            {
+                Content = JsonContent.Create(new { options = new { clientUserId } }),
+            };
+            req.Headers.Add("X-API-KEY", apiKey);
+            using var resposta = await http.SendAsync(req, ct);
+
+            if (resposta.StatusCode == HttpStatusCode.Unauthorized && tentativa == 0)
+                continue;
+            if (resposta.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                throw new OpenFinanceIndisponivelException($"A Pluggy recusou criar o token de conexão ({(int)resposta.StatusCode}).");
+
+            resposta.EnsureSuccessStatusCode();
+            var token = await resposta.Content.ReadFromJsonAsync<ConnectTokenResposta>(ct);
+            return string.IsNullOrEmpty(token?.AccessToken)
+                ? throw new OpenFinanceIndisponivelException("Resposta vazia da Pluggy em /connect_token.")
+                : token.AccessToken;
+        }
+    }
+
     /// <summary>GET autenticado. Com <paramref name="nuloSe404"/>, 404 vira <c>default</c>.</summary>
     public async Task<T?> GetAsync<T>(CredenciaisPluggy c, string caminho, CancellationToken ct, bool nuloSe404 = false)
     {

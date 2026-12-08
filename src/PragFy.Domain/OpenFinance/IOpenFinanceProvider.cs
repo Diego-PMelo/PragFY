@@ -96,6 +96,12 @@ public interface IOpenFinanceProvider
     /// <summary>O agregador aceita estas credenciais? Falso quando ele recusa.</summary>
     Task<bool> CredenciaisValidasAsync(string clientId, string clientSecret, CancellationToken ct);
 
+    /// <summary>
+    /// Token curto do widget do agregador, para a conta conectar os bancos sem sair do app.
+    /// No Meu Pluggy, abre o widget da Pluggy com as credenciais da própria conta.
+    /// </summary>
+    Task<string> CriarTokenDeConexaoAsync(string usuarioId, CancellationToken ct);
+
     /// <summary>Dados do item, ou nulo se não existir ou não pertencer a estas credenciais.</summary>
     Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct);
 

@@ -1,26 +1,97 @@
 import { useQueryClient } from '@tanstack/react-query';
+import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Linking, Pressable, Text } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { api, detalheDoProblema, errosDeValidacao } from '@/api/client';
+import { useConectarMeuPluggy } from '@/api/conectarMeuPluggy';
 import { chaves, useCredenciaisMeuPluggy } from '@/api/consultas';
 import { Cabecalho } from '@/componentes/blocos';
-import { Aviso, Botao, Campo, Carregando, Cartao, Tela, Texto, Titulo } from '@/componentes/ui';
+import { Aviso, Botao, Campo, Carregando, Cartao, Progresso, Tela, Texto, Titulo } from '@/componentes/ui';
 import { useCores } from '@/tema/cores';
 import { fonte } from '@/tema/tipografia';
 
+const MEU_PLUGGY = 'https://meu.pluggy.ai/login';
 const DASHBOARD = 'https://dashboard.pluggy.ai';
 
+type Passo = 1 | 2 | 3;
+
 /**
- * As credenciais do Meu Pluggy desta conta (Client ID e Client Secret da aplicação no dashboard.pluggy.ai).
- * Cada conta lê só os bancos que conectou no próprio Meu Pluggy. No cadastro, é o segundo passo.
+ * Assistente do Meu Pluggy, em 3 passos (docs/decisoes.md #4): cada conta usa o próprio Meu Pluggy, gratuito.
+ * 1. Criar o Meu Pluggy e conectar os bancos lá (a aprovação é no app de cada banco).
+ * 2. Criar a chave de acesso no dashboard da Pluggy (Client ID e Client Secret da aplicação Demo).
+ * 3. Ligar o Meu Pluggy ao PragFy pelo widget da Pluggy: os bancos entram sem copiar o Item ID.
+ * No cadastro da conta (?cadastro=1) é o passo seguinte; depois, abre pela tela de bancos.
  */
 export default function MeuPluggy() {
-  const cores = useCores();
-  const qc = useQueryClient();
-  const { cadastro } = useLocalSearchParams<{ cadastro?: string }>();
+  const atuais = useCredenciaisMeuPluggy();
+  const { cadastro, passo: passoInicial } = useLocalSearchParams<{ cadastro?: string; passo?: string }>();
+  const [passo, setPasso] = useState<Passo | null>(passoInicial === '2' ? 2 : passoInicial === '3' ? 3 : null);
+
+  if (atuais.isPending) return <Carregando />;
+
   const noCadastro = cadastro === '1';
+  const atual: Passo = passo ?? (atuais.data?.configuradas ? 3 : 1);
+  const seguir = () => (noCadastro ? router.replace('/') : router.back());
+
+  return (
+    <Tela>
+      {noCadastro ? (
+        <Titulo sub="O PragFy lê os seus bancos pelo Meu Pluggy, o app gratuito da Pluggy para uso pessoal.">Conecte seus bancos</Titulo>
+      ) : (
+        <Cabecalho voltar titulo="Conectar pelo Meu Pluggy" sub="Seus bancos entram pelo Meu Pluggy, gratuito, com a sua autorização." />
+      )}
+      <Progresso atual={atual} total={3} />
+
+      {atual === 1 ? <PassoMeuPluggy onProximo={() => setPasso(2)} /> : null}
+      {atual === 2 ? <PassoChave onVoltar={() => setPasso(1)} onProximo={() => setPasso(3)} /> : null}
+      {atual === 3 ? <PassoConectar onTrocarChave={() => setPasso(2)} onConcluir={seguir} /> : null}
+
+      <Botao titulo={noCadastro ? 'Fazer depois' : 'Cancelar'} tipo="suave" onPress={seguir} />
+    </Tela>
+  );
+}
+
+function Etapas({ titulo, itens }: { titulo: string; itens: string[] }) {
+  const cores = useCores();
+  return (
+    <Cartao>
+      <Text style={{ ...fonte('700'), fontSize: 17, color: cores.texto }}>{titulo}</Text>
+      {itens.map((t, i) => (
+        <View key={t} style={{ flexDirection: 'row', gap: 10 }}>
+          <Text style={{ ...fonte('700'), fontSize: 15, color: cores.destaque, width: 18 }}>{i + 1}.</Text>
+          <Text style={{ ...fonte(), fontSize: 15, color: cores.texto, flex: 1, lineHeight: 21 }}>{t}</Text>
+        </View>
+      ))}
+    </Cartao>
+  );
+}
+
+function PassoMeuPluggy({ onProximo }: { onProximo: () => void }) {
+  return (
+    <>
+      <Etapas
+        titulo="Crie o seu Meu Pluggy"
+        itens={[
+          'Entre com o seu e-mail. A Pluggy manda um código para ele: não há senha para criar.',
+          'Toque em conectar uma conta e escolha o seu banco.',
+          'Aprove no app do banco e volte. Repita para cada banco que quiser ver no PragFy.',
+        ]}
+      />
+      <Texto fraco>
+        O Meu Pluggy é gratuito para uso pessoal e guarda a autorização do Open Finance de cada banco. A Pluggy é regulada pelo
+        Banco Central, e ninguém consegue fazer transações com essa autorização.
+      </Texto>
+      <Botao titulo="Abrir o Meu Pluggy" onPress={() => void WebBrowser.openBrowserAsync(MEU_PLUGGY)} />
+      <Botao titulo="Já conectei meus bancos" tipo="secundario" onPress={onProximo} />
+    </>
+  );
+}
+
+function PassoChave({ onVoltar, onProximo }: { onVoltar: () => void; onProximo: () => void }) {
+  const qc = useQueryClient();
   const atuais = useCredenciaisMeuPluggy();
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
@@ -28,9 +99,7 @@ export default function MeuPluggy() {
   const [erros, setErros] = useState<Record<string, string[]>>({});
   const [erro, setErro] = useState<string | null>(null);
 
-  if (atuais.isPending) return <Carregando />;
-
-  const seguir = () => (noCadastro ? router.replace('/') : router.back());
+  const colar = async (definir: (v: string) => void) => definir((await Clipboard.getStringAsync()).trim());
 
   const salvar = async () => {
     if (salvando) return;
@@ -47,42 +116,27 @@ export default function MeuPluggy() {
     }
     await qc.invalidateQueries({ queryKey: chaves.meuPluggy });
     await qc.invalidateQueries({ queryKey: chaves.config });
-    seguir();
+    onProximo();
   };
 
-  const instrucoes = (
-    <Cartao>
-      <Text style={{ ...fonte('700'), fontSize: 16, color: cores.texto }}>Onde encontrar</Text>
-      <Texto fraco>
-        1. Crie a sua conta no meu.pluggy.ai e conecte os seus bancos pelo Open Finance.{'\n'}
-        2. No dashboard da Pluggy, crie uma aplicação (é gratuita para uso pessoal).{'\n'}
-        3. Copie o Client ID e o Client Secret dela e cole aqui. O secret aparece uma vez só e vale 180 dias.
-      </Texto>
-      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(DASHBOARD)} style={{ paddingVertical: 4 }}>
-        <Text style={{ ...fonte('600'), color: cores.destaque, fontSize: 15 }}>Abrir o dashboard.pluggy.ai</Text>
-      </Pressable>
-    </Cartao>
-  );
-
   return (
-    <Tela>
-      {noCadastro ? (
-        <Titulo sub="Passo 2 de 2. O PragFy lê os seus bancos pelo seu Meu Pluggy, com as credenciais da sua aplicação na Pluggy.">
-          Seu Meu Pluggy
-        </Titulo>
-      ) : (
-        <Cabecalho voltar titulo="Credenciais do Meu Pluggy" sub="O PragFy lê os seus bancos pelo seu Meu Pluggy." />
-      )}
+    <>
+      <Etapas
+        titulo="Crie a sua chave de acesso"
+        itens={[
+          'No dashboard da Pluggy, toque em Registrar e use o mesmo e-mail do Meu Pluggy.',
+          'A Pluggy pede um app autenticador (Google Authenticator ou Microsoft Authenticator): instale, escaneie o código da tela e digite os 6 números.',
+          'Abra a aplicação "Demo", que já vem criada, e copie o Client ID e o Client Secret para cá.',
+        ]}
+      />
+      <Texto fraco>É de graça e se faz uma vez só. Com essa chave, só o PragFy lê os bancos do seu Meu Pluggy.</Texto>
+      <Botao titulo="Abrir o dashboard da Pluggy" tipo="secundario" onPress={() => void WebBrowser.openBrowserAsync(DASHBOARD)} />
 
       {atuais.data?.configuradas ? (
         <Aviso tipo="info">
-          {atuais.data.origem === 'servidor'
-            ? `Em uso: as credenciais do servidor (Client ID …${atuais.data.clientIdFinal}). Cadastre as suas para trocar.`
-            : `Em uso: Client ID …${atuais.data.clientIdFinal}. Cadastre de novo para trocar (quando o secret vencer, por exemplo).`}
+          {`Em uso: Client ID …${atuais.data.clientIdFinal}. Preencha só para trocar (quando o secret vencer, por exemplo).`}
         </Aviso>
       ) : null}
-
-      {instrucoes}
 
       <Campo
         rotulo="Client ID"
@@ -93,6 +147,7 @@ export default function MeuPluggy() {
         onChangeText={setClientId}
         erro={erros.clientId?.[0]}
       />
+      <Botao titulo="Colar o Client ID" tipo="suave" onPress={() => void colar(setClientId)} />
       <Campo
         rotulo="Client Secret"
         placeholder="Cole o secret"
@@ -103,11 +158,54 @@ export default function MeuPluggy() {
         onChangeText={setClientSecret}
         erro={erros.clientSecret?.[0]}
       />
-      <Texto fraco>O PragFy confere as credenciais na Pluggy antes de salvar. O secret fica guardado criptografado no servidor e nunca volta para o app.</Texto>
+      <Botao titulo="Colar o Client Secret" tipo="suave" onPress={() => void colar(setClientSecret)} />
+      <Texto fraco>O PragFy confere a chave na Pluggy antes de salvar. O secret fica criptografado no servidor e vale 180 dias; o app avisa antes de vencer.</Texto>
 
       {erro ? <Aviso>{erro}</Aviso> : null}
       <Botao titulo="Salvar e continuar" onPress={salvar} carregando={salvando} desativado={!clientId.trim() || !clientSecret.trim()} />
-      <Botao titulo={noCadastro ? 'Fazer depois' : 'Cancelar'} tipo="secundario" onPress={seguir} />
-    </Tela>
+      {atuais.data?.configuradas ? <Botao titulo="Manter a chave atual" tipo="secundario" onPress={onProximo} /> : null}
+      <Botao titulo="Voltar ao passo anterior" tipo="suave" onPress={onVoltar} />
+    </>
+  );
+}
+
+function PassoConectar({ onTrocarChave, onConcluir }: { onTrocarChave: () => void; onConcluir: () => void }) {
+  const { conectar, conectando } = useConectarMeuPluggy();
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [conectado, setConectado] = useState(false);
+
+  const ligar = async () => {
+    setErro(null);
+    setAviso(null);
+    const r = await conectar();
+    if (r.tipo === 'conectado') {
+      setConectado(true);
+      setAviso(r.mensagem);
+    } else if (r.tipo === 'erro') {
+      setErro(r.mensagem);
+    }
+  };
+
+  return (
+    <>
+      <Etapas
+        titulo="Ligue o Meu Pluggy ao PragFy"
+        itens={[
+          'Toque em "Conectar meus bancos". Abre a tela da Pluggy.',
+          'Entre no Meu Pluggy com o seu e-mail e autorize o PragFy.',
+          'Pronto: o app volta sozinho, com os bancos e os últimos 12 meses de transações.',
+        ]}
+      />
+      <Texto fraco>O Meu Pluggy atualiza cada banco uma vez por dia, sozinho. Se conectar um banco novo lá depois, volte aqui e toque em conectar de novo.</Texto>
+      {aviso ? <Aviso tipo="info">{aviso}</Aviso> : null}
+      {erro ? <Aviso>{erro}</Aviso> : null}
+      {conectado ? (
+        <Botao titulo="Concluir" onPress={onConcluir} />
+      ) : (
+        <Botao titulo="Conectar meus bancos" onPress={ligar} carregando={conectando} />
+      )}
+      <Botao titulo="Trocar a chave de acesso" tipo="suave" onPress={onTrocarChave} />
+    </>
   );
 }

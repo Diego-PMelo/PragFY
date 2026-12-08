@@ -18,6 +18,9 @@ public sealed record CredenciaisMeuPluggyResposta(bool Configuradas, string? Ori
 
 public sealed record SalvarCredenciaisMeuPluggyRequisicao(string? ClientId, string? ClientSecret);
 
+/// <param name="AccessToken">Token de 30 minutos do widget da Pluggy. O app o entrega à página /conectar-meu-pluggy.</param>
+public sealed record TokenDeConexaoResposta(string AccessToken);
+
 /// <summary>As credenciais do Meu Pluggy de cada conta (docs/decisoes.md #4): cada conta lê os bancos do próprio Meu Pluggy.</summary>
 public static class MeuPluggyEndpoints
 {
@@ -30,7 +33,34 @@ public static class MeuPluggyEndpoints
             .WithSummary("Se a conta tem credenciais do Meu Pluggy e de onde vêm (o secret nunca volta)");
         g.MapPut("/", SalvarAsync).WithName("SalvarCredenciaisMeuPluggy")
             .WithSummary("Confere o Client ID e o Client Secret na Pluggy e guarda, com o secret criptografado");
+        g.MapPost("/token-conexao", TokenDeConexaoAsync).WithName("CriarTokenDeConexaoMeuPluggy")
+            .WithSummary("Token do widget da Pluggy, com as credenciais da conta, para ligar o Meu Pluggy sem copiar o itemId");
+
+        app.MapGet("/conectar-meu-pluggy", () => Results.Content(PaginaConexaoMeuPluggy.Html, "text/html; charset=utf-8"))
+            .WithName("PaginaConexaoMeuPluggy").WithTags("Open Finance").AllowAnonymous().ExcludeFromDescription()
+            .AddEndpointFilter(async (ctx, next) =>
+            {
+                // O token vem no fragmento (#token=...), que não chega ao servidor; mesmo assim, nada de cache nem de referer
+                ctx.HttpContext.Response.Headers.CacheControl = "no-store";
+                ctx.HttpContext.Response.Headers["Referrer-Policy"] = "no-referrer";
+                return await next(ctx);
+            });
         return app;
+    }
+
+    private static async Task<Results<Ok<TokenDeConexaoResposta>, ProblemHttpResult>> TokenDeConexaoAsync(
+        IOpenFinanceProvider openFinance, IUsuarioAtual usuario, CancellationToken ct)
+    {
+        if (!await openFinance.ConfiguradoAsync(ct))
+            return Problemas.OpenFinanceIndisponivel("Esta conta ainda não tem as credenciais do Meu Pluggy. Cadastre o Client ID e o Client Secret antes de conectar os bancos.");
+        try
+        {
+            return TypedResults.Ok(new TokenDeConexaoResposta(await openFinance.CriarTokenDeConexaoAsync(usuario.Id!, ct)));
+        }
+        catch (Exception e) when (e is OpenFinanceIndisponivelException or HttpRequestException)
+        {
+            return Problemas.OpenFinanceIndisponivel("Não foi possível falar com a Pluggy agora. Tente de novo em instantes.");
+        }
     }
 
     private static async Task<Results<Ok<CredenciaisMeuPluggyResposta>, ProblemHttpResult>> ObterAsync(IFonteDeCredenciaisPluggy fonte, CancellationToken ct)
