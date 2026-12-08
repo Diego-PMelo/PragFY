@@ -6,7 +6,6 @@ using PragFy.Domain.Edicoes;
 using PragFy.Domain.IA;
 using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.Identidade;
-using PragFy.Infrastructure.OpenFinance.Belvo;
 using PragFy.Infrastructure.Persistencia;
 
 namespace PragFy.Api.Edicoes;
@@ -34,7 +33,7 @@ public static class Funcionalidades
     /// </summary>
     public const string CadastroAberto = "CadastroAberto";
 
-    /// <summary>Bancos conectados pelo widget da Belvo dentro do app (Comercial). Desligado na Pessoal (Meu Pluggy).</summary>
+    /// <summary>Bancos conectados pelo widget Pluggy Connect dentro do app. Desligado na Pessoal (Meu Pluggy).</summary>
     public const string ConexaoPorWidget = "ConexaoPorWidget";
 }
 
@@ -42,9 +41,8 @@ public sealed record FuncionalidadesResposta(bool CadastroAberto, bool ConexaoPo
 
 /// <summary>O que o app precisa saber para montar as telas da edição em execução.</summary>
 /// <param name="PrecisaTokenConfiguracao">A criação da conta do dono pede o token de configuração inicial (fora do desenvolvimento).</param>
-/// <param name="UrlPortalConsentimentos">Onde o usuário vê e revoga os consentimentos do Open Finance (Comercial; nulo na Pessoal).</param>
 public sealed record ConfigResposta(Edicao Edicao, bool PrecisaCriarConta, bool PrecisaTokenConfiguracao, bool OpenFinanceConfigurado, bool IaConfigurada,
-    FuncionalidadesResposta Funcionalidades, string? UrlPortalConsentimentos = null);
+    FuncionalidadesResposta Funcionalidades);
 
 public static class ConfigEndpoints
 {
@@ -59,8 +57,8 @@ public static class ConfigEndpoints
     }
 
     private static async Task<ConfigResposta> ObterAsync(
-        IOptions<OpcoesPragFy> opcoes, IOptions<OpcoesBelvo> belvo, IFeatureManager features, PragFyDbContext db, IOpenFinanceProvider openFinance,
-        IAssistenteIA ia, IHostEnvironment ambiente, CancellationToken ct)
+        IOptions<OpcoesPragFy> opcoes, IFeatureManager features, PragFyDbContext db, IOpenFinanceProvider openFinance, IAssistenteIA ia,
+        IHostEnvironment ambiente, CancellationToken ct)
     {
         var cadastroAberto = await features.IsEnabledAsync(Funcionalidades.CadastroAberto);
         var existeUsuario = await db.Users.AnyAsync(ct);
@@ -70,8 +68,7 @@ public static class ConfigEndpoints
             PrecisaTokenConfiguracao: !existeUsuario && !cadastroAberto && !ambiente.IsDevelopment(),
             OpenFinanceConfigurado: await openFinance.ConfiguradoAsync(ct),
             IaConfigurada: ia.Configurado,
-            new FuncionalidadesResposta(cadastroAberto, await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget)),
-            opcoes.Value.Edicao == Edicao.Comercial ? belvo.Value.UrlPortalConsentimentos : null);
+            new FuncionalidadesResposta(cadastroAberto, await features.IsEnabledAsync(Funcionalidades.ConexaoPorWidget)));
     }
 }
 

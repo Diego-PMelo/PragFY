@@ -108,7 +108,7 @@ public static class OpenFinanceEndpoints
             .WithSummary("Sincroniza todas as conexões (o app chama ao abrir); pula as sincronizadas há menos de 5 minutos");
         conexoes.MapPost("/{id:guid}/sincronizar", SincronizarAsync).WithName("SincronizarConexao").WithSummary("Sincroniza agora");
         conexoes.MapDelete("/{id:guid}", RemoverConexaoAsync).WithName("RemoverConexao")
-            .WithSummary("Remove a conexão e os dados que vieram dela (na Comercial, também revoga o consentimento na Belvo)");
+            .WithSummary("Remove a conexão e os dados que vieram dela");
 
         var dados = app.MapGroup("/api").WithTags("Open Finance").RequireAuthorization();
         dados.MapGet("/contas", ListarContasAsync).WithName("ListarContas");
@@ -243,20 +243,11 @@ public static class OpenFinanceEndpoints
         return new SincronizacaoGeralResposta(sincronizadas, novas);
     }
 
-    private static async Task<Results<NoContent, NotFound>> RemoverConexaoAsync(
-        Guid id, PragFyDbContext db, IOpenFinanceProvider openFinance, ILogger<ConexaoResposta> log, CancellationToken ct)
+    private static async Task<Results<NoContent, NotFound>> RemoverConexaoAsync(Guid id, PragFyDbContext db, CancellationToken ct)
     {
         var conexao = await db.Conexoes.SingleOrDefaultAsync(c => c.Id == id, ct);
         if (conexao is null)
             return TypedResults.NotFound();
-
-        // Na Comercial, apagar o link na Belvo revoga o consentimento. Se a Belvo falhar, a conexão sai do PragFy mesmo assim
-        try { await openFinance.RemoverItemAsync(conexao.ItemId, ct); }
-        catch (Exception e) when (e is OpenFinanceIndisponivelException or HttpRequestException)
-        {
-            log.LogWarning(e, "Não foi possível apagar o item {ItemId} no agregador", conexao.ItemId);
-        }
-
         db.Conexoes.Remove(conexao);   // contas, transações e dívidas saem em cascata
         await db.SaveChangesAsync(ct);
         return TypedResults.NoContent();

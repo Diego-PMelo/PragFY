@@ -15,12 +15,12 @@ O PragFy terá duas edições, na **mesma base de código**:
 | | **Pessoal** (em uso) | **Comercial** (primeira versão) |
 |---|---|---|
 | Para quem | O dono e quem ele deixar entrar no servidor (pelo Tailscale), cada um com o próprio Meu Pluggy | Qualquer pessoa |
-| Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais de cada conta e os `itemId` cadastrados [Belvo](decisoes.md#10a-belvo-na-edição-comercial), com o widget dentro do app e webhooks em tempo real |
+| Open Finance | [Meu Pluggy](#open-finance-meu-pluggy), gratuito, com as credenciais de cada conta e os `itemId` cadastrados | Agregador ainda a escolher ([decisão 1](decisoes.md#1-duas-edições-uma-base-de-código)); por enquanto, o Meu Pluggy, como na Pessoal |
 | Cadastro | Aberto para quem alcança o servidor ([decisão 4](decisoes.md#4-cada-conta-com-o-próprio-meu-pluggy-e-cadastro-aberto)); com `CADASTRO_ABERTO=false`, só a conta do dono | Aberto, com confirmação de e-mail e recuperação de senha |
 | Distribuição | APK de Android pelo build interno do EAS | App Store e Google Play |
 | Privacidade | Proteção técnica dos dados | A técnica e mais a parte formal da LGPD: termos, política, consentimentos, encarregado de dados |
 | Cobrança | Não há | Assinatura, a definir |
-| Hospedagem | No PC do dono, em Docker Compose, acessada pelo Tailscale ([decisão 2](decisoes.md#2-edição-pessoal-no-pc-do-dono)) Azure for Students, sem custo, com a mesma imagem da API ([decisão 3](decisoes.md#3-edição-comercial-no-azure-brazil-south-sem-custo)) |
+| Hospedagem | No PC do dono, em Docker Compose, acessada pelo Tailscale ([decisão 2](decisoes.md#2-edição-pessoal-no-pc-do-dono)) | Azure for Students, sem custo, com a mesma imagem da API ([decisão 3](decisoes.md#3-edição-comercial-no-azure-brazil-south-sem-custo)) |
 
 **Só a edição Pessoal é desenvolvida agora.** As regras abaixo já valem para ela, para que a Comercial reaproveite o máximo:
 
@@ -29,7 +29,7 @@ O PragFy terá duas edições, na **mesma base de código**:
    - **App:** variantes de build no `app.config.ts` (`APP_VARIANT`), cada uma com nome, ícone e identificador próprios. Assim as duas podem conviver no mesmo celular.
 2. **Dados sempre por usuário.** Toda tabela com dados de usuário tem `usuario_id`, e toda consulta filtra pelo usuário logado (`IUsuarioAtual` e filtros globais do EF Core), mesmo com um usuário só. Nada de "o usuário" fixo no código ou numa configuração global: os `itemId`, por exemplo, ficam em `conexoes`, ligados ao usuário.
 3. **O que muda entre as edições fica atrás de interfaces.**
-   - `IOpenFinanceProvider`: Meu Pluggy na Pessoal, Belvo na Comercial.
+   - `IOpenFinanceProvider`: Meu Pluggy na Pessoal; na Comercial, o agregador que for escolhido.
    - Fluxo de nova conexão: cadastrar o `itemId` na Pessoal, abrir o widget na Comercial.
    
    O domínio e as telas de dados (gastos, plano, IA) não sabem qual edição está rodando.
@@ -95,7 +95,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 | **Zustand** | Estado local pequeno: sessão e preferências. |
 | **NativeWind** | Estilos com classes no estilo Tailwind. As cores vêm do protótipo. |
 | **react-native-gifted-charts** | Gráficos: simulação das dívidas e gastos por categoria. |
-| **Tela de conexões** | Status de cada banco conectado, data da última sincronização e validade da autorização. Na Pessoal, os bancos são conectados no meu.pluggy.ai e o app só cadastra o `itemId`. Na Comercial, o botão "Conectar banco" pede o CPF e abre o widget da Belvo. |
+| **Tela de conexões** | Status de cada banco conectado, data da última sincronização e validade da autorização. Na Pessoal, os bancos são conectados no meu.pluggy.ai e o app só cadastra o `itemId`. Na Comercial, quando houver agregador próprio, o botão "Conectar banco" abrirá o widget dele. |
 | **expo-notifications** | Push do "A classificar" e dos avisos de autorização vencendo. |
 | **expo-secure-store + expo-local-authentication** | Tokens guardados com segurança e desbloqueio por biometria. |
 | **EAS Build + `app.config.ts`** | Gera o app por variante: `pessoal` para instalar no celular do dono e, mais tarde, `loja` para publicar (EAS Submit). |
@@ -115,7 +115,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
   - `PragFyDbContext` (EF Core + Npgsql) e as migrations;
   - cliente HTTP da Pluggy (`ClientePluggy`), escrito a partir do [OpenAPI oficial](https://docs.pluggy.ai/openapi/pluggy-api.json), atrás de `IOpenFinanceProvider`. Foi preferido ao `Pluggy.SDK` porque a API usada é pequena e o SDK não documenta a renovação da API key nem as transações v2 com cursor:
     - `MeuPluggyProvider` na edição Pessoal;
-    - `BelvoProvider` na Comercial;
+    - mais tarde, o provider do agregador da Comercial;
     - a escolha é feita na inicialização, pela configuração `Edicao`;
   - cliente da Claude API;
   - cliente da API Olinda do Bacen (`JurosBacen`, atrás de `IJurosDeMercado`), com cache de 12 horas;
@@ -151,7 +151,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 |---|---|
 | `usuarios` | Conta do ASP.NET Core Identity, com nome. As tabelas auxiliares do Identity seguem o padrão `usuarios_*` e `papeis*` |
 | `grupos`, `categorias` | Essencial, Dá para ajustar, Custo do dinheiro, Risco, Pagamento de dívidas; categorias de receita e despesa |
-| `conexoes` | Usuário, `itemId` da Pluggy, origem (Meu Pluggy ou Belvo), banco, status, última sincronização, validade da autorização |
+| `conexoes` | Usuário, `itemId` da Pluggy, origem (hoje, só Meu Pluggy), banco, status, última sincronização, validade da autorização |
 | `contas` | Contas e cartões de cada conexão |
 | `transacoes` | Descrição bruta, valor, data, categoria, `origem_categoria` (agregador, regra ou usuário), sugestão da IA (`sugestao_categoria_id`, `sugestao_porque`); sem categoria = pendente |
 | `regras_categoria` | "Lembrar para as próximas": padrão da descrição → categoria |
@@ -168,7 +168,7 @@ O mesmo código gera o app Android, o iOS e a versão web.
 
 **Por que não falar direto com os bancos ou com o Bacen:** no Open Finance Brasil, os bancos expõem as APIs com os dados dos clientes. Só que só pode recebê-los uma **instituição autorizada pelo Banco Central**, cadastrada no Diretório de Participantes e com os certificados e o padrão de segurança (FAPI) do Open Finance. O Banco Central regula o sistema, mas não entrega dados de clientes.
 
-**Edição Comercial:** a Belvo. A API pede o token do widget (com o CPF e o `external_id` da conta), o app abre o widget, o usuário autoriza no próprio banco, e a API cadastra os links novos daquele `external_id`. Os webhooks da Belvo disparam a sincronização na hora. A sincronização, as dívidas e a categorização abaixo são as mesmas; muda só como a conexão nasce e quando ela atualiza.
+**Edição Comercial (depois):** um agregador comercial, ainda a escolher. A API pede um token de conexão, o app abre o widget do agregador, o usuário autoriza no próprio banco e o agregador devolve o id da conexão. A sincronização, as dívidas e a categorização abaixo são as mesmas; muda só como a conexão nasce.
 
 **Edição Pessoal (agora): a [Pluggy](https://pluggy.ai), pelo [Meu Pluggy](https://docs.pluggy.ai/en/docs/guides/meu-pluggy-personal-use).** A Pluggy é um agregador regulado. O Meu Pluggy é o app gratuito dela para pessoas físicas conectarem os próprios bancos. Um desenvolvedor pode ler esses dados pela mesma API da Pluggy, de graça e sem due diligence, desde que sejam os **próprios dados e para uso pessoal**.
 
@@ -437,7 +437,7 @@ No app, tudo fica na aba **Conta**. O hook `useIA()` (`apps/mobile/src/api/consu
 
 **Edição Comercial** ([decisão 3](decisoes.md#3-edição-comercial-no-azure-brazil-south-sem-custo)):
 - Azure for Students, região Brazil South: Container Apps com escala até zero (a mesma imagem) e PostgreSQL Flexible Server B1MS, sem custo (`deploy/comercial`);
-- webhooks da Belvo disparam a sincronização; o job diário fica como rede de segurança;
+- webhooks do agregador, quando houver um, disparando a sincronização; o job diário fica como rede de segurança;
 - Key Vault e Application Insights quando houver receita.
 
 **Nas duas edições:**
@@ -500,7 +500,7 @@ dotnet test                                  # testes
    - tudo em JavaScript: chega ao APK instalado pelo `npm run publicar` (EAS Update), sem build novo.
 
 **Depois, a edição Comercial:**
-- ~~o provider e o widget no app~~ (Belvo, em andamento);
+- escolher o agregador, com o provider e o widget no app;
 - cadastro aberto, com confirmação de e-mail;
 - a parte formal da LGPD;
 - cobrança;

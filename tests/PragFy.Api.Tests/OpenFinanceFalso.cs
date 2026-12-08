@@ -22,6 +22,10 @@ internal sealed class OpenFinanceFalso : IOpenFinanceProvider
 
     public Task<bool> ConfiguradoAsync(CancellationToken ct) => Task.FromResult(Configurado);
 
+    /// <summary>A Pluggy de mentira recusa o secret "recusado".</summary>
+    public Task<bool> CredenciaisValidasAsync(string clientId, string clientSecret, CancellationToken ct) =>
+        Task.FromResult(clientSecret != "recusado");
+
     public Task<ItemExterno?> ObterItemAsync(string itemId, CancellationToken ct) =>
         Task.FromResult(Itens.TryGetValue(itemId, out var c) ? c.Item : null);
 

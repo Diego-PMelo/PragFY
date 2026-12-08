@@ -17,8 +17,6 @@ using PragFy.Infrastructure.Plano;
 using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.OpenFinance;
 using PragFy.Infrastructure.OpenFinance.Pluggy;
-using PragFy.Infrastructure.OpenFinance.Belvo;
-using PragFy.Domain.Edicoes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.FeatureManagement;
 using PragFy.Api.Categorias;
@@ -84,19 +82,7 @@ builder.Services.AddSingleton<ChavesApiPluggy>();
 builder.Services.AddScoped<IFonteDeCredenciaisPluggy, FonteDeCredenciaisPluggy>();
 builder.Services.AddHttpClient<ClientePluggy>((sp, http) =>
     http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<OpcoesPluggy>>().Value.UrlBase));
-builder.Services.AddScoped<MeuPluggyProvider>();
-
-// Comercial: Belvo, com o widget dentro do app e webhooks (docs/decisoes.md #10a). Chaves em Belvo:SecretId / Belvo:SecretPassword
-builder.Services.Configure<OpcoesBelvo>(builder.Configuration.GetSection(OpcoesBelvo.Secao));
-builder.Services.AddHttpClient<ClienteBelvo>((sp, http) =>
-    http.BaseAddress = new Uri(sp.GetRequiredService<IOptions<OpcoesBelvo>>().Value.UrlBase));
-builder.Services.AddScoped<BelvoProvider>();
-
-// O agregador sai da edição em execução (docs/decisoes.md #9)
-builder.Services.AddScoped<IOpenFinanceProvider>(sp =>
-    sp.GetRequiredService<IOptions<OpcoesPragFy>>().Value.Edicao == Edicao.Comercial
-        ? sp.GetRequiredService<BelvoProvider>()
-        : sp.GetRequiredService<MeuPluggyProvider>());
+builder.Services.AddScoped<IOpenFinanceProvider, MeuPluggyProvider>();
 builder.Services.AddScoped<SincronizadorOpenFinance>();
 builder.Services.AddSingleton<SincronizacaoJob>();
 
@@ -134,11 +120,6 @@ if (jobsHabilitados)
         .UseRecommendedSerializerSettings()
         .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(builder.Configuration.GetConnectionString("pragfydb"))));
     builder.Services.AddHangfireServer();
-    builder.Services.AddSingleton<IFilaDeSincronizacao, FilaDeSincronizacaoHangfire>();
-}
-else
-{
-    builder.Services.AddSingleton<IFilaDeSincronizacao, FilaDeSincronizacaoImediata>();
 }
 
 builder.Services.AddOpenApi();
@@ -169,7 +150,6 @@ app.MapCategorias();
 app.MapDiagnostico();
 app.MapOpenFinance();
 app.MapMeuPluggy();
-app.MapBelvo();
 app.MapNotificacoes();
 app.MapDispositivos();
 app.MapPlano();
