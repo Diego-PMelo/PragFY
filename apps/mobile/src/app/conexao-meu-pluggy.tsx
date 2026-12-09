@@ -2,14 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 
-import { cadastrarItem } from '@/api/conectarMeuPluggy';
+import { aguardandoVoltaDoWidget, cadastrarItem } from '@/api/conectarMeuPluggy';
 import { recarregarDadosBancarios } from '@/api/consultas';
 import { Carregando } from '@/componentes/ui';
 
 /**
- * A página do widget volta para cá (pragfy://conexao-meu-pluggy?itemId=...). Normalmente quem recebe a volta é a tela
- * que abriu o navegador, e esta rota nem aparece. Se o celular abrir o app pelo link (o navegador perdeu a sessão,
- * por exemplo), conclui a conexão aqui e mostra os bancos.
+ * A página do widget volta para cá (pragfy://conexao-meu-pluggy?itemId=...). Quem cadastra o item é a tela que abriu o
+ * navegador; no Android o link também abre esta rota, que então só volta. Se o app abrir pelo link sem ninguém esperando
+ * (o navegador perdeu a sessão, por exemplo), conclui a conexão aqui e mostra os bancos.
  */
 export default function RetornoDoMeuPluggy() {
   const qc = useQueryClient();
@@ -17,7 +17,7 @@ export default function RetornoDoMeuPluggy() {
 
   useEffect(() => {
     void (async () => {
-      if (itemId) {
+      if (itemId && !aguardandoVoltaDoWidget()) {
         await cadastrarItem(itemId);
         await recarregarDadosBancarios(qc);
         router.replace('/conexoes');

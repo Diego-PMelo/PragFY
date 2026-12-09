@@ -9,6 +9,13 @@ import { recarregarDadosBancarios } from './consultas';
 /** Rota do app para onde a página do widget volta (pragfy://conexao-meu-pluggy, ou exp://.../--/conexao-meu-pluggy no Expo Go). */
 export const ROTA_RETORNO = 'conexao-meu-pluggy';
 
+/**
+ * Se a tela que abriu o widget está esperando a volta. No Android, o link de volta também abre a rota de retorno:
+ * enquanto isto for verdade, quem cadastra o item é a tela que abriu o navegador, e a rota só volta.
+ */
+let aguardandoVolta = false;
+export const aguardandoVoltaDoWidget = () => aguardandoVolta;
+
 export type ResultadoConexao =
   | { tipo: 'conectado'; mensagem: string }
   | { tipo: 'cancelado' }
@@ -40,6 +47,7 @@ export function useConectarMeuPluggy() {
 
   const conectar = async (): Promise<ResultadoConexao> => {
     setConectando(true);
+    aguardandoVolta = true;
     try {
       const { data, error, response } = await api.POST('/api/eu/meu-pluggy/token-conexao');
       if (!response.ok || !data) {
@@ -60,6 +68,7 @@ export function useConectarMeuPluggy() {
       if (typeof erro === 'string' && erro) return { tipo: 'erro', mensagem: `A Pluggy não concluiu a conexão: ${erro}` };
       return { tipo: 'cancelado' };
     } finally {
+      aguardandoVolta = false;
       setConectando(false);
     }
   };

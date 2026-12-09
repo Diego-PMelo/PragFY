@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PragFy.Domain.Categorias;
 using PragFy.Domain.OpenFinance;
 using PragFy.Infrastructure.Persistencia;
 
@@ -78,6 +79,11 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
             ? DateOnly.FromDateTime(ultima.UtcDateTime).AddDays(-DiasDeRevisao)
             : hoje.AddDays(-DiasPrimeiraCarga);
 
+        // Saídas para outra conta da pessoa: a entrada "entre suas contas" sem uma delas em outra conta conectada conta como entrada
+        var saidasEntreContas = (await db.Transacoes
+                .Where(t => t.Direcao == Direcao.Saida && !t.NoCartao && t.CategoriaId == CatalogoCategorias.EntreContas).ToListAsync(ct))
+            .Select(SaidaEntreContas.De).ToList();
+
         var novas = 0;
         var novasPendentes = 0;
         var faturasPorCartao = new Dictionary<string, IReadOnlyList<FaturaExterna>>();
@@ -105,8 +111,10 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
                     transacao!.Atualizar(te, agora);
                 }
 
-                var (categoria, origem) = Categorizador.Categorizar(transacao!, regras, contratos);
+                var (categoria, origem) = Categorizador.Categorizar(transacao!, regras, contratos, saidasEntreContas);
                 transacao!.AplicarCategoriaAutomatica(categoria, origem);
+                if (transacao.Direcao == Direcao.Saida && !transacao.NoCartao && transacao.CategoriaId == CatalogoCategorias.EntreContas)
+                    saidasEntreContas.Add(SaidaEntreContas.De(transacao));
                 if (nova && transacao.Pendente)
                     novasPendentes++;
             }
@@ -125,7 +133,7 @@ public sealed class SincronizadorOpenFinance(PragFyDbContext db, IOpenFinancePro
         var historico = await db.Transacoes.Where(t => t.OrigemCategoria != OrigemCategoria.Usuario).ToListAsync(ct);
         foreach (var transacao in historico)
         {
-            var (categoria, origem) = Categorizador.Categorizar(transacao, regras, contratos);
+            var (categoria, origem) = Categorizador.Categorizar(transacao, regras, contratos, saidasEntreContas);
             transacao.AplicarCategoriaAutomatica(categoria, origem);
         }
 

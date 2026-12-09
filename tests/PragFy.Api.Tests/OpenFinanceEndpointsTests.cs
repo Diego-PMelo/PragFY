@@ -423,6 +423,38 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
     }
 
     [Fact]
+    public async Task Pix_de_outra_conta_sua_conta_como_entrada_ate_a_saida_aparecer_em_outro_banco_conectado()
+    {
+        var (client, sync, itemId) = await MariaConectadaAsync("outra-conta@pragfy.test");
+        var cenario = factory.OpenFinance.Itens[itemId];
+        var p = itemId[..8];
+        cenario.Transacoes[$"{p}-corrente"].Add(new($"{p}-t7", Dia, "Transferência Recebida|Maria Souza", null, 3000m, Direcao.Entrada,
+            "Same person transfer", null, true, MeioDePagamento: TransferenciaEntrePessoas.Pix));
+        var antes = (await ExtratoAsync(client)).Entradas;
+
+        // Só um banco conectado: o dinheiro veio de fora do PragFy (o salário repassado de outro banco) e é entrada
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+        var extrato = await ExtratoAsync(client);
+        Assert.Equal(CatalogoCategorias.PixEntrada, extrato.Transacoes.Single(t => t.Valor == 3000m).CategoriaId);
+        Assert.Equal(antes + 3000m, extrato.Entradas);
+
+        // O outro banco conectado mostra a saída: o dinheiro só mudou de lugar
+        var outroItem = Guid.NewGuid().ToString();
+        var q = outroItem[..8];
+        var outro = new CenarioItem { Item = new ItemExterno(outroItem, "Banco Aurora", null, "UPDATED", "SUCCESS", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMonths(11)) };
+        outro.Contas.Add(new ContaExterna($"{q}-corrente", TipoConta.Corrente, "Conta", "9-9", 100m, null, null, null));
+        outro.Transacoes[$"{q}-corrente"] = [new($"{q}-s1", Dia.AddDays(-1), "Transferência enviada pelo Pix|Maria Souza", null, 3000m, Direcao.Saida,
+            "Same person transfer", null, true, MeioDePagamento: TransferenciaEntrePessoas.Pix)];
+        factory.OpenFinance.Itens[outroItem] = outro;
+        Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/api/conexoes", new { itemId = outroItem })).StatusCode);
+
+        await client.PostAsync($"/api/conexoes/{sync.Conexao.Id}/sincronizar", null);
+        extrato = await ExtratoAsync(client);
+        Assert.Equal(CatalogoCategorias.EntreContas, extrato.Transacoes.Single(t => t.Valor == 3000m && t.Direcao == Direcao.Entrada).CategoriaId);
+        Assert.Equal(antes, extrato.Entradas);
+    }
+
+    [Fact]
     public async Task Classificar_a_ultima_pendente_encerra_o_aviso()
     {
         var (client, _, _) = await MariaConectadaAsync("aviso@pragfy.test");
@@ -433,6 +465,30 @@ public class OpenFinanceEndpointsTests(PragFyApiFactory factory) : IClassFixture
                 new { categoriaId = t.Direcao == Direcao.Entrada ? "bicos" : "vestuario", lembrar = false });
 
         var avisos = await client.GetFromJsonAsync<List<NotificacaoResposta>>("/api/notificacoes", JsonTeste.Opcoes);
+        Assert.All(avisos!, n => Assert.True(n.Lida));
+    }
+
+    [Fact]
+    public async Task Aviso_a_classificar_sem_nada_pendente_some_sozinho()
+    {
+        var (client, sync, _) = await MariaConectadaAsync("aviso-sozinho@pragfy.test");
+        var pendentes = await client.GetFromJsonAsync<List<TransacaoResposta>>("/api/transacoes/pendentes", JsonTeste.Opcoes);
+        foreach (var t in pendentes!)
+            await client.PutAsJsonAsync($"/api/transacoes/{t.Id}/categoria",
+                new { categoriaId = t.Direcao == Direcao.Entrada ? "bicos" : "vestuario", lembrar = false });
+
+        // O aviso ficou sem ler, por exemplo por uma sincronização que terminou depois da última classificação
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PragFyDbContext>();
+            var dono = await db.Conexoes.IgnoreQueryFilters().Where(c => c.Id == sync.Conexao.Id).Select(c => c.UsuarioId).SingleAsync();
+            await db.Notificacoes.IgnoreQueryFilters().Where(n => n.UsuarioId == dono && n.Tipo == Notificacao.TipoAClassificar)
+                .ExecuteUpdateAsync(s => s.SetProperty(n => n.LidaEm, (DateTimeOffset?)null));
+        }
+
+        // Nada para classificar: o Início não mostra mais o aviso
+        var avisos = await client.GetFromJsonAsync<List<NotificacaoResposta>>("/api/notificacoes", JsonTeste.Opcoes);
+        Assert.Contains(avisos!, n => n.Tipo == Notificacao.TipoAClassificar);
         Assert.All(avisos!, n => Assert.True(n.Lida));
     }
 

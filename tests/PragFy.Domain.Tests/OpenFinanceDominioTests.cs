@@ -221,6 +221,32 @@ public class CategorizacaoTests
             Categorizador.Categorizar(Transacao("Reembolso recebido pelo Pix|UBER DO BRASIL", Direcao.Entrada, "Taxi and ride-hailing"), new Dictionary<(string, Direcao), string>()).CategoriaId);
     }
 
+    [Fact]
+    public void Entrada_de_outra_conta_sua_so_fica_entre_contas_com_a_saida_em_outra_conta_conectada()
+    {
+        var regras = new Dictionary<(string, Direcao), string>();
+        var salario = Transacao("Transferência Recebida|Fulano de Tal", Direcao.Entrada, "Same person transfer", 4449.32m, data: new DateOnly(2026, 12, 1));
+        SaidaEntreContas Saida(decimal valor, DateOnly data, Guid? conta = null) =>
+            new(conta ?? Guid.NewGuid(), data, valor);
+
+        // Sem o par, o dinheiro veio de fora do PragFy (o salário repassado de outro banco) e conta como entrada, pelo meio
+        Assert.Equal(CatalogoCategorias.PixEntrada, Categorizador.Categorizar(salario, regras).CategoriaId);
+        Assert.Equal(CatalogoCategorias.PixEntrada,
+            Categorizador.Categorizar(salario, regras, saidasEntreContas: [Saida(4449.32m, new DateOnly(2026, 12, 1), salario.ContaId)]).CategoriaId);
+        Assert.Equal(CatalogoCategorias.PixEntrada,
+            Categorizador.Categorizar(salario, regras, saidasEntreContas: [Saida(4449.33m, new DateOnly(2026, 12, 1))]).CategoriaId);
+        Assert.Equal(CatalogoCategorias.PixEntrada,
+            Categorizador.Categorizar(salario, regras, saidasEntreContas: [Saida(4449.32m, new DateOnly(2026, 11, 27))]).CategoriaId);
+
+        // Com a saída em outra conta conectada, o dinheiro só mudou de lugar
+        Assert.Equal(CatalogoCategorias.EntreContas,
+            Categorizador.Categorizar(salario, regras, saidasEntreContas: [Saida(4449.32m, new DateOnly(2026, 11, 28))]).CategoriaId);
+
+        // O Pix no crédito continua entre contas: o par dele é a compra no cartão
+        Assert.Equal(CatalogoCategorias.EntreContas, Categorizador.Categorizar(
+            Transacao("Valor adicionado na conta por cartão de crédito", Direcao.Entrada, "Transfer - Internal"), regras).CategoriaId);
+    }
+
     [Theory]
     [InlineData("Transferência enviada pelo Pix|64 385 096 FULANO DE TAL", Direcao.Saida, "Fulano de Tal")]
     [InlineData("Transferência Recebida|Fulano de Tal", Direcao.Entrada, "Fulano de Tal")]
