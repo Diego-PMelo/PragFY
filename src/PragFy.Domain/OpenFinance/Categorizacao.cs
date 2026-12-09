@@ -246,7 +246,8 @@ public static partial class RegrasDescricao
 
 /// <summary>
 /// Toda transação passa por aqui, nesta ordem: regra do usuário → operação do banco pela descrição →
-/// crédito de empréstimo → transferência entre contas próprias pelo agregador → Pix e TED (para qualquer pessoa ou empresa) →
+/// crédito de empréstimo → transferência entre contas próprias pelo agregador (a entrada, só com o par em outra conta conectada) →
+/// Pix e TED (para qualquer pessoa ou empresa) →
 /// serviço online conhecido (iFood, Uber, Netflix...) → categoria do agregador → estabelecimento pela descrição → compra genérica do agregador → pendente.
 /// O objetivo é deixar para o usuário só o que ninguém além dele sabe.
 /// </summary>
@@ -254,7 +255,7 @@ public static class Categorizador
 {
     public static (string? CategoriaId, OrigemCategoria? Origem) Categorizar(
         Transacao t, IReadOnlyDictionary<(string Chave, Direcao Direcao), string> regrasDoUsuario,
-        IReadOnlyCollection<ContratoDeEmprestimo>? emprestimos = null)
+        IReadOnlyCollection<ContratoDeEmprestimo>? emprestimos = null, IReadOnlyCollection<SaidaEntreContas>? saidasEntreContas = null)
     {
         // 1. O que o usuário pediu para lembrar vale mais que qualquer regra automática
         if (regrasDoUsuario.TryGetValue((t.ChaveDescricao, t.Direcao), out var daRegra))
@@ -262,6 +263,10 @@ public static class Categorizador
 
         // 2 a 9. Regras automáticas, da mais confiável para a mais genérica
         var doAgregador = Combina(MapeamentoCategoriaAgregador.Mapear(t.CategoriaAgregador, t.Direcao));
+        // Dinheiro de outra conta sua só "mudou de lugar" se a saída aparece em outra conta conectada. Sem o par, ele veio de fora
+        // do PragFy (o salário que cai em outro banco e é repassado, por exemplo) e conta como entrada, pelo meio (Pix, TED)
+        if (t.Direcao == Direcao.Entrada && doAgregador == CatalogoCategorias.EntreContas && saidasEntreContas?.Any(s => s.EhOParDe(t)) != true)
+            doAgregador = null;
         var tipoDoAgregador = doAgregador is null ? (TipoMovimento?)null : CatalogoCategorias.Obter(doAgregador)?.Tipo;
         var automatica = Combina(RegrasDescricao.DecimoTerceiro(t.DescricaoDoBanco, t.Direcao))
                          ?? Combina(RegrasDescricao.Operacao(t.ChaveDescricao, t.Direcao))
@@ -296,4 +301,18 @@ public static class Categorizador
             TipoMovimento.Despesa => direcao == Direcao.Saida,
             _ => false,
         };
+}
+
+/// <summary>
+/// Saída de uma conta conectada para outra conta da mesma pessoa. É o par de uma entrada "entre suas contas" em outra conta
+/// conectada, no mesmo valor e em até <see cref="DiasDeTolerancia"/> dias: aí o dinheiro só mudou de lugar e não conta duas vezes.
+/// </summary>
+public sealed record SaidaEntreContas(Guid ContaId, DateOnly Data, decimal Valor)
+{
+    public const int DiasDeTolerancia = 3;
+
+    public static SaidaEntreContas De(Transacao t) => new(t.ContaId, t.Data, t.Valor);
+
+    public bool EhOParDe(Transacao entrada) =>
+        entrada.ContaId != ContaId && entrada.Valor == Valor && Math.Abs(entrada.Data.DayNumber - Data.DayNumber) <= DiasDeTolerancia;
 }

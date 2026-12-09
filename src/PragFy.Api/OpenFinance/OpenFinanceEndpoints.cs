@@ -214,8 +214,11 @@ public static class OpenFinanceEndpoints
         }
         catch (DbUpdateException e) when (e.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
         {
-            // Dois cadastros do mesmo itemId ao mesmo tempo: o índice único segura o segundo
-            return JaConectado(false);
+            // Dois cadastros do mesmo itemId ao mesmo tempo: o índice único segura o segundo. Quase sempre é a mesma conta
+            // (o app recebeu a volta do widget duas vezes), então diz de quem é o item que ficou
+            db.ChangeTracker.Clear();
+            var quemFicou = await db.Conexoes.IgnoreQueryFilters().Where(c => c.ItemId == itemId).Select(c => c.UsuarioId).FirstOrDefaultAsync(ct);
+            return JaConectado(quemFicou == usuario.Id);
         }
 
         try
@@ -429,14 +432,7 @@ public static class OpenFinanceEndpoints
         }
 
         await db.SaveChangesAsync(ct);
-
-        // Nada mais pendente: o aviso "A classificar" já foi atendido
-        if (!await db.Transacoes.AnyAsync(t => t.CategoriaId == null, ct))
-        {
-            var avisos = await db.Notificacoes.Where(n => n.Tipo == Notificacao.TipoAClassificar && n.LidaEm == null).ToListAsync(ct);
-            avisos.ForEach(n => n.MarcarLida(relogio.GetUtcNow()));
-            await db.SaveChangesAsync(ct);
-        }
+        await NotificacoesEndpoints.EncerrarAClassificarAtendidoAsync(db, relogio.GetUtcNow(), ct);
 
         var nomes = await NomesDasContasAsync(db, ct);
         return TypedResults.Ok(new ClassificacaoResposta(Mapear(transacao, nomes, relogio.Hoje()), outras));
